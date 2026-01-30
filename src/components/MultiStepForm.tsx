@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Progress } from "@/components/ui/progress";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Check } from "lucide-react";
 
 const TOTAL_STEPS = 5;
@@ -31,8 +31,8 @@ const featureOptions = [
 ];
 
 const MultiStepForm = () => {
+  const navigate = useNavigate();
   const [step, setStep] = useState(1);
-  const [showSuccess, setShowSuccess] = useState(false);
   const [formData, setFormData] = useState<FormData>({
     name: "",
     projectType: "new",
@@ -69,7 +69,7 @@ const MultiStepForm = () => {
   };
 
   const handleSubmit = () => {
-    setShowSuccess(true);
+    navigate("/analysis");
   };
 
   const canProceed = () => {
@@ -94,80 +94,60 @@ const MultiStepForm = () => {
   const progressValue = (step / TOTAL_STEPS) * 100;
 
   return (
-    <>
-      <div id="hero-form" className="w-full max-w-2xl mx-auto bg-form-surface rounded-2xl shadow-2xl p-6 md:p-10">
-        {/* Progress Indicator */}
-        <div className="mb-8">
-          <div className="flex justify-between items-center mb-3">
-            <span className="text-sm font-medium text-form-foreground">
-              Step {step} of {TOTAL_STEPS}
-            </span>
-            <span className="text-sm text-form-muted">{Math.round(progressValue)}% complete</span>
-          </div>
-          <Progress value={progressValue} className="h-2 bg-form-border [&>div]:bg-primary" />
+    <div id="hero-form" className="w-full max-w-2xl mx-auto bg-form-surface rounded-2xl shadow-2xl p-6 md:p-10">
+      {/* Progress Indicator */}
+      <div className="mb-8">
+        <div className="flex justify-between items-center mb-3">
+          <span className="text-sm font-medium text-form-foreground">
+            Step {step} of {TOTAL_STEPS}
+          </span>
+          <span className="text-sm text-form-muted">{Math.round(progressValue)}% complete</span>
         </div>
-
-        {/* Step Content */}
-        <div className="min-h-[320px] md:min-h-[360px]">
-          {step === 1 && <Step1 formData={formData} updateField={updateField} />}
-          {step === 2 && <Step2 formData={formData} updateField={updateField} />}
-          {step === 3 && <Step3 formData={formData} updateField={updateField} toggleFeature={toggleFeature} />}
-          {step === 4 && <Step4 formData={formData} updateField={updateField} />}
-          {step === 5 && <Step5 formData={formData} updateField={updateField} />}
-        </div>
-
-        {/* Navigation */}
-        <div className="mt-8 flex items-center justify-between">
-          {step > 1 ? (
-            <button
-              onClick={prevStep}
-              className="text-sm text-form-muted hover:text-form-foreground transition-colors"
-            >
-              ← Previous step
-            </button>
-          ) : (
-            <div />
-          )}
-
-          {step < TOTAL_STEPS ? (
-            <Button
-              onClick={nextStep}
-              disabled={!canProceed()}
-              className={`bg-primary text-primary-foreground hover:bg-primary/90 ${step === 1 ? "mx-auto" : ""}`}
-            >
-              Next step
-            </Button>
-          ) : (
-            <Button
-              onClick={handleSubmit}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              Generate my website plan
-            </Button>
-          )}
-        </div>
+        <Progress value={progressValue} className="h-2 bg-form-border [&>div]:bg-primary" />
       </div>
 
-      {/* Success Modal */}
-      <Dialog open={showSuccess} onOpenChange={setShowSuccess}>
-        <DialogContent className="bg-form-surface border-form-border">
-          <DialogHeader>
-            <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center">
-              <Check className="w-8 h-8 text-primary" />
-            </div>
-            <DialogTitle className="text-center text-form-foreground text-xl">
-              Plan generation started
-            </DialogTitle>
-            <DialogDescription className="text-center text-form-muted">
-              In the next step, you'll be able to view your generated plan.
-            </DialogDescription>
-          </DialogHeader>
-        </DialogContent>
-      </Dialog>
-    </>
+      {/* Step Content */}
+      <div className="min-h-[320px] md:min-h-[360px]">
+        {step === 1 && <Step1 formData={formData} updateField={updateField} />}
+        {step === 2 && <Step2 formData={formData} updateField={updateField} />}
+        {step === 3 && <Step3 formData={formData} updateField={updateField} toggleFeature={toggleFeature} />}
+        {step === 4 && <Step4 formData={formData} updateField={updateField} />}
+        {step === 5 && <Step5 formData={formData} updateField={updateField} />}
+      </div>
+
+      {/* Navigation */}
+      <div className="mt-8 flex items-center justify-between">
+        {step > 1 ? (
+          <button
+            onClick={prevStep}
+            className="text-sm text-form-muted hover:text-form-foreground transition-colors"
+          >
+            ← Previous step
+          </button>
+        ) : (
+          <div />
+        )}
+
+        {step < TOTAL_STEPS ? (
+          <Button
+            onClick={nextStep}
+            disabled={!canProceed()}
+            className={`bg-primary text-primary-foreground hover:bg-primary/90 ${step === 1 ? "mx-auto" : ""}`}
+          >
+            Next step
+          </Button>
+        ) : (
+          <Button
+            onClick={handleSubmit}
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            Generate my website plan
+          </Button>
+        )}
+      </div>
+    </div>
   );
 };
-
 // Step Components
 type StepProps = {
   formData: FormData;
