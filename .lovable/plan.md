@@ -1,19 +1,17 @@
 
 
-## Analysis & Plan Preview Pages Implementation
+## Final Plan Page Implementation
 
-This plan covers two new full-screen pages that extend the wizard flow:
-**Wizard** -> **Analysis Page** (`/analysis`) -> **Plan Preview** (`/preview`)
+This plan covers the Final Plan Page (`/plan`) which appears after the Plan Preview page in the flow:
+**Wizard -> /analysis -> /preview -> /plan**
 
 ---
 
 ## Overview
 
-### Page 1: Analysis Page (`/analysis`)
-A minimal system screen simulating real-time processing for exactly 10 seconds before auto-redirecting to the Plan Preview.
-
-### Page 2: Plan Preview (`/preview`)
-A partial preview of the generated website plan with a visual lock overlay and email unlock UI (non-functional).
+A two-section page with:
+- **Section 1 (70vh)**: Chat-style AI plan conversation with internal scroll and sticky input
+- **Section 2 (30vh+ visible on load)**: Offers section revealed by page scroll
 
 ---
 
@@ -23,92 +21,133 @@ A partial preview of the generated website plan with a visual lock overlay and e
 
 | File | Action | Purpose |
 |------|--------|---------|
-| `src/pages/Analysis.tsx` | Create | Analysis page with timed animation sequence |
-| `src/pages/PlanPreview.tsx` | Create | Plan preview with gradient lock overlay |
-| `src/App.tsx` | Modify | Add routes for `/analysis` and `/preview` |
-| `src/components/MultiStepForm.tsx` | Modify | Change submit to navigate to `/analysis` instead of showing modal |
-| `tailwind.config.ts` | Modify | Add spin animation keyframe for loading spinner |
+| `src/pages/FinalPlan.tsx` | Create | Main page component with all sections |
+| `src/App.tsx` | Modify | Add route for `/plan` |
 
 ---
 
-## Page 1: Analysis Page Details
+## Page Structure Details
 
-### Layout (Centered, 100vh x 100vw, no scroll)
-1. **Brand row**: "FramerLaunch" logo text (small)
-2. **Title**: H2 "Generating your website plan..."
-3. **Processing list**: 4 items with state-driven icons
-4. **Reassurance text**: "This usually takes a few seconds."
+### Section 1: Plan Conversation (70vh)
 
-### Animation Logic
-- Total duration: exactly 10 seconds
-- Each item cycles through 3 states:
-  - `next` (gray/inactive) - circle outline
-  - `processing` (animated spinner) - spinning ring
-  - `done` (check icon) - green checkmark
-- Timing: 2.5 seconds per item (0s, 2.5s, 5s, 7.5s, 10s redirect)
-- Uses `useEffect` with `setInterval` for sequencing
-- Uses `useNavigate` for redirect to `/preview`
+**Header (subtle, top of section)**
+- Brand text: "FramerLaunch" (small, primary color)
+- H2: "Your website plan is ready"
 
-### Processing Items
-1. Understanding your business and goals
-2. Mapping the ideal page structure
-3. Selecting features and content needs
-4. Drafting your personalized website plan
+**Chat Area (scrollable, takes remaining height)**
+- Initial state: One AI assistant message bubble with placeholder plan content
+- Message styling: rounded bubbles, subtle background differentiation
+- AI messages: left-aligned with light background
+- User messages: right-aligned with primary color accent
 
----
+**Sticky Input (bottom of Section 1)**
+- ChatGPT-style textarea with send button (ArrowUp icon)
+- Active by default (not labeled as optional)
+- Placeholder: "Ask a question or request changes..."
 
-## Page 2: Plan Preview Details
+**After User Sends Message:**
+1. User message appears as right-aligned bubble
+2. Second AI message appears immediately (no loading animation)
+3. Textarea becomes disabled (greyed out, visible but not interactive)
 
-### Layout (100vh x 100vw, no scroll, document-style)
+**Scroll Behavior:**
+- Internal scroll within the 70vh chat area first
+- Once internal scroll reaches bottom, page scroll takes over to reveal Section 2
 
-**Visible Content (Top ~50%)**
-1. **Context label**: "Website plan preview" (small, subtle)
-2. **Intro paragraph**: AI-style personalized placeholder text (2-3 sentences)
-3. **Plan headline**: "Your website plan includes"
-4. **Section 1**: Primary website goal (fully visible)
-5. **Section 2**: Recommended website structure (fully visible)
-6. **Section 3**: Key calls to action (partially visible, cut mid-list)
+### Section 2: Offers (30vh visible initially, full content on scroll)
 
-**Gradient Overlay (Middle to Bottom)**
-- Linear gradient from transparent to white
-- Starts around 50% of viewport height
-- Bottom portion is solid white with email unlock section
+**Initially Visible (30vh):**
+- H3: "How this plan can be implemented"
+- p: "There are two ways to move forward, depending on your goals, timeline, and budget."
 
-**Email Unlock Section (Bottom, fully visible)**
-- Value tease bullets explaining what unlocking provides:
-  - Full page-by-page structure
-  - Conversion-focused copy examples
-  - CTA and booking optimization
-  - Common mistakes to avoid
-- Email input field
-- "Unlock full plan" button (primary)
-- Micro-copy: "We'll send a secure link to your email."
-- **Non-functional**: No form submission, no redirect
+**Revealed on Scroll:**
+- H4: "Some projects need refinement, others need a fresh start. Both options below follow your plan."
 
-### Design Constraints
-- No navbar, footer, or external links
-- No pricing or testimonials
-- Document-like professional feel
-- White/light background (form-surface palette)
-- User cannot scroll or estimate full plan length
+**Offer Cards (2 cards with shadow)**
 
----
+Card 1 - Framer Template Customization:
+- Title, description, bullets (4 items), price ($299)
 
-## Form Integration
+Card 2 - Custom Framer Website:
+- Title, description, bullets (4 items), price ($899)
 
-### Current Behavior
-The MultiStepForm currently shows a success Dialog modal on submit.
+**Note under cards:**
+- "Paid Framer templates (if required) are not included in the service price and are purchased separately."
 
-### New Behavior
-Replace the modal with `useNavigate('/analysis')` to redirect to the Analysis page immediately upon clicking "Generate my website plan".
+**Transition text:**
+- "Not sure which option is right for you? Get in touch and we'll help you choose the best way to implement your website plan."
+
+**Contact Form (embedded, no modal):**
+- Fields: name, email, message
+- CTA: "Send"
+- After submit: Show inline confirmation message (no redirect)
+
+**Disclaimer (bottom with divider):**
+- Separator line
+- "FramerLaunch is an independent platform and is not affiliated with, endorsed by, or officially connected to Framer or its partners."
 
 ---
 
-## Visual Design Alignment
+## State Management
 
-Both pages will use the existing design system:
-- **Analysis Page**: Dark background (`bg-background`), neon green accent (`text-primary`), white text
-- **Plan Preview**: Light form surface (`bg-form-surface`), dark text, clean document layout
-- Spinner animation uses the primary green color
-- Smooth transitions matching existing `animate-fade-in` pattern
+```text
++------------------+
+|  useState hooks  |
++------------------+
+| userMessage      | - Tracks textarea input
+| messages[]       | - Array of chat messages (role: 'assistant' | 'user')
+| hasReplied       | - Boolean to disable input after first send
+| formData         | - Contact form state {name, email, message}
+| formSubmitted    | - Boolean to show confirmation
++------------------+
+```
+
+---
+
+## Scroll Behavior Implementation
+
+The page uses CSS `overflow-y: auto` on the main container. Section 1's chat area uses `overflow-y: auto` with a fixed height (`calc(70vh - header - input)`). This creates the nested scroll behavior:
+
+1. User scrolls within chat area first
+2. When chat content is exhausted, native scroll continues to Section 2
+
+---
+
+## AI Placeholder Content
+
+**Initial AI Message (realistic placeholder):**
+A comprehensive website plan covering:
+- Business understanding summary
+- Primary goal definition
+- Recommended structure (sections list)
+- Key CTAs
+- Content recommendations
+- Technical considerations
+
+**Second AI Message (after user input):**
+A refined response acknowledging the user's input and providing additional context or adjustments to the plan.
+
+---
+
+## Styling Alignment
+
+- **Background**: Light form surface (`bg-form-surface`) for the entire page
+- **Text colors**: `text-form-foreground` and `text-form-muted`
+- **Cards**: White background with subtle shadow, rounded corners
+- **Input styling**: Matches existing form patterns
+- **Primary accents**: Neon green (`bg-primary`) for CTAs and highlights
+- **Separator**: Uses existing Separator component with `bg-border`
+
+---
+
+## Component Dependencies
+
+Uses existing components:
+- `Button` from `@/components/ui/button`
+- `Input` from `@/components/ui/input`
+- `Textarea` from `@/components/ui/textarea`
+- `Card`, `CardHeader`, `CardContent` from `@/components/ui/card`
+- `Separator` from `@/components/ui/separator`
+- `ScrollArea` from `@/components/ui/scroll-area`
+- `ArrowUp`, `Check` icons from `lucide-react`
 
