@@ -100,10 +100,7 @@ serve(async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     const token = url.searchParams.get("token");
 
-    console.log("Verifying token:", token ? `${token.substring(0, 8)}...` : "none");
-
-    if (!token) {
-      console.log("No token provided");
+    if (!token || token.length !== 64) {
       return new Response(getErrorPageHtml(appUrl), {
         status: 400,
         headers: { "Content-Type": "text/html" },
@@ -112,7 +109,6 @@ serve(async (req: Request): Promise<Response> => {
 
     // Hash the provided token
     const tokenHash = await hashToken(token);
-    console.log("Token hash computed:", tokenHash.substring(0, 16) + "...");
 
     // Initialize Supabase client with service role key
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -127,7 +123,6 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (leadError || !lead) {
-      console.log("Lead not found or error:", leadError?.message);
       return new Response(getErrorPageHtml(appUrl), {
         status: 400,
         headers: { "Content-Type": "text/html" },
@@ -139,14 +134,11 @@ serve(async (req: Request): Promise<Response> => {
     const expiresAt = new Date(lead.token_expires_at);
 
     if (now > expiresAt) {
-      console.log("Token expired. Expires at:", expiresAt.toISOString(), "Now:", now.toISOString());
       return new Response(getErrorPageHtml(appUrl), {
         status: 400,
         headers: { "Content-Type": "text/html" },
       });
     }
-
-    console.log("Token valid for lead:", lead.id);
 
     // Update lead: verified=true, verified_at=now(), stage='verified', clear token hash
     const { error: updateError } = await supabase
@@ -160,18 +152,17 @@ serve(async (req: Request): Promise<Response> => {
       .eq("id", lead.id);
 
     if (updateError) {
-      console.error("Failed to update lead:", updateError);
+      console.error("Verification update failed");
       return new Response(getErrorPageHtml(appUrl), {
         status: 500,
         headers: { "Content-Type": "text/html" },
       });
     }
 
-    console.log("Lead verified successfully:", lead.id);
+    console.log("Email verified successfully");
 
     // Redirect to /plan?lead=<lead_id>
     const redirectUrl = `${appUrl}/plan?lead=${lead.id}`;
-    console.log("Redirecting to:", redirectUrl);
 
     return new Response(null, {
       status: 302,
@@ -181,7 +172,7 @@ serve(async (req: Request): Promise<Response> => {
     });
 
   } catch (error) {
-    console.error("Unexpected error:", error);
+    console.error("Verification failed");
     return new Response(getErrorPageHtml(appUrl), {
       status: 500,
       headers: { "Content-Type": "text/html" },

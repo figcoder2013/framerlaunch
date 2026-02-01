@@ -1,10 +1,13 @@
 import { useState, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { ArrowUp, Check } from "lucide-react";
+import { ArrowUp, Check, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 interface Message {
   role: "assistant" | "user";
@@ -59,6 +62,10 @@ This plan is now ready to be implemented. You can choose between a template-base
 Scroll down to see your implementation options and get started.`;
 
 const FinalPlan = () => {
+  const [searchParams] = useSearchParams();
+  const leadId = searchParams.get("lead");
+  const { toast } = useToast();
+  
   const [messages, setMessages] = useState<Message[]>([
     { role: "assistant", content: initialPlanContent },
   ]);
@@ -66,6 +73,7 @@ const FinalPlan = () => {
   const [hasReplied, setHasReplied] = useState(false);
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isSubmittingContact, setIsSubmittingContact] = useState(false);
   const chatContainerRef = useRef<HTMLDivElement>(null);
 
   const handleSendMessage = () => {
@@ -87,9 +95,30 @@ const FinalPlan = () => {
     }, 50);
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFormSubmitted(true);
+    setIsSubmittingContact(true);
+
+    try {
+      const { error } = await supabase.functions.invoke("submit-contact", {
+        body: {
+          ...formData,
+          lead_id: leadId || undefined,
+        },
+      });
+
+      if (error) throw error;
+
+      setFormSubmitted(true);
+    } catch (error) {
+      toast({
+        title: "Failed to send message",
+        description: "Please try again later.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmittingContact(false);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -289,6 +318,8 @@ const FinalPlan = () => {
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="Your name"
                   required
+                  maxLength={100}
+                  disabled={isSubmittingContact}
                   className="bg-white border-form-border text-form-foreground placeholder:text-form-muted"
                 />
                 <Input
@@ -297,6 +328,8 @@ const FinalPlan = () => {
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   placeholder="Your email"
                   required
+                  maxLength={255}
+                  disabled={isSubmittingContact}
                   className="bg-white border-form-border text-form-foreground placeholder:text-form-muted"
                 />
                 <Textarea
@@ -304,13 +337,23 @@ const FinalPlan = () => {
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   placeholder="Your message"
                   required
+                  maxLength={5000}
+                  disabled={isSubmittingContact}
                   className="min-h-[100px] bg-white border-form-border text-form-foreground placeholder:text-form-muted resize-none"
                 />
                 <Button
                   type="submit"
+                  disabled={isSubmittingContact}
                   className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                 >
-                  Send
+                  {isSubmittingContact ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    "Send"
+                  )}
                 </Button>
               </form>
             ) : (

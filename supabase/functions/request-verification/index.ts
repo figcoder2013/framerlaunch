@@ -1,12 +1,38 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { Resend } from "https://esm.sh/resend@2.0.0";
+import { z } from "https://esm.sh/zod@3.22.4";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
+
+// Zod schema for wizard_data validation
+const wizardDataSchema = z.object({
+  name: z.string().min(1).max(200),
+  projectType: z.enum(["new", "redesign"]),
+  websiteUrl: z.string().max(500).optional().default(""),
+  businessDescription: z.string().min(1).max(5000),
+  websiteStructure: z.enum(["landing", "multipage"]),
+  features: z.array(z.string().max(100)).max(20),
+  otherFeatures: z.string().max(1000).optional().default(""),
+  contentAvailability: z.string().max(200),
+  idealCustomer: z.string().min(1).max(5000),
+  referenceUrl: z.string().max(500).optional().default(""),
+  additionalNotes: z.string().max(5000).optional().default(""),
+});
+
+const requestBodySchema = z.object({
+  email: z.string().email().max(255),
+  wizard_data: wizardDataSchema,
+  source: z.string().max(100).optional(),
+  utm_source: z.string().max(100).optional(),
+  utm_medium: z.string().max(100).optional(),
+  utm_campaign: z.string().max(100).optional(),
+  referrer: z.string().max(500).optional(),
+});
 
 // Generate 32-byte cryptographically secure token
 function generateToken(): string {
@@ -26,22 +52,6 @@ async function hashToken(token: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Simple email validation
-function isValidEmail(email: string): boolean {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email);
-}
-
-interface RequestBody {
-  email: string;
-  wizard_data: Record<string, unknown>;
-  source?: string;
-  utm_source?: string;
-  utm_medium?: string;
-  utm_campaign?: string;
-  referrer?: string;
-}
-
 serve(async (req: Request): Promise<Response> => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
@@ -56,33 +66,21 @@ serve(async (req: Request): Promise<Response> => {
   }
 
   try {
-    const body: RequestBody = await req.json();
-    console.log("Received request body:", JSON.stringify(body, null, 2));
-
-    // Validate required fields
-    if (!body.email || typeof body.email !== "string") {
+    const rawBody = await req.json();
+    
+    // Validate request body with Zod
+    const parseResult = requestBodySchema.safeParse(rawBody);
+    
+    if (!parseResult.success) {
+      console.log("Validation failed");
       return new Response(
-        JSON.stringify({ error: "Email is required" }),
+        JSON.stringify({ error: "Invalid request data", details: parseResult.error.flatten() }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    if (!body.wizard_data || typeof body.wizard_data !== "object") {
-      return new Response(
-        JSON.stringify({ error: "wizard_data is required" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Normalize email
+    const body = parseResult.data;
     const email = body.email.trim().toLowerCase();
-
-    if (!isValidEmail(email)) {
-      return new Response(
-        JSON.stringify({ error: "Invalid email format" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
 
     // Initialize Supabase client with service role key
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -95,7 +93,7 @@ serve(async (req: Request): Promise<Response> => {
     const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
 
     if (!resendApiKey || !appUrl || !fromEmail) {
-      console.error("Missing environment variables:", { resendApiKey: !!resendApiKey, appUrl: !!appUrl, fromEmail: !!fromEmail });
+      console.error("Missing required environment variables");
       return new Response(
         JSON.stringify({ error: "Server configuration error" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -105,7 +103,6 @@ serve(async (req: Request): Promise<Response> => {
     const resend = new Resend(resendApiKey);
 
     // 1. Upsert lead by email
-    console.log("Upserting lead for email:", email);
     const { data: leadData, error: leadError } = await supabase
       .from("leads")
       .upsert(
@@ -124,17 +121,16 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (leadError) {
-      console.error("Lead upsert error:", leadError);
+      console.error("Database operation failed");
       return new Response(
-        JSON.stringify({ error: "Failed to create lead" }),
+        JSON.stringify({ error: "Failed to process request" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
     const leadId = leadData.id;
-    console.log("Lead created/updated with ID:", leadId);
 
-    // 2. Insert submission with wizard_data
+    // 2. Insert submission with validated wizard_data
     const { data: submissionData, error: submissionError } = await supabase
       .from("submissions")
       .insert({
@@ -145,15 +141,14 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (submissionError) {
-      console.error("Submission insert error:", submissionError);
+      console.error("Submission creation failed");
       return new Response(
-        JSON.stringify({ error: "Failed to create submission" }),
+        JSON.stringify({ error: "Failed to process request" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
     const submissionId = submissionData.id;
-    console.log("Submission created with ID:", submissionId);
 
     // 3. Insert plan with placeholder outputs
     const { error: planError } = await supabase
@@ -167,14 +162,12 @@ serve(async (req: Request): Promise<Response> => {
       });
 
     if (planError) {
-      console.error("Plan insert error:", planError);
+      console.error("Plan creation failed");
       return new Response(
-        JSON.stringify({ error: "Failed to create plan" }),
+        JSON.stringify({ error: "Failed to process request" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-
-    console.log("Plan created for lead:", leadId);
 
     // 4. Generate token, hash it, update lead
     const rawToken = generateToken();
@@ -191,18 +184,15 @@ serve(async (req: Request): Promise<Response> => {
       .eq("id", leadId);
 
     if (updateError) {
-      console.error("Lead update error:", updateError);
+      console.error("Token storage failed");
       return new Response(
-        JSON.stringify({ error: "Failed to update lead with token" }),
+        JSON.stringify({ error: "Failed to process request" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    console.log("Token stored for lead:", leadId);
-
     // 5. Send verification email via Resend
     const verificationLink = `${appUrl}/verify?token=${rawToken}`;
-    console.log("Sending email to:", email, "with link:", verificationLink);
 
     const emailHtml = `
       <!DOCTYPE html>
@@ -239,14 +229,14 @@ serve(async (req: Request): Promise<Response> => {
     });
 
     if (emailError) {
-      console.error("Resend email error:", emailError);
+      console.error("Email delivery failed");
       return new Response(
         JSON.stringify({ error: "Failed to send verification email" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    console.log("Verification email sent successfully to:", email);
+    console.log("Verification request processed successfully");
 
     // 6. Return success
     return new Response(
@@ -255,7 +245,7 @@ serve(async (req: Request): Promise<Response> => {
     );
 
   } catch (error) {
-    console.error("Unexpected error:", error);
+    console.error("Request processing failed");
     return new Response(
       JSON.stringify({ error: "Internal server error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
