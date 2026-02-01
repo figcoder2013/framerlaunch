@@ -1,82 +1,131 @@
 
-## Fix: Referrer Validation Error
 
-This plan fixes the `referrer: Expected string, received null` validation error by ensuring both frontend and backend handle missing/empty referrer values correctly.
+## Email Sending Improvements
 
----
-
-## Root Cause
-
-| Layer | Current Behavior | Problem |
-|-------|------------------|---------|
-| Frontend | `document.referrer \|\| null` | Sends `null` when referrer is empty |
-| Edge Function | `z.string().optional()` | Accepts `string \| undefined`, rejects `null` |
+This plan hardens the email sending logic in `request-verification` to ensure robust handling of the `RESEND_FROM_EMAIL` and `APP_URL` environment variables, with improved error logging.
 
 ---
 
-## Solution
+## Current Issues
 
-### 1. Frontend Fix (PlanPreview.tsx)
+| Issue | Location | Problem |
+|-------|----------|---------|
+| No trimming of RESEND_FROM_EMAIL | Line 108 | Whitespace/newlines could break email sending |
+| No fallback for invalid from email | Line 240 | Function fails if env var is malformed |
+| APP_URL not logged | Line 210 | Hard to debug verification link issues |
+| Generic Resend error logging | Line 247 | Missing status code and detailed message |
 
-Change line 56 to always send a string:
+---
+
+## Implementation
+
+### 1. Sanitize and Validate From Email (Lines 108-116)
 
 ```typescript
-// Before
-referrer: document.referrer || null,
+// Current
+const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
 
-// After
-referrer: document.referrer || "",
+if (!resendApiKey || !appUrl || !fromEmail) { ... }
+
+// Updated
+const rawFromEmail = Deno.env.get("RESEND_FROM_EMAIL");
+const fromEmail = rawFromEmail?.trim() || "hello@framerlaunch.com";
+
+// Validate from email format (basic check)
+const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
+const sanitizedFromEmail = isValidEmail ? fromEmail : "hello@framerlaunch.com";
+
+if (!resendApiKey || !appUrl) {
+  log({ fn: "request-verification", ts: new Date().toISOString(), step: "config", status: "error", message: "Missing required environment variables", code: 500 });
+  return new Response(...);
+}
 ```
 
-This ensures the Edge Function receives either a valid referrer string or an empty string—never `null`.
-
----
-
-### 2. Backend Hardening (request-verification/index.ts)
-
-Update the Zod schema to also accept `null` and normalize it to `undefined`:
+### 2. Log APP_URL When Generating Verification Link (Line 210)
 
 ```typescript
-// Before (line 49)
-referrer: z.string().max(500).optional(),
+// Current
+const verificationLink = `${appUrl}/verify?token=${encodeURIComponent(rawToken)}`;
 
-// After
-referrer: z.string().max(500).optional().nullable().transform(val => val ?? undefined),
+// Updated
+const verificationLink = `${appUrl.trim()}/verify?token=${encodeURIComponent(rawToken)}`;
+
+log({
+  fn: "request-verification",
+  ts: new Date().toISOString(),
+  lead_id: leadId,
+  step: "link_generated",
+  status: "info",
+  message: `Verification link built with APP_URL: ${appUrl.trim()}`
+});
 ```
 
-This provides defense-in-depth:
-- Accepts `string`, `undefined`, or `null`
-- Transforms `null` to `undefined` before further processing
-- Maintains compatibility with any other callers that might send `null`
+### 3. Use Sanitized From Email in Resend Call (Line 240)
+
+```typescript
+// Current
+from: `FramerLaunch <${fromEmail}>`,
+
+// Updated
+from: `FramerLaunch <${sanitizedFromEmail}>`,
+```
+
+### 4. Enhanced Resend Error Logging (Lines 246-252)
+
+```typescript
+// Current
+if (emailError) {
+  log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "email_send", status: "error", message: "Email delivery failed", code: 500 });
+  ...
+}
+
+// Updated
+if (emailError) {
+  log({
+    fn: "request-verification",
+    ts: new Date().toISOString(),
+    lead_id: leadId,
+    step: "email_send",
+    status: "error",
+    message: `Resend error: ${emailError.message || "Unknown error"}`,
+    code: emailError.statusCode || 500
+  });
+  // Keep client error generic
+  return new Response(
+    JSON.stringify({ error: "Failed to send verification email" }),
+    { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+  );
+}
+```
 
 ---
 
-## File Changes
+## File Changes Summary
 
-| File | Line | Change |
-|------|------|--------|
-| `src/pages/PlanPreview.tsx` | 56 | `document.referrer \|\| ""` |
-| `supabase/functions/request-verification/index.ts` | 49 | Add `.nullable().transform()` |
-
----
-
-## Expected Behavior After Fix
-
-| Input | Result |
-|-------|--------|
-| `referrer: "https://google.com"` | Stored as-is |
-| `referrer: ""` | Stored as `null` in DB |
-| `referrer: null` | Normalized to `undefined`, stored as `null` |
-| `referrer: undefined` | Stored as `null` in DB |
-
-The function will return 200 for all valid payloads regardless of referrer value.
+| File | Lines | Changes |
+|------|-------|---------|
+| `supabase/functions/request-verification/index.ts` | 105-118 | Trim and validate RESEND_FROM_EMAIL with fallback |
+| `supabase/functions/request-verification/index.ts` | 209-211 | Trim APP_URL, add log entry for verification link |
+| `supabase/functions/request-verification/index.ts` | 239-252 | Use sanitized email, log detailed Resend errors |
 
 ---
 
-## No Changes Required
+## Expected Behavior After Changes
 
-- Database schema (no migrations)
-- Other Zod validations
-- CORS headers
-- Email template
-- Error messages
+| Scenario | Result |
+|----------|--------|
+| RESEND_FROM_EMAIL has trailing newline | Trimmed, email sends successfully |
+| RESEND_FROM_EMAIL is empty/missing | Falls back to `hello@framerlaunch.com` |
+| RESEND_FROM_EMAIL is malformed | Falls back to `hello@framerlaunch.com` |
+| APP_URL is `https://framerlaunch.lovable.app` | Logged in structured format, no localhost |
+| Resend returns error | Status + message logged, client gets generic error |
+
+---
+
+## Security Considerations
+
+- APP_URL value is logged (not a secret, just the domain)
+- Resend error details logged server-side only
+- Client receives generic error messages
+- No secrets (API keys, tokens) in logs
+
