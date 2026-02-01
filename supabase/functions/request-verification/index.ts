@@ -9,6 +9,21 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+// Structured logging helper
+interface LogEntry {
+  fn: string;
+  ts: string;
+  lead_id?: string;
+  step: string;
+  status: "info" | "error";
+  message: string;
+  code?: number;
+}
+
+function log(entry: LogEntry): void {
+  console.log(JSON.stringify(entry));
+}
+
 // Zod schema for wizard_data validation
 const wizardDataSchema = z.object({
   name: z.string().min(1).max(200),
@@ -72,7 +87,7 @@ serve(async (req: Request): Promise<Response> => {
     const parseResult = requestBodySchema.safeParse(rawBody);
     
     if (!parseResult.success) {
-      console.log("Validation failed");
+      log({ fn: "request-verification", ts: new Date().toISOString(), step: "validation", status: "error", message: "Invalid request data", code: 400 });
       return new Response(
         JSON.stringify({ error: "Invalid request data", details: parseResult.error.flatten() }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -93,7 +108,7 @@ serve(async (req: Request): Promise<Response> => {
     const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
 
     if (!resendApiKey || !appUrl || !fromEmail) {
-      console.error("Missing required environment variables");
+      log({ fn: "request-verification", ts: new Date().toISOString(), step: "config", status: "error", message: "Missing required environment variables", code: 500 });
       return new Response(
         JSON.stringify({ error: "Server configuration error" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -121,7 +136,7 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (leadError) {
-      console.error("Database operation failed");
+      log({ fn: "request-verification", ts: new Date().toISOString(), step: "lead_upsert", status: "error", message: "Database operation failed", code: 500 });
       return new Response(
         JSON.stringify({ error: "Failed to process request" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -141,7 +156,7 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (submissionError) {
-      console.error("Submission creation failed");
+      log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "submission_insert", status: "error", message: "Submission creation failed", code: 500 });
       return new Response(
         JSON.stringify({ error: "Failed to process request" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -162,7 +177,7 @@ serve(async (req: Request): Promise<Response> => {
       });
 
     if (planError) {
-      console.error("Plan creation failed");
+      log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "plan_insert", status: "error", message: "Plan creation failed", code: 500 });
       return new Response(
         JSON.stringify({ error: "Failed to process request" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -184,7 +199,7 @@ serve(async (req: Request): Promise<Response> => {
       .eq("id", leadId);
 
     if (updateError) {
-      console.error("Token storage failed");
+      log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "token_store", status: "error", message: "Token storage failed", code: 500 });
       return new Response(
         JSON.stringify({ error: "Failed to process request" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -192,7 +207,7 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     // 5. Send verification email via Resend
-    const verificationLink = `${appUrl}/verify?token=${rawToken}`;
+    const verificationLink = `${appUrl}/verify?token=${encodeURIComponent(rawToken)}`;
 
     const emailHtml = `
       <!DOCTYPE html>
@@ -229,14 +244,14 @@ serve(async (req: Request): Promise<Response> => {
     });
 
     if (emailError) {
-      console.error("Email delivery failed");
+      log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "email_send", status: "error", message: "Email delivery failed", code: 500 });
       return new Response(
         JSON.stringify({ error: "Failed to send verification email" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    console.log("Verification request processed successfully");
+    log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "complete", status: "info", message: "Verification email dispatched" });
 
     // 6. Return success
     return new Response(
@@ -245,7 +260,7 @@ serve(async (req: Request): Promise<Response> => {
     );
 
   } catch (error) {
-    console.error("Request processing failed");
+    log({ fn: "request-verification", ts: new Date().toISOString(), step: "unhandled", status: "error", message: "Request processing failed", code: 500 });
     return new Response(
       JSON.stringify({ error: "Internal server error" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }

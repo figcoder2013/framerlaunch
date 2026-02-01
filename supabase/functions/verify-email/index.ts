@@ -7,6 +7,34 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+// Structured logging helper
+interface LogEntry {
+  fn: string;
+  ts: string;
+  lead_id?: string;
+  step: string;
+  status: "info" | "error";
+  message: string;
+  code?: number;
+}
+
+function log(entry: LogEntry): void {
+  console.log(JSON.stringify(entry));
+}
+
+// HTML escape utility to prevent XSS
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+// UUID validation regex
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Hash token with SHA-256
 async function hashToken(token: string): Promise<string> {
   const encoder = new TextEncoder();
@@ -16,8 +44,9 @@ async function hashToken(token: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Error page HTML
+// Error page HTML with escaped appUrl
 function getErrorPageHtml(appUrl: string): string {
+  const safeAppUrl = escapeHtml(appUrl);
   return `
     <!DOCTYPE html>
     <html>
@@ -76,7 +105,7 @@ function getErrorPageHtml(appUrl: string): string {
         <div class="container">
           <h1>Link expired or invalid</h1>
           <p>This verification link has expired or is no longer valid. Please request a new one to access your website plan.</p>
-          <a href="${appUrl}/preview">Get a new link</a>
+          <a href="${safeAppUrl}/preview">Get a new link</a>
         </div>
       </body>
     </html>
@@ -101,6 +130,7 @@ serve(async (req: Request): Promise<Response> => {
     const token = url.searchParams.get("token");
 
     if (!token || token.length !== 64) {
+      log({ fn: "verify-email", ts: new Date().toISOString(), step: "token_format", status: "error", message: "Invalid token format", code: 400 });
       return new Response(getErrorPageHtml(appUrl), {
         status: 400,
         headers: { "Content-Type": "text/html" },
@@ -123,6 +153,7 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (leadError || !lead) {
+      log({ fn: "verify-email", ts: new Date().toISOString(), step: "lead_lookup", status: "error", message: "Lead not found", code: 400 });
       return new Response(getErrorPageHtml(appUrl), {
         status: 400,
         headers: { "Content-Type": "text/html" },
@@ -134,6 +165,7 @@ serve(async (req: Request): Promise<Response> => {
     const expiresAt = new Date(lead.token_expires_at);
 
     if (now > expiresAt) {
+      log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "token_expiry", status: "error", message: "Token expired", code: 400 });
       return new Response(getErrorPageHtml(appUrl), {
         status: 400,
         headers: { "Content-Type": "text/html" },
@@ -152,17 +184,26 @@ serve(async (req: Request): Promise<Response> => {
       .eq("id", lead.id);
 
     if (updateError) {
-      console.error("Verification update failed");
+      log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "lead_update", status: "error", message: "Verification update failed", code: 500 });
       return new Response(getErrorPageHtml(appUrl), {
         status: 500,
         headers: { "Content-Type": "text/html" },
       });
     }
 
-    console.log("Email verified successfully");
+    // Validate lead.id is a valid UUID before redirect
+    if (!uuidRegex.test(lead.id)) {
+      log({ fn: "verify-email", ts: new Date().toISOString(), step: "uuid_validation", status: "error", message: "Invalid lead ID format", code: 400 });
+      return new Response(getErrorPageHtml(appUrl), {
+        status: 400,
+        headers: { "Content-Type": "text/html" },
+      });
+    }
 
-    // Redirect to /plan?lead=<lead_id>
-    const redirectUrl = `${appUrl}/plan?lead=${lead.id}`;
+    log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "complete", status: "info", message: "Email verified successfully" });
+
+    // Redirect to /plan?lead=<lead_id> with URL-encoded lead ID
+    const redirectUrl = `${appUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
 
     return new Response(null, {
       status: 302,
@@ -172,7 +213,7 @@ serve(async (req: Request): Promise<Response> => {
     });
 
   } catch (error) {
-    console.error("Verification failed");
+    log({ fn: "verify-email", ts: new Date().toISOString(), step: "unhandled", status: "error", message: "Verification failed", code: 500 });
     return new Response(getErrorPageHtml(appUrl), {
       status: 500,
       headers: { "Content-Type": "text/html" },
