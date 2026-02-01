@@ -1,10 +1,83 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Check } from "lucide-react";
+import { Check, Loader2, Mail } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+
+type SubmissionState = "idle" | "loading" | "success" | "error";
 
 const PlanPreview = () => {
   const [email, setEmail] = useState("");
+  const [submissionState, setSubmissionState] = useState<SubmissionState>("idle");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [wizardData, setWizardData] = useState<Record<string, unknown> | null>(null);
+
+  // Load wizard data from localStorage on mount
+  useEffect(() => {
+    const storedData = localStorage.getItem("wizard_data");
+    if (storedData) {
+      try {
+        setWizardData(JSON.parse(storedData));
+      } catch (e) {
+        console.error("Failed to parse wizard_data from localStorage:", e);
+      }
+    }
+  }, []);
+
+  const isValidEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email.trim());
+  };
+
+  const handleSubmit = async () => {
+    // Validate email
+    if (!isValidEmail(email)) {
+      setErrorMessage("Please enter a valid email address.");
+      setSubmissionState("error");
+      return;
+    }
+
+    // Check for wizard data
+    if (!wizardData) {
+      setErrorMessage("No form data found. Please complete the wizard first.");
+      setSubmissionState("error");
+      return;
+    }
+
+    setSubmissionState("loading");
+    setErrorMessage("");
+
+    try {
+      const { data, error } = await supabase.functions.invoke("request-verification", {
+        body: {
+          email: email.trim().toLowerCase(),
+          wizard_data: wizardData,
+          source: "preview_page",
+          referrer: document.referrer || null,
+        },
+      });
+
+      if (error) {
+        console.error("Edge function error:", error);
+        setErrorMessage("Failed to send verification email. Please try again.");
+        setSubmissionState("error");
+        return;
+      }
+
+      if (data?.ok) {
+        setSubmissionState("success");
+        // Clear wizard data from localStorage after successful submission
+        localStorage.removeItem("wizard_data");
+      } else {
+        setErrorMessage(data?.error || "Something went wrong. Please try again.");
+        setSubmissionState("error");
+      }
+    } catch (err) {
+      console.error("Unexpected error:", err);
+      setErrorMessage("An unexpected error occurred. Please try again.");
+      setSubmissionState("error");
+    }
+  };
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-form-surface relative">
@@ -91,42 +164,85 @@ const PlanPreview = () => {
       {/* Email Unlock Section */}
       <div className="absolute inset-x-0 bottom-0 bg-form-surface px-6 pb-8 pt-4">
         <div className="max-w-md mx-auto">
-          {/* Value Tease */}
-          <div className="mb-6">
-            <p className="text-sm font-medium text-form-foreground mb-3">
-              Unlock the full plan to see:
-            </p>
-            <ul className="space-y-2">
-              {[
-                "Full page-by-page structure",
-                "Conversion-focused copy examples",
-                "CTA and booking optimization",
-                "Common mistakes to avoid",
-              ].map((item, index) => (
-                <li key={index} className="flex items-center gap-2 text-sm text-form-muted">
-                  <Check className="w-4 h-4 text-primary flex-shrink-0" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </div>
+          {submissionState === "success" ? (
+            // Success State
+            <div className="text-center py-4">
+              <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Mail className="w-6 h-6 text-primary" />
+              </div>
+              <h3 className="text-lg font-semibold text-form-foreground mb-2">
+                Check your inbox
+              </h3>
+              <p className="text-sm text-form-muted">
+                We've sent a secure link to <strong>{email}</strong>. Click it to unlock your full website plan.
+              </p>
+            </div>
+          ) : (
+            // Default / Loading / Error State
+            <>
+              {/* Value Tease */}
+              <div className="mb-6">
+                <p className="text-sm font-medium text-form-foreground mb-3">
+                  Unlock the full plan to see:
+                </p>
+                <ul className="space-y-2">
+                  {[
+                    "Full page-by-page structure",
+                    "Conversion-focused copy examples",
+                    "CTA and booking optimization",
+                    "Common mistakes to avoid",
+                  ].map((item, index) => (
+                    <li key={index} className="flex items-center gap-2 text-sm text-form-muted">
+                      <Check className="w-4 h-4 text-primary flex-shrink-0" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-          {/* Email Input */}
-          <div className="space-y-3">
-            <Input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
-              className="bg-white border-form-border text-form-foreground placeholder:text-form-muted"
-            />
-            <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
-              Unlock full plan
-            </Button>
-            <p className="text-xs text-center text-form-muted">
-              We'll send a secure link to your email.
-            </p>
-          </div>
+              {/* Error Message */}
+              {submissionState === "error" && errorMessage && (
+                <div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+                  <p className="text-sm text-destructive">{errorMessage}</p>
+                </div>
+              )}
+
+              {/* Email Input */}
+              <div className="space-y-3">
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (submissionState === "error") {
+                      setSubmissionState("idle");
+                      setErrorMessage("");
+                    }
+                  }}
+                  placeholder="Enter your email"
+                  disabled={submissionState === "loading"}
+                  className="bg-white border-form-border text-form-foreground placeholder:text-form-muted"
+                />
+                <Button 
+                  onClick={handleSubmit}
+                  disabled={submissionState === "loading" || !email.trim()}
+                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  {submissionState === "loading" ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    "Unlock full plan"
+                  )}
+                </Button>
+                <p className="text-xs text-center text-form-muted">
+                  We'll send a secure link to your email.
+                </p>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

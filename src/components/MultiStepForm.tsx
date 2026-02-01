@@ -69,6 +69,8 @@ const MultiStepForm = () => {
   };
 
   const handleSubmit = () => {
+    // Store wizard data in localStorage for the preview page
+    localStorage.setItem("wizard_data", JSON.stringify(formData));
     navigate("/analysis");
   };
 
