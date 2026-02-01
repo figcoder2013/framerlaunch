@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 
 const ContactSection = () => {
   const { toast } = useToast();
@@ -11,14 +12,33 @@ const ContactSection = () => {
     email: "",
     message: "",
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast({
-      title: "Message sent!",
-      description: "We'll get back to you as soon as possible.",
-    });
-    setFormData({ name: "", email: "", message: "" });
+    setIsSubmitting(true);
+
+    try {
+      const { error } = await supabase.functions.invoke("submit-contact", {
+        body: formData,
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Message sent!",
+        description: "We'll get back to you as soon as possible.",
+      });
+      setFormData({ name: "", email: "", message: "" });
+    } catch (error) {
+      toast({
+        title: "Failed to send message",
+        description: "Please try again later.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -43,6 +63,8 @@ const ContactSection = () => {
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               placeholder="Your name"
               required
+              maxLength={100}
+              disabled={isSubmitting}
               className="bg-background border-border text-foreground placeholder:text-muted-foreground"
             />
           </div>
@@ -53,6 +75,8 @@ const ContactSection = () => {
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               placeholder="Your email"
               required
+              maxLength={255}
+              disabled={isSubmitting}
               className="bg-background border-border text-foreground placeholder:text-muted-foreground"
             />
           </div>
@@ -62,14 +86,17 @@ const ContactSection = () => {
               onChange={(e) => setFormData({ ...formData, message: e.target.value })}
               placeholder="Your message"
               required
+              maxLength={5000}
+              disabled={isSubmitting}
               className="min-h-[120px] bg-background border-border text-foreground placeholder:text-muted-foreground resize-none"
             />
           </div>
           <Button
             type="submit"
+            disabled={isSubmitting}
             className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
           >
-            Send message
+            {isSubmitting ? "Sending..." : "Send message"}
           </Button>
         </form>
       </div>
