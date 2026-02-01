@@ -14,7 +14,207 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      contacts: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          lead_id: string
+          message: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          lead_id: string
+          message: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          lead_id?: string
+          message?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contacts_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leads: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          referrer: string | null
+          source: string | null
+          stage: string
+          token_expires_at: string | null
+          updated_at: string
+          utm_campaign: string | null
+          utm_medium: string | null
+          utm_source: string | null
+          verification_token_hash: string | null
+          verified: boolean
+          verified_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          referrer?: string | null
+          source?: string | null
+          stage?: string
+          token_expires_at?: string | null
+          updated_at?: string
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          verification_token_hash?: string | null
+          verified?: boolean
+          verified_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          referrer?: string | null
+          source?: string | null
+          stage?: string
+          token_expires_at?: string | null
+          updated_at?: string
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          verification_token_hash?: string | null
+          verified?: boolean
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
+      plans: {
+        Row: {
+          created_at: string
+          final_output: string | null
+          full_output: string | null
+          id: string
+          lead_id: string
+          model: string | null
+          preview_output: string | null
+          prompt_version: string
+          submission_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          final_output?: string | null
+          full_output?: string | null
+          id?: string
+          lead_id: string
+          model?: string | null
+          preview_output?: string | null
+          prompt_version?: string
+          submission_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          final_output?: string | null
+          full_output?: string | null
+          id?: string
+          lead_id?: string
+          model?: string | null
+          preview_output?: string | null
+          prompt_version?: string
+          submission_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plans_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plans_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      refinements: {
+        Row: {
+          ai_output: string
+          created_at: string
+          id: string
+          plan_id: string
+          user_input: string
+        }
+        Insert: {
+          ai_output: string
+          created_at?: string
+          id?: string
+          plan_id: string
+          user_input: string
+        }
+        Update: {
+          ai_output?: string
+          created_at?: string
+          id?: string
+          plan_id?: string
+          user_input?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refinements_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      submissions: {
+        Row: {
+          created_at: string
+          id: string
+          lead_id: string
+          wizard_data: Json
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          lead_id: string
+          wizard_data: Json
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lead_id?: string
+          wizard_data?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "submissions_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
