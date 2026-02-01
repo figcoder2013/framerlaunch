@@ -105,9 +105,14 @@ serve(async (req: Request): Promise<Response> => {
     // Initialize Resend
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const appUrl = Deno.env.get("APP_URL");
-    const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
+    const rawFromEmail = Deno.env.get("RESEND_FROM_EMAIL");
+    const fromEmail = rawFromEmail?.trim() || "hello@framerlaunch.com";
 
-    if (!resendApiKey || !appUrl || !fromEmail) {
+    // Validate from email format (basic check)
+    const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
+    const sanitizedFromEmail = isValidEmail ? fromEmail : "hello@framerlaunch.com";
+
+    if (!resendApiKey || !appUrl) {
       log({ fn: "request-verification", ts: new Date().toISOString(), step: "config", status: "error", message: "Missing required environment variables", code: 500 });
       return new Response(
         JSON.stringify({ error: "Server configuration error" }),
@@ -207,7 +212,17 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     // 5. Send verification email via Resend
-    const verificationLink = `${appUrl}/verify?token=${encodeURIComponent(rawToken)}`;
+    const trimmedAppUrl = appUrl.trim();
+    const verificationLink = `${trimmedAppUrl}/verify?token=${encodeURIComponent(rawToken)}`;
+
+    log({
+      fn: "request-verification",
+      ts: new Date().toISOString(),
+      lead_id: leadId,
+      step: "link_generated",
+      status: "info",
+      message: `Verification link built with APP_URL: ${trimmedAppUrl}`
+    });
 
     const emailHtml = `
       <!DOCTYPE html>
@@ -237,14 +252,23 @@ serve(async (req: Request): Promise<Response> => {
     `;
 
     const { error: emailError } = await resend.emails.send({
-      from: `FramerLaunch <${fromEmail}>`,
+      from: `FramerLaunch <${sanitizedFromEmail}>`,
       to: [email],
       subject: "Your FramerLaunch plan is ready",
       html: emailHtml,
     });
 
     if (emailError) {
-      log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "email_send", status: "error", message: "Email delivery failed", code: 500 });
+      const errorDetails = emailError as { message?: string; statusCode?: number };
+      log({
+        fn: "request-verification",
+        ts: new Date().toISOString(),
+        lead_id: leadId,
+        step: "email_send",
+        status: "error",
+        message: `Resend error: ${errorDetails.message || "Unknown error"}`,
+        code: errorDetails.statusCode || 500
+      });
       return new Response(
         JSON.stringify({ error: "Failed to send verification email" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
