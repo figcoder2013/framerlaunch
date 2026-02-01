@@ -53,7 +53,7 @@ const PlanPreview = () => {
           email: email.trim().toLowerCase(),
           wizard_data: wizardData,
           source: "preview_page",
-          referrer: document.referrer || null,
+          referrer: document.referrer || "",
         },
       });
 
