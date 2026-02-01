@@ -1,144 +1,82 @@
 
+## Fix: Referrer Validation Error
 
-## Security Hardening: XSS Prevention and Structured Logging
-
-This plan addresses remaining security INFO items by implementing proper HTML escaping, URL encoding, and structured server-side logging.
-
----
-
-## Issues to Fix
-
-| Issue | Location | Risk |
-|-------|----------|------|
-| Token not URL-encoded | request-verification line 195 | URL injection |
-| appUrl not HTML-escaped | verify-email line 79 | XSS in error page |
-| lead.id not validated | verify-email line 165 | Open redirect |
-| Unstructured logging | Both functions | Poor observability |
+This plan fixes the `referrer: Expected string, received null` validation error by ensuring both frontend and backend handle missing/empty referrer values correctly.
 
 ---
 
-## Implementation
+## Root Cause
 
-### 1. request-verification - URL Encoding for Token
-
-**Current (unsafe):**
-```typescript
-const verificationLink = `${appUrl}/verify?token=${rawToken}`;
-```
-
-**Fixed:**
-```typescript
-const verificationLink = `${appUrl}/verify?token=${encodeURIComponent(rawToken)}`;
-```
-
-Although the token is hex-only (safe characters), applying `encodeURIComponent` is a defense-in-depth measure.
+| Layer | Current Behavior | Problem |
+|-------|------------------|---------|
+| Frontend | `document.referrer \|\| null` | Sends `null` when referrer is empty |
+| Edge Function | `z.string().optional()` | Accepts `string \| undefined`, rejects `null` |
 
 ---
 
-### 2. verify-email - HTML Escaping and URL Validation
+## Solution
 
-**Add HTML escape utility:**
+### 1. Frontend Fix (PlanPreview.tsx)
+
+Change line 56 to always send a string:
+
 ```typescript
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
+// Before
+referrer: document.referrer || null,
+
+// After
+referrer: document.referrer || "",
 ```
 
-**Apply to error page HTML:**
-```typescript
-// Escape appUrl before inserting into HTML
-<a href="${escapeHtml(appUrl)}/preview">Get a new link</a>
-```
-
-**Validate lead.id format before redirect:**
-```typescript
-// Ensure lead.id is a valid UUID before using in redirect
-const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-if (!uuidRegex.test(lead.id)) {
-  return new Response(getErrorPageHtml(appUrl), { status: 400, ... });
-}
-const redirectUrl = `${appUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
-```
+This ensures the Edge Function receives either a valid referrer string or an empty string—never `null`.
 
 ---
 
-### 3. Structured Logging Helper
+### 2. Backend Hardening (request-verification/index.ts)
 
-**Add to both functions:**
+Update the Zod schema to also accept `null` and normalize it to `undefined`:
+
 ```typescript
-interface LogEntry {
-  fn: string;           // Function name
-  ts: string;           // ISO timestamp
-  lead_id?: string;     // Lead ID (when available)
-  step: string;         // Processing step
-  status: "info" | "error";
-  message: string;      // Sanitized message
-  code?: number;        // HTTP status code (errors only)
-}
+// Before (line 49)
+referrer: z.string().max(500).optional(),
 
-function log(entry: LogEntry): void {
-  // Never log sensitive data (tokens, emails, API keys)
-  console.log(JSON.stringify(entry));
-}
+// After
+referrer: z.string().max(500).optional().nullable().transform(val => val ?? undefined),
 ```
 
-**Usage examples:**
-```typescript
-// Success log
-log({
-  fn: "request-verification",
-  ts: new Date().toISOString(),
-  lead_id: leadId,
-  step: "email_sent",
-  status: "info",
-  message: "Verification email dispatched"
-});
-
-// Error log
-log({
-  fn: "verify-email",
-  ts: new Date().toISOString(),
-  lead_id: lead?.id,
-  step: "token_validation",
-  status: "error",
-  message: "Token expired",
-  code: 400
-});
-```
+This provides defense-in-depth:
+- Accepts `string`, `undefined`, or `null`
+- Transforms `null` to `undefined` before further processing
+- Maintains compatibility with any other callers that might send `null`
 
 ---
 
-## File Changes Summary
+## File Changes
 
-| File | Changes |
-|------|---------|
-| `supabase/functions/request-verification/index.ts` | Add structured logging, URL-encode token |
-| `supabase/functions/verify-email/index.ts` | Add HTML escape utility, validate UUID, structured logging |
-
----
-
-## Security Checklist After Changes
-
-- Email HTML contains only static copy + encoded verification URL
-- No user input (email, name, wizard_data) appears in email HTML
-- appUrl is HTML-escaped in error page
-- lead.id is validated as UUID before redirect
-- Token is URL-encoded in verification link
-- All logs use structured format with sanitized data
-- No secrets (RESEND_API_KEY, raw tokens) in logs
+| File | Line | Change |
+|------|------|--------|
+| `src/pages/PlanPreview.tsx` | 56 | `document.referrer \|\| ""` |
+| `supabase/functions/request-verification/index.ts` | 49 | Add `.nullable().transform()` |
 
 ---
 
-## What Does NOT Change
+## Expected Behavior After Fix
 
-- Database schema (no migrations needed)
-- Existing Zod validation
+| Input | Result |
+|-------|--------|
+| `referrer: "https://google.com"` | Stored as-is |
+| `referrer: ""` | Stored as `null` in DB |
+| `referrer: null` | Normalized to `undefined`, stored as `null` |
+| `referrer: undefined` | Stored as `null` in DB |
+
+The function will return 200 for all valid payloads regardless of referrer value.
+
+---
+
+## No Changes Required
+
+- Database schema (no migrations)
+- Other Zod validations
 - CORS headers
-- Email template design/copy
-- Error messages returned to client
-
+- Email template
+- Error messages
