@@ -1,100 +1,144 @@
 
 
-## RLS Security Lockdown Migration
+## Security Hardening: XSS Prevention and Structured Logging
 
-This migration will enable Row Level Security (RLS) on all 5 tables with a strict deny-by-default policy, and fix the function search path warning.
-
----
-
-## Current Issues
-
-| Issue | Severity | Description |
-|-------|----------|-------------|
-| RLS Disabled | ERROR | 5 tables exposed to PostgREST without RLS |
-| Function Search Path Mutable | WARN | `update_updated_at_column()` has no fixed search_path |
+This plan addresses remaining security INFO items by implementing proper HTML escaping, URL encoding, and structured server-side logging.
 
 ---
 
-## Security Model
+## Issues to Fix
 
-Since this is an MVP without user authentication (leads are identified by email/verification token, not auth.users), the security model is:
+| Issue | Location | Risk |
+|-------|----------|------|
+| Token not URL-encoded | request-verification line 195 | URL injection |
+| appUrl not HTML-escaped | verify-email line 79 | XSS in error page |
+| lead.id not validated | verify-email line 165 | Open redirect |
+| Unstructured logging | Both functions | Poor observability |
 
-```text
-+------------------+     +------------------+     +------------------+
-|   Frontend       | --> |  Edge Functions  | --> |   Database       |
-|   (Anon Key)     |     |  (Service Role)  |     |   (RLS Enabled)  |
-+------------------+     +------------------+     +------------------+
-                              ^
-                              |
-                         Bypasses RLS
-                         (Service Role Key)
+---
+
+## Implementation
+
+### 1. request-verification - URL Encoding for Token
+
+**Current (unsafe):**
+```typescript
+const verificationLink = `${appUrl}/verify?token=${rawToken}`;
 ```
 
-- **Frontend**: Uses anon key, cannot directly access tables
-- **Edge Functions**: Use service role key, bypasses RLS
-- **Database**: RLS enabled with NO permissive policies = deny all direct access
-
----
-
-## Migration Details
-
-### 1. Enable RLS on All Tables
-
-```sql
-ALTER TABLE public.leads ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.plans ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.refinements ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.contacts ENABLE ROW LEVEL SECURITY;
+**Fixed:**
+```typescript
+const verificationLink = `${appUrl}/verify?token=${encodeURIComponent(rawToken)}`;
 ```
 
-With RLS enabled and NO policies defined, all direct access via PostgREST (anon/authenticated) is blocked.
+Although the token is hex-only (safe characters), applying `encodeURIComponent` is a defense-in-depth measure.
 
-### 2. Fix Function Search Path
+---
 
-The trigger function needs a fixed search_path to prevent SQL injection attacks:
+### 2. verify-email - HTML Escaping and URL Validation
 
-```sql
-CREATE OR REPLACE FUNCTION public.update_updated_at_column()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY INVOKER
-SET search_path = public
-AS $$
-BEGIN
-  NEW.updated_at = now();
-  RETURN NEW;
-END;
-$$;
+**Add HTML escape utility:**
+```typescript
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
 ```
 
-Adding `SET search_path = public` makes the function secure by preventing malicious search_path manipulation.
+**Apply to error page HTML:**
+```typescript
+// Escape appUrl before inserting into HTML
+<a href="${escapeHtml(appUrl)}/preview">Get a new link</a>
+```
+
+**Validate lead.id format before redirect:**
+```typescript
+// Ensure lead.id is a valid UUID before using in redirect
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+if (!uuidRegex.test(lead.id)) {
+  return new Response(getErrorPageHtml(appUrl), { status: 400, ... });
+}
+const redirectUrl = `${appUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
+```
 
 ---
 
-## What This Achieves
+### 3. Structured Logging Helper
 
-| Before | After |
-|--------|-------|
-| Tables exposed to direct queries | All tables protected by RLS |
-| Mutable search_path in function | Fixed search_path = public |
-| 6 linter errors/warnings | 0 linter errors/warnings |
+**Add to both functions:**
+```typescript
+interface LogEntry {
+  fn: string;           // Function name
+  ts: string;           // ISO timestamp
+  lead_id?: string;     // Lead ID (when available)
+  step: string;         // Processing step
+  status: "info" | "error";
+  message: string;      // Sanitized message
+  code?: number;        // HTTP status code (errors only)
+}
+
+function log(entry: LogEntry): void {
+  // Never log sensitive data (tokens, emails, API keys)
+  console.log(JSON.stringify(entry));
+}
+```
+
+**Usage examples:**
+```typescript
+// Success log
+log({
+  fn: "request-verification",
+  ts: new Date().toISOString(),
+  lead_id: leadId,
+  step: "email_sent",
+  status: "info",
+  message: "Verification email dispatched"
+});
+
+// Error log
+log({
+  fn: "verify-email",
+  ts: new Date().toISOString(),
+  lead_id: lead?.id,
+  step: "token_validation",
+  status: "error",
+  message: "Token expired",
+  code: 400
+});
+```
 
 ---
 
-## Verification
+## File Changes Summary
 
-After applying the migration:
-
-1. Frontend cannot read/write tables directly (403 Forbidden)
-2. Edge Functions continue to work (service role bypasses RLS)
-3. Supabase linter shows no errors
+| File | Changes |
+|------|---------|
+| `supabase/functions/request-verification/index.ts` | Add structured logging, URL-encode token |
+| `supabase/functions/verify-email/index.ts` | Add HTML escape utility, validate UUID, structured logging |
 
 ---
 
-## File Changes
+## Security Checklist After Changes
 
-| File | Action |
-|------|--------|
-| `supabase/migrations/[timestamp]_rls_security_lockdown.sql` | Create |
+- Email HTML contains only static copy + encoded verification URL
+- No user input (email, name, wizard_data) appears in email HTML
+- appUrl is HTML-escaped in error page
+- lead.id is validated as UUID before redirect
+- Token is URL-encoded in verification link
+- All logs use structured format with sanitized data
+- No secrets (RESEND_API_KEY, raw tokens) in logs
+
+---
+
+## What Does NOT Change
+
+- Database schema (no migrations needed)
+- Existing Zod validation
+- CORS headers
+- Email template design/copy
+- Error messages returned to client
 
