@@ -1,11 +1,8 @@
 
 
-## Phase 4: "Plan Is Real" + Refinement Write Flow (Updated with Security)
+## Phase 5: Hardening + Admin Delete
 
-This updated plan addresses three key concerns:
-1. **Security**: Plan access token mechanism to protect OpenAI API
-2. **Placeholder detection**: Safer check using NULL instead of string equality
-3. **Persistence UX**: Return refinement data so chat persists after refresh
+This phase adds production stability features and admin delete capability without modifying any AI/OpenAI logic.
 
 ---
 
@@ -13,583 +10,591 @@ This updated plan addresses three key concerns:
 
 | Component | Description |
 |-----------|-------------|
-| **DB Schema Change** | Add `plan_access_token_hash` column to `plans` table |
-| **New Edge Functions** | `get-plan`, `generate-plan`, `submit-refinement` |
-| **Updated Edge Function** | `verify-email` - mint plan access token after verification |
-| **Frontend Updates** | `/plan` page uses token, displays persistent chat |
-| **API Key Required** | `OPENAI_API_KEY` secret |
+| **5A-1: Structured Logging** | Add consistent logging + JSON error responses to Edge Functions |
+| **5A-2: Rate Limiting** | Protect OpenAI endpoints with simple counter-based rate limits |
+| **5A-3: Preview Data** | Update `/preview` page to display real `preview_output` from DB |
+| **5B-1: Admin Delete** | New `admin-delete-lead` Edge Function with cascade delete |
+| **5B-2: Admin UI** | Add delete buttons + confirmation modal to Dashboard & Lead Detail |
 
 ---
 
-## Security Model: Plan Access Token
+## Phase 5A-1: Structured Logging + Error Responses
 
-### Problem
-If we only use `lead_id` for access, anyone who guesses a valid UUID can:
-- Burn OpenAI credits by calling `generate-plan`
-- Submit refinements to arbitrary plans
+### Scope
+Update these Edge Functions for consistent error handling (no AI logic changes):
+- `get-plan` - Already has good logging
+- `generate-plan` - Already has good logging
+- `submit-refinement` - Already has good logging
+- `verify-email` - Already has good logging
+- `request-verification` - Already has good logging
 
-### Solution
-Mint a one-time plan access token during email verification:
+All functions already implement structured JSON logging with the `LogEntry` interface. However, we can enhance them with:
+1. **Duration tracking** - Add `duration_ms` to completion logs
+2. **Consistent error codes** - Ensure all error responses follow the pattern
 
-```text
-User clicks verification link
-        ↓
-verify-email Edge Function validates token
-        ↓
-Generate plan_access_token (32 bytes hex = 64 chars)
-        ↓
-Store SHA-256 hash in plans.plan_access_token_hash
-        ↓
-Redirect to /plan?lead=<id>&token=<raw_token>
-        ↓
-Frontend stores token, uses it for all plan API calls
+### Enhanced Log Entry Interface
+```typescript
+interface LogEntry {
+  fn: string;
+  ts: string;
+  lead_id?: string;
+  plan_id?: string;
+  step: string;
+  status: "info" | "error";
+  message: string;
+  code?: number;
+  duration_ms?: number;
+}
 ```
 
-### Token Properties
-- Raw token: 64 hex characters (32 bytes)
-- Stored: SHA-256 hash only (same pattern as verification token)
-- One token per plan
-- No expiry (plan access is permanent once verified)
+### Duration Tracking Pattern
+```typescript
+const startTime = Date.now();
+
+// ... function logic ...
+
+log({
+  fn: "generate-plan",
+  ts: new Date().toISOString(),
+  lead_id: leadId,
+  step: "complete",
+  status: "info",
+  message: "Plan generated successfully",
+  duration_ms: Date.now() - startTime
+});
+```
+
+### Files to Update
+- `supabase/functions/get-plan/index.ts` - Add duration_ms, plan_id to logs
+- `supabase/functions/generate-plan/index.ts` - Add duration_ms, plan_id to logs
+- `supabase/functions/submit-refinement/index.ts` - Add duration_ms, plan_id to logs
 
 ---
 
-## 1. Database Schema Change
+## Phase 5A-2: Rate Limiting
 
-Add one column to `plans` table:
-
+### New Table: `rate_limits`
 ```sql
-ALTER TABLE plans 
-ADD COLUMN plan_access_token_hash text;
-```
-
-This is minimal and non-breaking - existing rows will have NULL.
-
----
-
-## 2. Update verify-email Edge Function
-
-**File:** `supabase/functions/verify-email/index.ts`
-
-### Changes
-After successful verification, before redirect:
-1. Fetch or create the plan for this lead
-2. Generate a new plan access token
-3. Store the hash in `plans.plan_access_token_hash`
-4. Include raw token in redirect URL
-
-### Updated Redirect Flow
-```typescript
-// After verification succeeds...
-
-// 1. Fetch latest plan for lead
-const { data: plan } = await supabase
-  .from("plans")
-  .select("id")
-  .eq("lead_id", lead.id)
-  .order("created_at", { ascending: false })
-  .limit(1)
-  .single();
-
-if (!plan) {
-  // No plan exists yet - edge case, redirect without token
-  return Response.redirect(`${frontendUrl}/plan?lead=${lead.id}`);
-}
-
-// 2. Generate plan access token (32 bytes = 64 hex chars)
-const planTokenBytes = crypto.getRandomValues(new Uint8Array(32));
-const planToken = Array.from(planTokenBytes)
-  .map(b => b.toString(16).padStart(2, "0"))
-  .join("");
-
-// 3. Hash and store
-const planTokenHash = await hashToken(planToken);
-await supabase
-  .from("plans")
-  .update({ plan_access_token_hash: planTokenHash })
-  .eq("id", plan.id);
-
-// 4. Redirect with token
-const redirectUrl = `${frontendUrl}/plan?lead=${lead.id}&token=${planToken}`;
-```
-
----
-
-## 3. Edge Function: get-plan (GET)
-
-**File:** `supabase/functions/get-plan/index.ts`
-
-### Request Format
-```
-GET /functions/v1/get-plan?lead=<uuid>&token=<plan_access_token>
-```
-
-### Authentication
-- Requires both `lead` and `token` parameters
-- Validates lead exists and is verified
-- Validates token hash matches `plans.plan_access_token_hash`
-
-### Response Shape (includes refinement for persistence)
-```json
-{
-  "lead": {
-    "id": "uuid",
-    "email": "test@example.com",
-    "verified": true,
-    "stage": "plan_generated"
-  },
-  "plan": {
-    "id": "uuid",
-    "preview_output": "...",
-    "full_output": "...",
-    "is_generated": true,
-    "created_at": "...",
-    "updated_at": "..."
-  },
-  "refinement": {
-    "user_input": "Can you add...",
-    "ai_output": "Certainly, here's..."
-  } | null
-}
-```
-
-### Placeholder Detection (Safer Method)
-Instead of checking exact string equality, check if content is NULL or empty:
-
-```typescript
-// Determine if plan needs generation
-const isGenerated = !!(
-  plan.preview_output && 
-  plan.preview_output.length > 100 &&
-  plan.full_output && 
-  plan.full_output.length > 100
+CREATE TABLE public.rate_limits (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  lead_id uuid NULL,
+  action text NOT NULL,
+  window_start timestamptz NOT NULL,
+  count int NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Index for efficient lookups
+CREATE INDEX idx_rate_limits_lookup 
+ON public.rate_limits(lead_id, action, window_start);
+
+-- RLS enabled, no policies (server-only via service role)
+ALTER TABLE public.rate_limits ENABLE ROW LEVEL SECURITY;
 ```
 
-This is safer because:
-- NULL = definitely not generated
-- Empty = definitely not generated
-- Less than 100 chars = definitely placeholder
-- No dependency on specific placeholder text
+### Rate Limit Logic (Shared Helper)
+Create a reusable rate limit helper for Edge Functions:
 
-### Key Logic
 ```typescript
-// 1. Validate UUID format for lead
-// 2. Validate token is 64 hex chars
-// 3. Fetch lead by ID - return 404 if not found
-// 4. Return 403 if lead.verified !== true
-// 5. Hash the provided token
-// 6. Fetch latest plan for lead
-// 7. Compare plan.plan_access_token_hash with hashed token
-//    - If no match: return 403 "Invalid access token"
-// 8. Check if refinement exists for this plan
-// 9. Return lead + plan + refinement (if exists)
-```
+interface RateLimitConfig {
+  action: string;
+  leadId: string;
+  windowMinutes: number;
+  maxAttempts: number;
+}
 
----
+async function checkRateLimit(
+  supabase: SupabaseClient,
+  config: RateLimitConfig
+): Promise<{ allowed: boolean; remaining: number }> {
+  const windowStart = new Date(
+    Date.now() - config.windowMinutes * 60 * 1000
+  ).toISOString();
 
-## 4. Edge Function: generate-plan (POST)
+  // Count recent attempts
+  const { data: existing } = await supabase
+    .from("rate_limits")
+    .select("id, count")
+    .eq("lead_id", config.leadId)
+    .eq("action", config.action)
+    .gte("window_start", windowStart)
+    .order("window_start", { ascending: false })
+    .limit(1)
+    .single();
 
-**File:** `supabase/functions/generate-plan/index.ts`
+  const currentCount = existing?.count || 0;
 
-### Request Format
-```
-POST /functions/v1/generate-plan
-Body: { "lead_id": "<uuid>", "token": "<plan_access_token>" }
-```
-
-### Authentication
-- Requires valid plan access token
-- Same validation as get-plan
-
-### Idempotency
-If plan already has real content (is_generated = true), return existing plan without calling OpenAI.
-
-### Key Logic
-```typescript
-// 1. Validate lead_id and token
-// 2. Fetch lead - return 404 if not found
-// 3. Return 403 if not verified
-// 4. Hash token, fetch plan, validate token hash matches
-// 5. Check if already generated (using safer check)
-//    - If yes: return existing plan
-// 6. Fetch latest submission for lead
-// 7. Return 400 if no submission exists
-// 8. Generate preview_output with OpenAI
-// 9. Generate full_output with OpenAI
-// 10. UPDATE plan with outputs
-// 11. Update lead.stage to "plan_generated"
-// 12. Return { success: true, plan: {...} }
-```
-
-### OpenAI Integration
-```typescript
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-const MODEL = "gpt-4.1-mini";
-
-async function generateWithOpenAI(systemPrompt: string, userPrompt: string): Promise<string> {
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      temperature: 0.7,
-      max_tokens: 4000,
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`OpenAI API error: ${response.status}`);
+  if (currentCount >= config.maxAttempts) {
+    return { allowed: false, remaining: 0 };
   }
 
-  const data = await response.json();
-  return data.choices[0].message.content;
+  // Upsert counter
+  if (existing) {
+    await supabase
+      .from("rate_limits")
+      .update({ count: currentCount + 1 })
+      .eq("id", existing.id);
+  } else {
+    await supabase.from("rate_limits").insert({
+      lead_id: config.leadId,
+      action: config.action,
+      window_start: new Date().toISOString(),
+      count: 1,
+    });
+  }
+
+  return { allowed: true, remaining: config.maxAttempts - currentCount - 1 };
 }
 ```
 
-### Prompt Engineering
+### Rate Limit Integration
 
-**System Prompt:**
-```
-You are an expert website strategist and copywriter. You create detailed, actionable website plans based on business information provided by users.
-
-Your outputs should be in Markdown format with clear headings and sections.
-Use bold text for emphasis and bullet points for lists.
-Be specific and actionable, not generic.
-```
-
-**Preview Output Prompt:**
-```
-Based on the following business information, create a PREVIEW of a website plan.
-This preview should show approximately 30-50% of the full plan content.
-
-Include these sections:
-1. **Summary** - Brief overview of the recommended approach
-2. **Recommended Structure** - Website type and key sections
-3. **Primary Goal & CTA** - Main conversion objective
-
-End with: "Unlock the full plan to see complete copy suggestions, SEO recommendations, and implementation roadmap."
-
-Business Information:
-{formatted wizard_data}
-```
-
-**Full Output Prompt:**
-```
-Based on the following business information, create a COMPLETE website plan.
-
-Include ALL of these sections:
-
-## Summary
-Brief overview of the recommended approach.
-
-## Website Type & Structure
-- Recommended type (landing page vs multi-page)
-- Page/section breakdown
-- Navigation recommendations
-
-## Page Content Outline
-For each section: purpose, key elements, messaging approach.
-
-## Copy Suggestions
-- Hero headline and subheadline examples
-- Primary CTA text options
-- Key value propositions
-
-## Conversion Optimization
-- Trust signals to include
-- Objection-handling strategies
-- Social proof recommendations
-
-## Recommended Features
-{list selected features from wizard}
-
-## SEO Quick Wins
-- Title tag and meta description suggestions
-- Key content themes
-
-## Next Steps & Implementation
-Two implementation paths:
-1. **Framer Template Customization** ($299) - Fast implementation
-2. **Custom Framer Website** ($899) - Fully custom build
-
-Business Information:
-{formatted wizard_data}
-```
-
----
-
-## 5. Edge Function: submit-refinement (POST)
-
-**File:** `supabase/functions/submit-refinement/index.ts`
-
-### Request Format
-```
-POST /functions/v1/submit-refinement
-Body: { 
-  "lead_id": "<uuid>", 
-  "token": "<plan_access_token>",
-  "message": "user refinement request" 
-}
-```
-
-### Validation
-- Token authentication (same as other endpoints)
-- Message: non-empty, max 2000 characters
-
-### One Refinement Limit
+**generate-plan** (after token validation, before OpenAI call):
 ```typescript
-// Check if refinement already exists for this plan
-const { data: existingRefinement } = await supabaseAdmin
-  .from("refinements")
-  .select("id")
-  .eq("plan_id", plan.id)
-  .limit(1)
-  .single();
+const rateLimit = await checkRateLimit(supabase, {
+  action: "generate_plan",
+  leadId: leadId,
+  windowMinutes: 10,
+  maxAttempts: 3,
+});
 
-if (existingRefinement) {
+if (!rateLimit.allowed) {
+  log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, 
+        step: "rate_limit", status: "error", message: "Rate limit exceeded", code: 429 });
   return new Response(
-    JSON.stringify({ error: "Refinement already submitted" }),
-    { status: 409, headers: corsHeaders }
+    JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
+    { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
   );
 }
 ```
 
-### Refinement Prompt
-```
-You previously created this website plan:
-
-{current full_output}
-
-The user has requested the following refinement:
-
-"{user_message}"
-
-Please provide an updated response that:
-1. Acknowledges their specific request
-2. Explains what changes you've made
-3. Provides any additional recommendations based on their input
-
-Keep your response focused and actionable. Format in Markdown.
-```
-
-### Key Logic
+**submit-refinement** (same pattern):
 ```typescript
-// 1. Validate lead_id, token, and message
-// 2. Authenticate with token (same as generate-plan)
-// 3. Fetch latest plan for lead
-// 4. Check if refinement already exists → 409 Conflict
-// 5. Generate refined output with OpenAI
-// 6. INSERT row into refinements:
-//    - plan_id
-//    - user_input = message
-//    - ai_output = refined response
-// 7. UPDATE plan.full_output with refined content
-// 8. Return { ai_output: "..." }
+const rateLimit = await checkRateLimit(supabase, {
+  action: "submit_refinement",
+  leadId: leadId,
+  windowMinutes: 10,
+  maxAttempts: 3,
+});
 ```
+
+### Files to Update
+- New migration: Add `rate_limits` table
+- `supabase/functions/generate-plan/index.ts` - Add rate limit check
+- `supabase/functions/submit-refinement/index.ts` - Add rate limit check
 
 ---
 
-## 6. Update supabase/config.toml
+## Phase 5A-3: Preview Uses DB Data
 
-```toml
-[functions.get-plan]
-verify_jwt = false
+### Current State
+`/preview` (PlanPreview.tsx) displays hardcoded teaser content with an overlay.
 
-[functions.generate-plan]
-verify_jwt = false
+### Required Changes
+Update `/preview` to fetch real `preview_output` from DB when available, while keeping the overlay and email unlock UX identical.
 
-[functions.submit-refinement]
-verify_jwt = false
+### Implementation Approach
+Since the preview page is shown BEFORE verification (no token yet), we need a different access pattern:
+1. After `request-verification` creates a plan, the frontend could store the `lead_id` temporarily
+2. OR we create a minimal `get-preview` endpoint that allows fetching preview_output by lead_id only (no token required for preview)
+
+**Recommended: Create `get-preview` Edge Function**
+
+This is safer since preview_output is intentionally partial/teaser content that's okay to show before verification.
+
+### New Edge Function: `get-preview`
+```typescript
+// GET /functions/v1/get-preview?lead=<uuid>
+// Returns only preview_output (teaser content), no auth required
+// Does NOT return full_output
+
+serve(async (req: Request) => {
+  // Validate lead UUID
+  // Fetch plan.preview_output by lead_id
+  // Return { preview_output: "..." } or null if not generated yet
+});
 ```
 
----
-
-## 7. Update /plan Page (FinalPlan.tsx)
-
-### Token Handling
+### Frontend Update (PlanPreview.tsx)
 ```typescript
-const [searchParams] = useSearchParams();
-const leadId = searchParams.get("lead");
-const planToken = searchParams.get("token");
+// After successful email submission, store lead_id
+if (data?.ok && data?.lead_id) {
+  setSubmissionState("success");
+  localStorage.removeItem("wizard_data");
+  // Optionally store lead_id for preview fetch on page load
+  localStorage.setItem("preview_lead_id", data.lead_id);
+}
 
-// Store token in state for API calls
-const [accessToken, setAccessToken] = useState<string | null>(planToken);
-```
-
-### On Mount - Fetch Plan with Persistence
-```typescript
+// On mount, if lead_id exists, fetch preview_output
 useEffect(() => {
-  const loadPlan = async () => {
-    if (!leadId) {
-      setPlanError("No lead ID provided");
-      setPlanLoading(false);
-      return;
-    }
-
-    if (!accessToken) {
-      setPlanError("Access denied. Please use the link from your verification email.");
-      setPlanLoading(false);
-      return;
-    }
-
-    // 1. Fetch existing plan
-    const response = await fetch(
-      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan?lead=${leadId}&token=${accessToken}`
-    );
-
-    if (response.status === 403) {
-      setPlanError("Access denied. Please use the link from your verification email.");
-      setPlanLoading(false);
-      return;
-    }
-
-    if (response.status === 404) {
-      setPlanError("Plan not found");
-      setPlanLoading(false);
-      return;
-    }
-
-    const data = await response.json();
-
-    // 2. Check if plan needs generation
-    if (!data.plan.is_generated) {
-      setGeneratingPlan(true);
-      
-      const genResponse = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lead_id: leadId, token: accessToken }),
-        }
-      );
-
-      if (!genResponse.ok) {
-        setPlanError("Failed to generate plan. Please try again.");
-        setPlanLoading(false);
-        return;
-      }
-
-      // Re-fetch with generated content
-      const refreshResponse = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan?lead=${leadId}&token=${accessToken}`
-      );
-      const refreshData = await refreshResponse.json();
-      data.plan = refreshData.plan;
-      data.refinement = refreshData.refinement;
-      
-      setGeneratingPlan(false);
-    }
-
-    // 3. Build message history from stored data
-    const initialMessages: Message[] = [
-      { role: "assistant", content: data.plan.full_output }
-    ];
-
-    // 4. If refinement exists, add to history
-    if (data.refinement) {
-      initialMessages.push(
-        { role: "user", content: data.refinement.user_input },
-        { role: "assistant", content: data.refinement.ai_output }
-      );
-      setHasReplied(true);
-    }
-
-    setMessages(initialMessages);
-    setPlanLoading(false);
-  };
-
-  loadPlan();
-}, [leadId, accessToken]);
+  const leadId = localStorage.getItem("preview_lead_id");
+  if (leadId) {
+    fetchPreviewContent(leadId);
+  }
+}, []);
 ```
 
-### Refinement Submission with Token
+### Rendering Preview Content
+If `preview_output` is available, render it as markdown instead of the hardcoded sections. Keep overlay behavior identical.
+
+**Fallback**: If preview_output is missing (plan not generated yet), show existing placeholder content.
+
+---
+
+## Phase 5B-1: Admin Delete Lead
+
+### New Edge Function: `admin-delete-lead`
+
+**File**: `supabase/functions/admin-delete-lead/index.ts`
+
+**Endpoint**: `DELETE /functions/v1/admin-delete-lead?lead=<uuid>`
+
+### Authentication Flow
 ```typescript
-const handleSendMessage = async () => {
-  if (!userMessage.trim() || hasReplied || !accessToken) return;
+// 1. Extract Bearer token from Authorization header
+// 2. Validate JWT using supabase.auth.getUser()
+// 3. Check admin_users table using service role
+// 4. If not admin: return 403
+```
 
-  setIsSubmittingRefinement(true);
+### Deletion Logic
+```typescript
+// 1. Validate lead_id UUID format
+// 2. Fetch lead to confirm existence
+// 3. Delete lead (CASCADE handles related rows automatically)
+//    - leads → submissions (CASCADE)
+//    - leads → plans (CASCADE) → refinements (CASCADE)
+//    - leads → contacts (CASCADE)
+// 4. Return { success: true, deleted_lead_id: "<uuid>" }
+```
 
-  // Add user message optimistically
-  setMessages((prev) => [
-    ...prev,
-    { role: "user", content: userMessage },
-  ]);
+### Implementation
+```typescript
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, ...",
+};
+
+interface LogEntry {
+  fn: string;
+  ts: string;
+  lead_id?: string;
+  step: string;
+  status: "info" | "error";
+  message: string;
+  code?: number;
+}
+
+function log(entry: LogEntry): void {
+  console.log(JSON.stringify(entry));
+}
+
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+serve(async (req: Request): Promise<Response> => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  if (req.method !== "DELETE") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   try {
+    // 1. Extract and validate auth token
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), step: "auth", 
+            status: "error", message: "Missing authorization", code: 401 });
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 2. Get lead_id from query params
+    const url = new URL(req.url);
+    const leadId = url.searchParams.get("lead");
+
+    if (!leadId || !uuidRegex.test(leadId)) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), step: "validate_lead", 
+            status: "error", message: "Invalid lead ID format", code: 400 });
+      return new Response(JSON.stringify({ error: "Invalid lead ID format" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 3. Validate user and check admin status
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+    const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+
+    const { data: { user }, error: authError } = await supabaseAuth.auth.getUser();
+
+    if (authError || !user) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, 
+            step: "auth_user", status: "error", message: "Invalid token", code: 401 });
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+
+    const { data: adminRecord } = await supabaseAdmin
+      .from("admin_users")
+      .select("id")
+      .eq("user_id", user.id)
+      .single();
+
+    if (!adminRecord) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, 
+            step: "admin_check", status: "error", message: "Not an admin", code: 403 });
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 4. Check lead exists
+    const { data: lead, error: leadError } = await supabaseAdmin
+      .from("leads")
+      .select("id, email")
+      .eq("id", leadId)
+      .single();
+
+    if (leadError || !lead) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, 
+            step: "fetch_lead", status: "error", message: "Lead not found", code: 404 });
+      return new Response(JSON.stringify({ error: "Lead not found" }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 5. Delete lead (CASCADE handles related rows)
+    const { error: deleteError } = await supabaseAdmin
+      .from("leads")
+      .delete()
+      .eq("id", leadId);
+
+    if (deleteError) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, 
+            step: "delete", status: "error", message: "Delete failed", code: 500 });
+      return new Response(JSON.stringify({ error: "Failed to delete lead" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, 
+          step: "complete", status: "info", message: `Lead deleted: ${lead.email}` });
+
+    return new Response(
+      JSON.stringify({ success: true, deleted_lead_id: leadId }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+
+  } catch (error) {
+    log({ fn: "admin-delete-lead", ts: new Date().toISOString(), step: "unhandled", 
+          status: "error", message: String(error), code: 500 });
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
+```
+
+### Config Update
+```toml
+[functions.admin-delete-lead]
+verify_jwt = false
+```
+
+---
+
+## Phase 5B-2: Admin UI Delete
+
+### New Component: DeleteLeadDialog
+
+Create a reusable confirmation dialog component:
+
+```typescript
+// src/components/admin/DeleteLeadDialog.tsx
+
+interface DeleteLeadDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  leadId: string;
+  leadEmail: string;
+  onSuccess: () => void;
+}
+
+const DeleteLeadDialog = ({ open, onOpenChange, leadId, leadEmail, onSuccess }: DeleteLeadDialogProps) => {
+  const [confirmText, setConfirmText] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const { toast } = useToast();
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      toast({ title: "Session expired", variant: "destructive" });
+      return;
+    }
+
     const response = await fetch(
-      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/submit-refinement`,
+      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-delete-lead?lead=${leadId}`,
       {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lead_id: leadId,
-          token: accessToken,
-          message: userMessage,
-        }),
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
       }
     );
 
-    if (response.status === 409) {
-      toast({
-        title: "Refinement already submitted",
-        description: "You can only submit one refinement request.",
-        variant: "destructive",
-      });
-      setHasReplied(true);
-      return;
-    }
-
-    if (response.status === 403) {
-      toast({
-        title: "Access denied",
-        description: "Please use the link from your verification email.",
-        variant: "destructive",
-      });
-      return;
-    }
-
     if (!response.ok) {
-      throw new Error("Failed to submit refinement");
+      const data = await response.json();
+      toast({ 
+        title: "Delete failed", 
+        description: data.error || "Please try again",
+        variant: "destructive" 
+      });
+      setIsDeleting(false);
+      return;
     }
 
-    const data = await response.json();
+    toast({ title: "Lead deleted", description: "All related data has been removed" });
+    onOpenChange(false);
+    onSuccess();
+  };
 
-    // Add AI response
-    setMessages((prev) => [
-      ...prev,
-      { role: "assistant", content: data.ai_output },
-    ]);
+  const isConfirmValid = confirmText === "DELETE" || confirmText === leadEmail;
 
-    setUserMessage("");
-    setHasReplied(true);
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete lead?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This permanently deletes the lead and all related data (submission, plan, 
+            refinements, contacts). This cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        
+        <div className="py-4">
+          <p className="text-sm mb-2">
+            Type <strong>DELETE</strong> or the lead email to confirm:
+          </p>
+          <Input
+            value={confirmText}
+            onChange={(e) => setConfirmText(e.target.value)}
+            placeholder="DELETE"
+          />
+        </div>
 
-  } catch (error) {
-    toast({
-      title: "Failed to submit refinement",
-      description: "Please try again.",
-      variant: "destructive",
-    });
-    // Remove optimistically added user message
-    setMessages((prev) => prev.slice(0, -1));
-  } finally {
-    setIsSubmittingRefinement(false);
-  }
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+          <Button
+            variant="destructive"
+            onClick={handleDelete}
+            disabled={!isConfirmValid || isDeleting}
+          >
+            {isDeleting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+            Delete Lead
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
 };
 ```
 
-### UI States
-- **Loading**: Show spinner while fetching plan
-- **Generating**: Show "Generating your plan..." while calling OpenAI
-- **Error**: Show error message with appropriate guidance
-- **No Token**: Show "Please use the link from your verification email"
+### AdminDashboard.tsx Updates
+
+Add delete button to each lead row:
+
+```typescript
+// Add state for delete dialog
+const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+const [leadToDelete, setLeadToDelete] = useState<{ id: string; email: string } | null>(null);
+
+// Add delete button in actions column
+<Button
+  variant="ghost"
+  size="icon"
+  onClick={() => {
+    setLeadToDelete({ id: lead.id, email: lead.email });
+    setDeleteDialogOpen(true);
+  }}
+  title="Delete Lead"
+  className="text-destructive hover:text-destructive"
+>
+  <Trash2 className="h-4 w-4" />
+</Button>
+
+// Add dialog at end of component
+{leadToDelete && (
+  <DeleteLeadDialog
+    open={deleteDialogOpen}
+    onOpenChange={setDeleteDialogOpen}
+    leadId={leadToDelete.id}
+    leadEmail={leadToDelete.email}
+    onSuccess={() => {
+      setLeadToDelete(null);
+      fetchLeads(); // Refresh list
+    }}
+  />
+)}
+```
+
+### AdminLeadDetail.tsx Updates
+
+Add delete button in header:
+
+```typescript
+// Add state
+const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+// Add button in header after "Back to Leads"
+<Button
+  variant="destructive"
+  size="sm"
+  onClick={() => setDeleteDialogOpen(true)}
+>
+  <Trash2 className="h-4 w-4 mr-2" />
+  Delete Lead
+</Button>
+
+// Add dialog
+{data && (
+  <DeleteLeadDialog
+    open={deleteDialogOpen}
+    onOpenChange={setDeleteDialogOpen}
+    leadId={data.lead.id}
+    leadEmail={data.lead.email}
+    onSuccess={() => {
+      toast({ title: "Lead deleted" });
+      navigate("/admin/dashboard");
+    }}
+  />
+)}
+```
 
 ---
 
@@ -597,13 +602,17 @@ const handleSendMessage = async () => {
 
 | File | Action | Description |
 |------|--------|-------------|
-| DB Migration | Create | Add `plan_access_token_hash` column to plans |
-| `supabase/functions/verify-email/index.ts` | Update | Mint plan access token on verification |
-| `supabase/functions/get-plan/index.ts` | Create | Fetch plan with token auth + refinement |
-| `supabase/functions/generate-plan/index.ts` | Create | Generate real outputs with OpenAI |
-| `supabase/functions/submit-refinement/index.ts` | Create | Handle refinement submission |
-| `supabase/config.toml` | Update | Add 3 new function configs |
-| `src/pages/FinalPlan.tsx` | Update | Use token, persistent chat, loading states |
+| **DB Migration** | Create | Add `rate_limits` table |
+| `supabase/functions/get-plan/index.ts` | Update | Add duration_ms + plan_id to logs |
+| `supabase/functions/generate-plan/index.ts` | Update | Add rate limiting + duration_ms |
+| `supabase/functions/submit-refinement/index.ts` | Update | Add rate limiting + duration_ms |
+| `supabase/functions/get-preview/index.ts` | Create | New endpoint for preview content |
+| `supabase/functions/admin-delete-lead/index.ts` | Create | Admin delete with cascade |
+| `supabase/config.toml` | Update | Add get-preview + admin-delete-lead |
+| `src/pages/PlanPreview.tsx` | Update | Fetch and display real preview_output |
+| `src/components/admin/DeleteLeadDialog.tsx` | Create | Reusable delete confirmation dialog |
+| `src/pages/AdminDashboard.tsx` | Update | Add delete button + dialog |
+| `src/pages/AdminLeadDetail.tsx` | Update | Add delete button + dialog |
 
 ---
 
@@ -611,54 +620,54 @@ const handleSendMessage = async () => {
 
 | Check | Implementation |
 |-------|----------------|
-| Plan access token required | All plan endpoints require valid token |
-| Token stored as hash | Only SHA-256 hash in database |
-| Token minted once | On email verification only |
-| OpenAI key server-side | Only in edge functions |
-| UUID validation | All functions validate format |
-| Refinement limit | submit-refinement checks for existing |
-| No RLS changes | All access via edge functions |
+| Admin-only delete | JWT + admin_users check in Edge Function |
+| Cascade delete works | FK constraints with ON DELETE CASCADE |
+| Rate limits server-side | Counter table with RLS, no policies |
+| No token logging | Logs only include safe identifiers |
+| No RLS changes | All new tables use RLS with no policies |
+| Confirmation required | Type DELETE or email to confirm |
 
 ---
 
 ## Testing Plan
 
-1. **Token Security Test**
-   - Try calling `/get-plan` without token → 403
-   - Try calling `/generate-plan` without token → 403
-   - Try calling with invalid token → 403
-   - Try calling with valid token → 200
+1. **Rate Limit Test**
+   - Call `generate-plan` 4 times in 10 minutes
+   - Verify 4th call returns 429
+   - Wait 10 minutes, verify 5th call succeeds
 
-2. **End-to-End Flow Test**
-   - Complete wizard → verify email
-   - Verify redirect includes `?lead=...&token=...`
-   - Verify plan loads and generates
-   - Refresh page → verify chat history persists
+2. **Preview Data Test**
+   - Complete wizard → submit email
+   - Stay on `/preview` page
+   - Verify real preview_output displays (not placeholder)
 
-3. **Refinement Test**
-   - Submit refinement → verify AI response
-   - Refresh page → verify refinement shows
-   - Try second refinement → verify blocked
+3. **Admin Delete Test**
+   - Login to admin
+   - Navigate to lead detail
+   - Click Delete Lead
+   - Type DELETE to confirm
+   - Verify redirect to dashboard
+   - Verify lead no longer in list
+   - Verify all related rows deleted (check DB)
 
-4. **Admin View Test**
-   - Verify admin can still see all plan data
-   - Verify refinements show in admin
+4. **Cascade Verification**
+   - Before delete: note submission_id, plan_id, refinement_id, contact_id
+   - After delete: verify all those IDs return empty from DB
 
-5. **Public Funnel Unchanged**
-   - Wizard, analysis, preview still work
-   - Email verification still works
+5. **Non-Admin Delete Attempt**
+   - Try calling admin-delete-lead without auth → 401
+   - Try calling with non-admin user → 403
 
 ---
 
-## Error Responses
+## Error Responses Summary
 
 | Endpoint | Status | Condition |
 |----------|--------|-----------|
-| All | 400 | Invalid UUID or token format |
-| All | 403 | Invalid/missing token |
-| All | 404 | Lead not found |
-| get-plan | 403 | Lead not verified |
-| submit-refinement | 409 | Refinement already exists |
-| generate-plan | 400 | No submission data |
-| All | 500 | OpenAI API error (logged) |
+| generate-plan | 429 | Rate limit exceeded |
+| submit-refinement | 429 | Rate limit exceeded |
+| admin-delete-lead | 401 | Missing/invalid auth |
+| admin-delete-lead | 403 | User not admin |
+| admin-delete-lead | 404 | Lead not found |
+| admin-delete-lead | 400 | Invalid UUID format |
 
