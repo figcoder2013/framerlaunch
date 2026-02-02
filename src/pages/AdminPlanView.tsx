@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Loader2,
   Shield,
@@ -17,6 +18,7 @@ import {
   AlertCircle,
   FileCheck,
   Eye,
+  AlertTriangle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { Plan, Refinement } from "@/types/admin";
@@ -27,6 +29,9 @@ interface AdminPlanResponse {
   lead: {
     id: string;
     email: string;
+    deleted_at: string | null;
+    deleted_by: string | null;
+    delete_reason: string | null;
   };
 }
 
@@ -228,17 +233,34 @@ export default function AdminPlanView() {
         {/* Plan Data */}
         {data && !loading && (
           <div className="space-y-6">
+            {/* Deleted Banner */}
+            {data.lead.deleted_at && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription className="flex items-center justify-between">
+                  <span>
+                    This lead was deleted on {formatDate(data.lead.deleted_at)}.
+                    Public access to this plan is blocked.
+                  </span>
+                  <Badge variant="destructive">Deleted</Badge>
+                </AlertDescription>
+              </Alert>
+            )}
+
             {/* Plan Header Card */}
             <Card>
               <CardContent className="pt-6">
                 <div className="space-y-4">
                   {/* Lead Email */}
-                  <div>
+                  <div className="flex items-center gap-2">
                     <h1 className="text-2xl font-bold">{data.lead.email}</h1>
-                    <p className="text-sm text-muted-foreground font-mono">
-                      Plan ID: {data.plan.id}
-                    </p>
+                    {data.lead.deleted_at && (
+                      <Badge variant="destructive">Deleted</Badge>
+                    )}
                   </div>
+                  <p className="text-sm text-muted-foreground font-mono">
+                    Plan ID: {data.plan.id}
+                  </p>
 
                   {/* Metadata */}
                   <div className="flex flex-wrap gap-2">
@@ -255,6 +277,13 @@ export default function AdminPlanView() {
                       <p>Updated: {formatDate(data.plan.updated_at)}</p>
                     )}
                   </div>
+
+                  {/* Public Access Info */}
+                  {data.lead.deleted_at ? (
+                    <p className="text-sm text-destructive">
+                      Public access blocked for deleted leads
+                    </p>
+                  ) : null}
                 </div>
               </CardContent>
             </Card>

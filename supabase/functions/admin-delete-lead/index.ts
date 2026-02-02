@@ -106,10 +106,10 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // 4. Check lead exists
+    // 4. Check lead exists and get current status
     const { data: lead, error: leadError } = await supabaseAdmin
       .from("leads")
-      .select("id, email")
+      .select("id, email, deleted_at")
       .eq("id", leadId)
       .single();
 
@@ -121,24 +121,44 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // 5. Delete lead (CASCADE handles related rows)
-    const { error: deleteError } = await supabaseAdmin
-      .from("leads")
-      .delete()
-      .eq("id", leadId);
+    // 5. Idempotent check - if already deleted, return success
+    if (lead.deleted_at) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "already_deleted", status: "info", message: "Lead already deleted", duration_ms: Date.now() - startTime });
+      return new Response(
+        JSON.stringify({
+          success: true,
+          lead_id: leadId,
+          deleted_at: lead.deleted_at,
+          already_deleted: true,
+        }),
+        { status: 200, headers: responseHeaders }
+      );
+    }
 
-    if (deleteError) {
-      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "delete", status: "error", message: "Delete failed", code: 500, duration_ms: Date.now() - startTime });
+    // 6. Soft delete - update instead of delete
+    const deletedAt = new Date().toISOString();
+    const { data: updatedLead, error: updateError } = await supabaseAdmin
+      .from("leads")
+      .update({
+        deleted_at: deletedAt,
+        deleted_by: user.id,
+      })
+      .eq("id", leadId)
+      .select("id, deleted_at")
+      .single();
+
+    if (updateError) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "soft_delete", status: "error", message: "Soft delete failed", code: 500, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Failed to delete lead" }), {
         status: 500,
         headers: responseHeaders,
       });
     }
 
-    // 6. Log audit entry
+    // 7. Log audit entry
     await supabaseAdmin.from("admin_audit_logs").insert({
       admin_user_id: user.id,
-      action: "delete_lead",
+      action: "soft_delete_lead",
       lead_id: leadId,
       meta: {
         email: lead.email,
@@ -146,10 +166,14 @@ serve(async (req: Request): Promise<Response> => {
       },
     });
 
-    log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "complete", status: "info", message: `Lead deleted: ${lead.email}`, duration_ms: Date.now() - startTime });
+    log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "complete", status: "info", message: `Lead soft deleted: ${lead.email}`, duration_ms: Date.now() - startTime });
 
     return new Response(
-      JSON.stringify({ success: true, deleted_lead_id: leadId }),
+      JSON.stringify({
+        success: true,
+        lead_id: leadId,
+        deleted_at: updatedLead.deleted_at,
+      }),
       { status: 200, headers: responseHeaders }
     );
 
@@ -157,7 +181,7 @@ serve(async (req: Request): Promise<Response> => {
     log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
     return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json", "x-request-id": requestId },
+      headers: responseHeaders,
     });
   }
 });

@@ -6,6 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -35,11 +37,13 @@ import {
   Eye,
   Trash2,
   Download,
+  RotateCcw,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { Lead, LeadsResponse } from "@/types/admin";
 import { DeleteLeadDialog } from "@/components/admin/DeleteLeadDialog";
+import { RestoreLeadDialog } from "@/components/admin/RestoreLeadDialog";
 import { BulkDeleteDialog } from "@/components/admin/BulkDeleteDialog";
 
 export default function AdminDashboard() {
@@ -64,12 +68,17 @@ export default function AdminDashboard() {
   const [search, setSearch] = useState("");
   const [verifiedFilter, setVerifiedFilter] = useState<"all" | "true" | "false">("all");
   const [stageFilter, setStageFilter] = useState("all");
+  const [showDeleted, setShowDeleted] = useState(false);
 
   const debouncedSearch = useDebounce(search, 300);
 
   // Delete dialog state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leadToDelete, setLeadToDelete] = useState<{ id: string; email: string } | null>(null);
+
+  // Restore dialog state
+  const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
+  const [leadToRestore, setLeadToRestore] = useState<{ id: string; email: string } | null>(null);
 
   // Bulk selection state
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());
@@ -140,6 +149,7 @@ export default function AdminDashboard() {
     if (debouncedSearch) params.set("search", debouncedSearch);
     if (verifiedFilter !== "all") params.set("verified", verifiedFilter);
     if (stageFilter !== "all") params.set("stage", stageFilter);
+    if (showDeleted) params.set("include_deleted", "true");
 
     const functionUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-leads?${params.toString()}`;
 
@@ -171,7 +181,7 @@ export default function AdminDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, debouncedSearch, verifiedFilter, stageFilter, navigate]);
+  }, [page, pageSize, debouncedSearch, verifiedFilter, stageFilter, showDeleted, navigate]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -183,7 +193,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     setPage(1);
     setSelectedLeads(new Set());
-  }, [debouncedSearch, verifiedFilter, stageFilter]);
+  }, [debouncedSearch, verifiedFilter, stageFilter, showDeleted]);
 
   // Clear selection when page changes
   useEffect(() => {
@@ -228,6 +238,7 @@ export default function AdminDashboard() {
       "stage",
       "created_at",
       "updated_at",
+      "deleted_at",
       "submissions_count",
       "contacts_count",
       "refinements_count",
@@ -241,6 +252,7 @@ export default function AdminDashboard() {
       lead.stage,
       lead.created_at,
       lead.updated_at,
+      lead.deleted_at || "",
       lead.submissions_count.toString(),
       lead.contacts_count.toString(),
       lead.refinements_count.toString(),
@@ -300,7 +312,6 @@ export default function AdminDashboard() {
           }
         );
 
-        // Early termination on auth error
         if (response.status === 401 || response.status === 403) {
           toast({
             title: "Session expired or not authorized",
@@ -434,6 +445,16 @@ export default function AdminDashboard() {
                     <SelectItem value="plan_generated">Plan Generated</SelectItem>
                   </SelectContent>
                 </Select>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="show-deleted"
+                    checked={showDeleted}
+                    onCheckedChange={setShowDeleted}
+                  />
+                  <Label htmlFor="show-deleted" className="text-sm whitespace-nowrap">
+                    Show deleted
+                  </Label>
+                </div>
                 <Button
                   variant="outline"
                   size="sm"
@@ -441,7 +462,7 @@ export default function AdminDashboard() {
                   disabled={loading || leads.length === 0}
                 >
                   <Download className="h-4 w-4 mr-2" />
-                  Export CSV (this page)
+                  Export CSV
                 </Button>
               </div>
 
@@ -510,7 +531,6 @@ export default function AdminDashboard() {
                   </TableHeader>
                   <TableBody>
                     {loading ? (
-                      // Loading skeleton
                       Array.from({ length: 5 }).map((_, i) => (
                         <TableRow key={i}>
                           <TableCell><Skeleton className="h-4 w-4" /></TableCell>
@@ -527,7 +547,6 @@ export default function AdminDashboard() {
                         </TableRow>
                       ))
                     ) : leads.length === 0 ? (
-                      // Empty state
                       <TableRow>
                         <TableCell colSpan={11} className="h-32 text-center">
                           <div className="flex flex-col items-center gap-2 text-muted-foreground">
@@ -538,9 +557,8 @@ export default function AdminDashboard() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      // Data rows
                       leads.map((lead) => (
-                        <TableRow key={lead.id}>
+                        <TableRow key={lead.id} className={lead.deleted_at ? "opacity-50" : ""}>
                           <TableCell>
                             <Checkbox
                               checked={selectedLeads.has(lead.id)}
@@ -556,7 +574,12 @@ export default function AdminDashboard() {
                             />
                           </TableCell>
                           <TableCell className="font-medium max-w-[200px] truncate">
-                            {lead.email}
+                            <div className="flex items-center gap-2">
+                              {lead.email}
+                              {lead.deleted_at && (
+                                <Badge variant="destructive" className="text-xs">Deleted</Badge>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell>
                             <Badge variant={lead.verified ? "default" : "secondary"}>
@@ -622,18 +645,32 @@ export default function AdminDashboard() {
                               >
                                 <ExternalLink className="h-4 w-4" />
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => {
-                                  setLeadToDelete({ id: lead.id, email: lead.email });
-                                  setDeleteDialogOpen(true);
-                                }}
-                                title="Delete Lead"
-                                className="text-destructive hover:text-destructive"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                              {lead.deleted_at ? (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => {
+                                    setLeadToRestore({ id: lead.id, email: lead.email });
+                                    setRestoreDialogOpen(true);
+                                  }}
+                                  title="Restore Lead"
+                                >
+                                  <RotateCcw className="h-4 w-4" />
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => {
+                                    setLeadToDelete({ id: lead.id, email: lead.email });
+                                    setDeleteDialogOpen(true);
+                                  }}
+                                  title="Delete Lead"
+                                  className="text-destructive hover:text-destructive"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
                             </div>
                           </TableCell>
                         </TableRow>
@@ -688,6 +725,20 @@ export default function AdminDashboard() {
           leadEmail={leadToDelete.email}
           onSuccess={() => {
             setLeadToDelete(null);
+            fetchLeads();
+          }}
+        />
+      )}
+
+      {/* Restore Lead Dialog */}
+      {leadToRestore && (
+        <RestoreLeadDialog
+          open={restoreDialogOpen}
+          onOpenChange={setRestoreDialogOpen}
+          leadId={leadToRestore.id}
+          leadEmail={leadToRestore.email}
+          onSuccess={() => {
+            setLeadToRestore(null);
             fetchLeads();
           }}
         />

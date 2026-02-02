@@ -38,3 +38,6 @@ verify_jwt = false
 
 [functions.admin-plan]
 verify_jwt = false
+
+[functions.admin-restore-lead]
+verify_jwt = false
