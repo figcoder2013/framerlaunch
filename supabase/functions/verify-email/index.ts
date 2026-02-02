@@ -44,9 +44,9 @@ async function hashToken(token: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Error page HTML with escaped appUrl
-function getErrorPageHtml(appUrl: string): string {
-  const safeAppUrl = escapeHtml(appUrl);
+// Error page HTML with escaped frontendUrl
+function getErrorPageHtml(frontendUrl: string): string {
+  const safeFrontendUrl = escapeHtml(frontendUrl);
   return `
     <!DOCTYPE html>
     <html>
@@ -105,7 +105,7 @@ function getErrorPageHtml(appUrl: string): string {
         <div class="container">
           <h1>Link expired or invalid</h1>
           <p>This verification link has expired or is no longer valid. Please request a new one to access your website plan.</p>
-          <a href="${safeAppUrl}/preview">Get a new link</a>
+          <a href="${safeFrontendUrl}/preview">Get a new link</a>
         </div>
       </body>
     </html>
@@ -122,7 +122,63 @@ serve(async (req: Request): Promise<Response> => {
     return new Response("Method not allowed", { status: 405 });
   }
 
-  const appUrl = Deno.env.get("APP_URL") || "";
+  // Resolve frontend URL for redirects (FRONTEND_URL takes priority, then APP_URL)
+  const frontendUrl = (Deno.env.get("FRONTEND_URL") || Deno.env.get("APP_URL") || "").trim();
+
+  log({ fn: "verify-email", ts: new Date().toISOString(), step: "config", status: "info", message: `FRONTEND_URL resolved to: ${frontendUrl || "(not set)"}` });
+
+  // If no frontend URL is configured, return an error page
+  if (!frontendUrl) {
+    log({ fn: "verify-email", ts: new Date().toISOString(), step: "config", status: "error", message: "FRONTEND_URL is not configured", code: 500 });
+    return new Response(
+      `<!DOCTYPE html>
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Configuration Error | FramerLaunch</title>
+          <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+              min-height: 100vh;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              background-color: #f5f5f5;
+              padding: 20px;
+            }
+            .container {
+              max-width: 400px;
+              text-align: center;
+              background: #ffffff;
+              padding: 48px 32px;
+              border-radius: 16px;
+              box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            }
+            h1 {
+              font-size: 24px;
+              font-weight: 600;
+              color: #1a1a1a;
+              margin-bottom: 12px;
+            }
+            p {
+              font-size: 16px;
+              color: #666666;
+              line-height: 1.6;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <h1>Configuration Error</h1>
+            <p>The application is not properly configured. Please contact support.</p>
+          </div>
+        </body>
+      </html>`,
+      { status: 500, headers: { "Content-Type": "text/html" } }
+    );
+  }
 
   try {
     // Extract token from query params
@@ -131,7 +187,7 @@ serve(async (req: Request): Promise<Response> => {
 
     if (!token || token.length !== 64) {
       log({ fn: "verify-email", ts: new Date().toISOString(), step: "token_format", status: "error", message: "Invalid token format", code: 400 });
-      return new Response(getErrorPageHtml(appUrl), {
+      return new Response(getErrorPageHtml(frontendUrl), {
         status: 400,
         headers: { "Content-Type": "text/html" },
       });
@@ -154,7 +210,7 @@ serve(async (req: Request): Promise<Response> => {
 
     if (leadError || !lead) {
       log({ fn: "verify-email", ts: new Date().toISOString(), step: "lead_lookup", status: "error", message: "Lead not found", code: 400 });
-      return new Response(getErrorPageHtml(appUrl), {
+      return new Response(getErrorPageHtml(frontendUrl), {
         status: 400,
         headers: { "Content-Type": "text/html" },
       });
@@ -166,7 +222,7 @@ serve(async (req: Request): Promise<Response> => {
 
     if (now > expiresAt) {
       log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "token_expiry", status: "error", message: "Token expired", code: 400 });
-      return new Response(getErrorPageHtml(appUrl), {
+      return new Response(getErrorPageHtml(frontendUrl), {
         status: 400,
         headers: { "Content-Type": "text/html" },
       });
@@ -185,7 +241,7 @@ serve(async (req: Request): Promise<Response> => {
 
     if (updateError) {
       log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "lead_update", status: "error", message: "Verification update failed", code: 500 });
-      return new Response(getErrorPageHtml(appUrl), {
+      return new Response(getErrorPageHtml(frontendUrl), {
         status: 500,
         headers: { "Content-Type": "text/html" },
       });
@@ -194,16 +250,16 @@ serve(async (req: Request): Promise<Response> => {
     // Validate lead.id is a valid UUID before redirect
     if (!uuidRegex.test(lead.id)) {
       log({ fn: "verify-email", ts: new Date().toISOString(), step: "uuid_validation", status: "error", message: "Invalid lead ID format", code: 400 });
-      return new Response(getErrorPageHtml(appUrl), {
+      return new Response(getErrorPageHtml(frontendUrl), {
         status: 400,
         headers: { "Content-Type": "text/html" },
       });
     }
 
-    log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "complete", status: "info", message: "Email verified successfully" });
-
     // Redirect to /plan?lead=<lead_id> with URL-encoded lead ID
-    const redirectUrl = `${appUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
+    const redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
+
+    log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "complete", status: "info", message: `Email verified successfully. Redirecting to: ${redirectUrl}` });
 
     return new Response(null, {
       status: 302,
@@ -214,7 +270,7 @@ serve(async (req: Request): Promise<Response> => {
 
   } catch (error) {
     log({ fn: "verify-email", ts: new Date().toISOString(), step: "unhandled", status: "error", message: "Verification failed", code: 500 });
-    return new Response(getErrorPageHtml(appUrl), {
+    return new Response(getErrorPageHtml(frontendUrl), {
       status: 500,
       headers: { "Content-Type": "text/html" },
     });

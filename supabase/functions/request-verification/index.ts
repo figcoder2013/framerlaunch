@@ -212,8 +212,8 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     // 5. Send verification email via Resend
-    const trimmedAppUrl = appUrl.trim();
-    const verificationLink = `${trimmedAppUrl}/verify?token=${encodeURIComponent(rawToken)}`;
+    // Use direct edge function URL to avoid APP_URL dependency in email links
+    const verificationLink = `${supabaseUrl}/functions/v1/verify-email?token=${encodeURIComponent(rawToken)}`;
 
     log({
       fn: "request-verification",
@@ -221,7 +221,7 @@ serve(async (req: Request): Promise<Response> => {
       lead_id: leadId,
       step: "link_generated",
       status: "info",
-      message: `Verification link built with APP_URL: ${trimmedAppUrl}`
+      message: `Verification link: ${verificationLink}`
     });
 
     const emailHtml = `
