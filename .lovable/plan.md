@@ -1,131 +1,82 @@
 
 
-## Email Sending Improvements
+## Final Hardening: Email Verification Success Logging
 
-This plan hardens the email sending logic in `request-verification` to ensure robust handling of the `RESEND_FROM_EMAIL` and `APP_URL` environment variables, with improved error logging.
+This plan adds the one remaining improvement: logging successful email delivery with recipient details.
 
 ---
 
-## Current Issues
+## Current State Analysis
 
-| Issue | Location | Problem |
-|-------|----------|---------|
-| No trimming of RESEND_FROM_EMAIL | Line 108 | Whitespace/newlines could break email sending |
-| No fallback for invalid from email | Line 240 | Function fails if env var is malformed |
-| APP_URL not logged | Line 210 | Hard to debug verification link issues |
-| Generic Resend error logging | Line 247 | Missing status code and detailed message |
+| Requirement | Status | Location |
+|-------------|--------|----------|
+| APP_URL used for verification link | ✅ Done | Line 215-216 |
+| APP_URL logged for debugging | ✅ Done | Lines 218-225 |
+| RESEND_FROM_EMAIL trimmed | ✅ Done | Line 109 |
+| Fallback to hello@framerlaunch.com | ✅ Done | Lines 109, 113 |
+| Detailed Resend error logging | ✅ Done | Lines 261-271 |
+| Success log with recipient email | ❌ Missing | Line 278 |
 
 ---
 
 ## Implementation
 
-### 1. Sanitize and Validate From Email (Lines 108-116)
+### Update Success Log (Line 278)
 
 ```typescript
 // Current
-const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
-
-if (!resendApiKey || !appUrl || !fromEmail) { ... }
+log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "complete", status: "info", message: "Verification email dispatched" });
 
 // Updated
-const rawFromEmail = Deno.env.get("RESEND_FROM_EMAIL");
-const fromEmail = rawFromEmail?.trim() || "hello@framerlaunch.com";
-
-// Validate from email format (basic check)
-const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
-const sanitizedFromEmail = isValidEmail ? fromEmail : "hello@framerlaunch.com";
-
-if (!resendApiKey || !appUrl) {
-  log({ fn: "request-verification", ts: new Date().toISOString(), step: "config", status: "error", message: "Missing required environment variables", code: 500 });
-  return new Response(...);
-}
-```
-
-### 2. Log APP_URL When Generating Verification Link (Line 210)
-
-```typescript
-// Current
-const verificationLink = `${appUrl}/verify?token=${encodeURIComponent(rawToken)}`;
-
-// Updated
-const verificationLink = `${appUrl.trim()}/verify?token=${encodeURIComponent(rawToken)}`;
-
-log({
-  fn: "request-verification",
-  ts: new Date().toISOString(),
-  lead_id: leadId,
-  step: "link_generated",
-  status: "info",
-  message: `Verification link built with APP_URL: ${appUrl.trim()}`
+log({ 
+  fn: "request-verification", 
+  ts: new Date().toISOString(), 
+  lead_id: leadId, 
+  step: "email_send", 
+  status: "info", 
+  message: `Email sent successfully to ${email}` 
 });
 ```
 
-### 3. Use Sanitized From Email in Resend Call (Line 240)
+This change:
+- Renames step from "complete" to "email_send" for consistency with error logging
+- Adds recipient email to the log message for debugging/audit purposes
+- Matches the step name used in error case for easier log filtering
 
-```typescript
-// Current
-from: `FramerLaunch <${fromEmail}>`,
+---
 
-// Updated
-from: `FramerLaunch <${sanitizedFromEmail}>`,
+## File Changes
+
+| File | Line | Change |
+|------|------|--------|
+| `supabase/functions/request-verification/index.ts` | 278 | Update success log with `email_send` step and recipient email |
+
+---
+
+## No Changes Required
+
+- Database schema (unchanged)
+- Payload structure (unchanged)
+- Validation rules (unchanged)
+- Overall flow (unchanged)
+- APP_URL handling (already correct)
+- RESEND_FROM_EMAIL handling (already correct)
+- Error logging (already correct)
+- Client response format (unchanged)
+
+---
+
+## Expected Log Output After Change
+
+**Success case:**
+```json
+{"fn":"request-verification","ts":"2026-02-02T...","lead_id":"uuid","step":"email_send","status":"info","message":"Email sent successfully to user@example.com"}
 ```
 
-### 4. Enhanced Resend Error Logging (Lines 246-252)
-
-```typescript
-// Current
-if (emailError) {
-  log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "email_send", status: "error", message: "Email delivery failed", code: 500 });
-  ...
-}
-
-// Updated
-if (emailError) {
-  log({
-    fn: "request-verification",
-    ts: new Date().toISOString(),
-    lead_id: leadId,
-    step: "email_send",
-    status: "error",
-    message: `Resend error: ${emailError.message || "Unknown error"}`,
-    code: emailError.statusCode || 500
-  });
-  // Keep client error generic
-  return new Response(
-    JSON.stringify({ error: "Failed to send verification email" }),
-    { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-  );
-}
+**Error case (unchanged):**
+```json
+{"fn":"request-verification","ts":"2026-02-02T...","lead_id":"uuid","step":"email_send","status":"error","message":"Resend error: ...","code":500}
 ```
 
----
-
-## File Changes Summary
-
-| File | Lines | Changes |
-|------|-------|---------|
-| `supabase/functions/request-verification/index.ts` | 105-118 | Trim and validate RESEND_FROM_EMAIL with fallback |
-| `supabase/functions/request-verification/index.ts` | 209-211 | Trim APP_URL, add log entry for verification link |
-| `supabase/functions/request-verification/index.ts` | 239-252 | Use sanitized email, log detailed Resend errors |
-
----
-
-## Expected Behavior After Changes
-
-| Scenario | Result |
-|----------|--------|
-| RESEND_FROM_EMAIL has trailing newline | Trimmed, email sends successfully |
-| RESEND_FROM_EMAIL is empty/missing | Falls back to `hello@framerlaunch.com` |
-| RESEND_FROM_EMAIL is malformed | Falls back to `hello@framerlaunch.com` |
-| APP_URL is `https://framerlaunch.lovable.app` | Logged in structured format, no localhost |
-| Resend returns error | Status + message logged, client gets generic error |
-
----
-
-## Security Considerations
-
-- APP_URL value is logged (not a secret, just the domain)
-- Resend error details logged server-side only
-- Client receives generic error messages
-- No secrets (API keys, tokens) in logs
+Both success and error now use the same `step: "email_send"` for consistent log filtering.
 
