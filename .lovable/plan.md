@@ -1,121 +1,267 @@
 
 
-## Fix verify-email Second-Click Behavior
+## Admin Dashboard — Phase 1 Implementation
 
-This plan updates the `verify-email` Edge Function to always redirect to the frontend on failure cases, instead of returning raw HTML. This ensures a clean UX when users click an expired or already-used verification link.
-
----
-
-## Current Problem
-
-| Scenario | Current Behavior | Expected Behavior |
-|----------|-----------------|-------------------|
-| First click (valid token) | ✅ Redirect to `/plan?lead=...` | ✅ No change |
-| Second click (token cleared) | ❌ Returns raw HTML error page | Redirect to `/preview?verify=invalid` |
-| Expired token | ❌ Returns raw HTML error page | Redirect to `/preview?verify=expired` |
-| Invalid token format | ❌ Returns raw HTML error page | Redirect to `/preview?verify=invalid` |
-| Missing FRONTEND_URL | ❌ Returns raw HTML error page | Redirect to `/preview?verify=invalid` (if possible) |
+This plan implements **only the foundation layer** for the admin dashboard: database setup, a single edge function for admin verification, and minimal protected routes.
 
 ---
 
-## Implementation
+## Architecture Overview
 
-### 1. Update verify-email Edge Function
-
-**File:** `supabase/functions/verify-email/index.ts`
-
-**Changes:**
-- Remove `getErrorPageHtml()` function (no longer needed)
-- Remove `escapeHtml()` function (no longer needed)
-- Create a helper function `errorRedirect()` that returns 302 with proper headers
-- Update ALL failure paths to use `errorRedirect()` instead of HTML responses
-- Add `Cache-Control: no-store` header to all redirects
-- Use `verify=expired` for token expiry, `verify=invalid` for all other failures
-
-**Updated code structure:**
-
-```typescript
-// Helper for error redirects
-function errorRedirect(frontendUrl: string, reason: "invalid" | "expired"): Response {
-  const redirectUrl = `${frontendUrl}/preview?verify=${reason}`;
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: redirectUrl,
-      "Cache-Control": "no-store",
-    },
-  });
-}
+```text
+/admin (Login Page)
+    |
+    v
+Supabase Auth (email/password)
+    |
+    v
+admin-check Edge Function
+    |-- Validates JWT token
+    |-- Checks admin_users table
+    v
+/admin/dashboard (Protected placeholder)
 ```
 
-**Failure path mappings:**
+---
 
-| Line | Current Failure | Redirect Target |
-|------|-----------------|-----------------|
-| 131-180 | Missing FRONTEND_URL | `/preview?verify=invalid` (using hardcoded fallback URL) |
-| 188-194 | Invalid token format | `/preview?verify=invalid` |
-| 211-217 | Lead not found (token already used) | `/preview?verify=invalid` |
-| 223-229 | Token expired | `/preview?verify=expired` |
-| 242-248 | Update failed | `/preview?verify=invalid` |
-| 251-257 | Invalid UUID | `/preview?verify=invalid` |
-| 271-276 | Unhandled error | `/preview?verify=invalid` |
+## 1. Database Migration
 
-**Success path (no change):**
-- Line 264-269: Still redirects to `${frontendUrl}/plan?lead=${lead.id}`
-- Add `Cache-Control: no-store` header to success redirect too
+### New Table: admin_users
+
+```sql
+-- Create admin_users table
+CREATE TABLE public.admin_users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(user_id)
+);
+
+-- Enable RLS
+ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
+
+-- Security definer function to check admin status
+CREATE OR REPLACE FUNCTION public.is_admin(_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.admin_users WHERE user_id = _user_id
+  )
+$$;
+```
+
+This follows security best practices by storing roles in a separate table with a security definer function.
 
 ---
 
-### 2. Update PlanPreview.tsx to Handle verify Query Param
+## 2. New Edge Function: admin-check
 
-**File:** `src/pages/PlanPreview.tsx`
+**File:** `supabase/functions/admin-check/index.ts`
 
-Add logic to read the `verify` query parameter and show an appropriate message when users are redirected from a failed verification:
+| Input | Output |
+|-------|--------|
+| Authorization: Bearer `<token>` | `{ is_admin: true }` or `{ is_admin: false }` |
+| Missing/invalid token | `401 Unauthorized` |
+
+**Implementation:**
 
 ```typescript
-// Inside component, after state declarations
-const [searchParams] = useSearchParams();
-const verifyError = searchParams.get("verify");
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-// In useEffect, check for verify param
-useEffect(() => {
-  if (verifyError === "invalid") {
-    setErrorMessage("Your verification link is invalid or has already been used. Please request a new one.");
-    setSubmissionState("error");
-  } else if (verifyError === "expired") {
-    setErrorMessage("Your verification link has expired. Please request a new one.");
-    setSubmissionState("error");
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, ...",
+};
+
+serve(async (req: Request): Promise<Response> => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
   }
-}, [verifyError]);
+
+  // 1. Extract token from Authorization header
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader?.startsWith("Bearer ")) {
+    return new Response(
+      JSON.stringify({ error: "Unauthorized" }),
+      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+  const token = authHeader.replace("Bearer ", "");
+
+  // 2. Validate token and get user
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+  const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  
+  const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey, {
+    global: { headers: { Authorization: authHeader } },
+  });
+
+  const { data: { user }, error: authError } = await supabaseAuth.auth.getUser();
+
+  if (authError || !user) {
+    return new Response(
+      JSON.stringify({ error: "Unauthorized" }),
+      { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+  // 3. Check if user is admin (using service role to bypass RLS)
+  const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+  
+  const { data: adminRecord } = await supabaseAdmin
+    .from("admin_users")
+    .select("id")
+    .eq("user_id", user.id)
+    .single();
+
+  const isAdmin = !!adminRecord;
+
+  return new Response(
+    JSON.stringify({ is_admin: isAdmin }),
+    { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+  );
+});
+```
+
+---
+
+## 3. Update supabase/config.toml
+
+Add the new function:
+
+```toml
+project_id = "pwhtcwhzoptcyipszbej"
+
+[functions.request-verification]
+verify_jwt = false
+
+[functions.verify-email]
+verify_jwt = false
+
+[functions.submit-contact]
+verify_jwt = false
+
+[functions.notify-contact]
+verify_jwt = false
+
+[functions.admin-check]
+verify_jwt = false
+```
+
+---
+
+## 4. New Pages
+
+### AdminLogin.tsx (`/admin`)
+
+Simple login page that:
+- Shows email/password form
+- Uses Supabase Auth to sign in
+- After successful auth, calls `admin-check` edge function
+- If admin, redirects to `/admin/dashboard`
+- If not admin, signs out and shows "Not authorized"
+
+**Key elements:**
+- Card with login form (email, password, submit button)
+- Loading state during authentication
+- Error messages for failed login or non-admin users
+- Matches existing design system (dark theme with neon green accents)
+
+### AdminDashboard.tsx (`/admin/dashboard`)
+
+Protected placeholder page that:
+- Checks authentication on mount
+- Verifies admin status via `admin-check`
+- If not authenticated/admin, redirects to `/admin`
+- Shows heading: "Admin Dashboard (Phase 1 complete)"
+- Shows logout button
+
+---
+
+## 5. Update App.tsx
+
+Add new routes:
+
+```typescript
+import AdminLogin from "./pages/AdminLogin";
+import AdminDashboard from "./pages/AdminDashboard";
+
+// In Routes:
+<Route path="/admin" element={<AdminLogin />} />
+<Route path="/admin/dashboard" element={<AdminDashboard />} />
 ```
 
 ---
 
 ## File Changes Summary
 
-| File | Change Type | Description |
-|------|-------------|-------------|
-| `supabase/functions/verify-email/index.ts` | Update | Replace all HTML error responses with 302 redirects |
-| `src/pages/PlanPreview.tsx` | Update | Handle `verify` query parameter to show error messages |
+| File | Type | Description |
+|------|------|-------------|
+| Database migration | Create | `admin_users` table + `is_admin()` function |
+| `supabase/functions/admin-check/index.ts` | Create | Admin verification edge function |
+| `supabase/config.toml` | Update | Register admin-check function |
+| `src/pages/AdminLogin.tsx` | Create | Login page with auth flow |
+| `src/pages/AdminDashboard.tsx` | Create | Protected placeholder page |
+| `src/App.tsx` | Update | Add admin routes |
 
 ---
 
-## Expected Behavior After Change
+## What This Phase Does NOT Include
 
-| Scenario | Result |
-|----------|--------|
-| First click (valid) | Redirect to `/plan?lead=...` ✅ |
-| Second click (token used) | Redirect to `/preview?verify=invalid`, shows "link invalid or already used" message |
-| Expired token | Redirect to `/preview?verify=expired`, shows "link has expired" message |
-| Invalid token format | Redirect to `/preview?verify=invalid` |
-| Server error | Redirect to `/preview?verify=invalid` |
+- Lead list/table
+- Lead detail view
+- Timeline visualization
+- Wizard data viewer
+- Plan viewer
+- Refinement history
+- Contact messages viewer
+- Any other admin-* edge functions
 
 ---
 
-## No Changes Required
+## One-Time Setup Steps (After Implementation)
 
-- Database schema (unchanged)
-- Token generation logic in `request-verification` (unchanged)
-- Success redirect behavior (unchanged, just adding Cache-Control header)
-- FRONTEND_URL/APP_URL resolution logic (unchanged)
+After the code is deployed, you will need to:
+
+**Step 1: Create an admin user in Supabase Auth**
+
+Go to Cloud View in Lovable, or use the Supabase dashboard to create a user with email/password.
+
+**Step 2: Get your user ID**
+
+After creating the user, note the `id` (UUID) from the auth.users table.
+
+**Step 3: Insert into admin_users**
+
+Run this SQL in the database:
+
+```sql
+INSERT INTO public.admin_users (user_id)
+VALUES ('your-auth-user-uuid-here');
+```
+
+Replace `'your-auth-user-uuid-here'` with your actual user UUID.
+
+**Step 4: Test login**
+
+Navigate to `/admin`, enter your email/password, and verify you see "Admin verified" with a link to the dashboard.
+
+---
+
+## Security Considerations
+
+| Concern | Mitigation |
+|---------|------------|
+| Token validation | JWT validated server-side via `getUser()` |
+| Admin role check | Separate `admin_users` table with service role lookup |
+| No client-side admin storage | Admin status never stored in localStorage/sessionStorage |
+| RLS on admin_users | Table has RLS enabled (no policies = no browser access) |
+| Protected routes | Both pages verify admin status on mount |
 
