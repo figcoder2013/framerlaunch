@@ -8,6 +8,8 @@ import Analysis from "./pages/Analysis";
 import PlanPreview from "./pages/PlanPreview";
 import FinalPlan from "./pages/FinalPlan";
 import NotFound from "./pages/NotFound";
+import AdminLogin from "./pages/AdminLogin";
+import AdminDashboard from "./pages/AdminDashboard";
 
 const queryClient = new QueryClient();
 
@@ -22,6 +24,8 @@ const App = () => (
           <Route path="/analysis" element={<Analysis />} />
           <Route path="/preview" element={<PlanPreview />} />
           <Route path="/plan" element={<FinalPlan />} />
+          <Route path="/admin" element={<AdminLogin />} />
+          <Route path="/admin/dashboard" element={<AdminDashboard />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
