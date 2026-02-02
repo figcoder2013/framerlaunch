@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Check, Loader2, Mail } from "lucide-react";
@@ -7,10 +8,25 @@ import { supabase } from "@/integrations/supabase/client";
 type SubmissionState = "idle" | "loading" | "success" | "error";
 
 const PlanPreview = () => {
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState("");
   const [submissionState, setSubmissionState] = useState<SubmissionState>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [wizardData, setWizardData] = useState<Record<string, unknown> | null>(null);
+
+  // Check for verify query param (redirected from failed email verification)
+  const verifyError = searchParams.get("verify");
+
+  // Handle verify error from redirect
+  useEffect(() => {
+    if (verifyError === "invalid") {
+      setErrorMessage("Your verification link is invalid or has already been used. Please request a new one.");
+      setSubmissionState("error");
+    } else if (verifyError === "expired") {
+      setErrorMessage("Your verification link has expired. Please request a new one.");
+      setSubmissionState("error");
+    }
+  }, [verifyError]);
 
   // Load wizard data from localStorage on mount
   useEffect(() => {
