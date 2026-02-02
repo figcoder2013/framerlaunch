@@ -5,8 +5,10 @@ import { z } from "https://esm.sh/zod@3.22.4";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
+  "Vary": "Origin",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
 };
 
 // Structured logging
@@ -30,15 +32,20 @@ const inputSchema = z.object({
 });
 
 serve(async (req: Request): Promise<Response> => {
+  const responseHeaders = {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+  };
+
   // CORS preflight
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: corsHeaders });
   }
 
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: responseHeaders,
     });
   }
 
@@ -50,7 +57,7 @@ serve(async (req: Request): Promise<Response> => {
       log({ fn: "notify-contact", ts: new Date().toISOString(), step: "validation", status: "error", message: "Invalid input", code: 400 });
       return new Response(JSON.stringify({ error: "Invalid contact_id" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -71,7 +78,7 @@ serve(async (req: Request): Promise<Response> => {
       log({ fn: "notify-contact", ts: new Date().toISOString(), contact_id, step: "config", status: "error", message: "Missing RESEND_API_KEY", code: 500 });
       return new Response(JSON.stringify({ error: "Server configuration error" }), {
         status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -86,7 +93,7 @@ serve(async (req: Request): Promise<Response> => {
       log({ fn: "notify-contact", ts: new Date().toISOString(), contact_id, step: "fetch", status: "error", message: "Contact not found", code: 404 });
       return new Response(JSON.stringify({ error: "Contact not found" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -119,7 +126,7 @@ serve(async (req: Request): Promise<Response> => {
       log({ fn: "notify-contact", ts: new Date().toISOString(), contact_id, step: "email_send", status: "error", message: `Resend error: ${err.message || "Unknown"}`, code: err.statusCode || 500 });
       return new Response(JSON.stringify({ error: "Email delivery failed" }), {
         status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -127,14 +134,14 @@ serve(async (req: Request): Promise<Response> => {
 
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: responseHeaders,
     });
 
   } catch (error) {
     log({ fn: "notify-contact", ts: new Date().toISOString(), step: "unhandled", status: "error", message: "Unexpected error", code: 500 });
     return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: responseHeaders,
     });
   }
 });

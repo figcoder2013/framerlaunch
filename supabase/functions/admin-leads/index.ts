@@ -3,8 +3,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
+  "Vary": "Origin",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
 };
 
 interface LogEntry {
@@ -34,7 +36,7 @@ serve(async (req: Request): Promise<Response> => {
 
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: corsHeaders });
   }
 
   log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "start", status: "info", message: "Request received" });
@@ -104,11 +106,17 @@ serve(async (req: Request): Promise<Response> => {
     const stage = url.searchParams.get("stage") || "";
     const sort = url.searchParams.get("sort") || "created_at";
     const order = url.searchParams.get("order") || "desc";
+    const includeDeleted = url.searchParams.get("include_deleted") === "true";
 
-    log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "parse_params", status: "info", message: `Query params: page=${page}, pageSize=${pageSize}, search=${search}, verified=${verified}, stage=${stage}` });
+    log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "parse_params", status: "info", message: `Query params: page=${page}, pageSize=${pageSize}, search=${search}, verified=${verified}, stage=${stage}, include_deleted=${includeDeleted}` });
 
     // 5. Build leads query
     let query = supabaseAdmin.from("leads").select("*", { count: "exact" });
+
+    // Filter out deleted leads unless include_deleted is true
+    if (!includeDeleted) {
+      query = query.is("deleted_at", null);
+    }
 
     if (search) {
       query = query.ilike("email", `%${search}%`);
@@ -204,6 +212,9 @@ serve(async (req: Request): Promise<Response> => {
         utm_campaign: lead.utm_campaign,
         created_at: lead.created_at,
         updated_at: lead.updated_at,
+        deleted_at: lead.deleted_at,
+        deleted_by: lead.deleted_by,
+        delete_reason: lead.delete_reason,
         submissions_count: submissions?.filter(s => s.lead_id === lead.id).length || 0,
         contacts_count: contacts?.filter(c => c.lead_id === lead.id).length || 0,
         has_plan: leadPlans.length > 0,

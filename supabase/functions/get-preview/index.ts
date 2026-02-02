@@ -3,8 +3,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
+  "Vary": "Origin",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
 };
 
 interface LogEntry {
@@ -27,14 +29,19 @@ const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 serve(async (req: Request): Promise<Response> => {
   const startTime = Date.now();
 
+  const responseHeaders = {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+  };
+
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: corsHeaders });
   }
 
   if (req.method !== "GET") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: responseHeaders,
     });
   }
 
@@ -47,7 +54,7 @@ serve(async (req: Request): Promise<Response> => {
       log({ fn: "get-preview", ts: new Date().toISOString(), step: "validate_lead", status: "error", message: "Invalid lead ID format", code: 400, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Invalid lead ID format" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -56,10 +63,10 @@ serve(async (req: Request): Promise<Response> => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Fetch lead to verify it exists
+    // Fetch lead to verify it exists and check deleted status
     const { data: lead, error: leadError } = await supabase
       .from("leads")
-      .select("id")
+      .select("id, deleted_at")
       .eq("id", leadId)
       .single();
 
@@ -67,7 +74,16 @@ serve(async (req: Request): Promise<Response> => {
       log({ fn: "get-preview", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Lead not found" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
+      });
+    }
+
+    // Block access for deleted leads
+    if (lead.deleted_at) {
+      log({ fn: "get-preview", ts: new Date().toISOString(), lead_id: leadId, step: "deleted_check", status: "error", message: "Lead is deleted", code: 403, duration_ms: Date.now() - startTime });
+      return new Response(JSON.stringify({ error: "Plan not available" }), {
+        status: 403,
+        headers: responseHeaders,
       });
     }
 
@@ -87,7 +103,7 @@ serve(async (req: Request): Promise<Response> => {
         JSON.stringify({ preview_output: null }),
         {
           status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: responseHeaders,
         }
       );
     }
@@ -103,14 +119,14 @@ serve(async (req: Request): Promise<Response> => {
       }),
       {
         status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       }
     );
   } catch (error) {
     log({ fn: "get-preview", ts: new Date().toISOString(), step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
     return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: responseHeaders,
     });
   }
 });

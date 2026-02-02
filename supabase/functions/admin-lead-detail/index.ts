@@ -2,8 +2,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
+  "Vary": "Origin",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
 };
 
 // UUID v4 regex pattern
@@ -37,7 +39,7 @@ Deno.serve(async (req) => {
 
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: corsHeaders });
   }
 
   // Only allow GET
@@ -133,7 +135,7 @@ Deno.serve(async (req) => {
 
     log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_lead", status: "info", message: "Fetching lead detail" });
 
-    // 1. Fetch lead
+    // 1. Fetch lead (uses * so deleted_at/deleted_by/delete_reason are auto-included)
     const { data: lead, error: leadError } = await supabaseAdmin
       .from("leads")
       .select("*")
