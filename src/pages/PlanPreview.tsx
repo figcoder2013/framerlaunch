@@ -7,15 +7,40 @@ import { supabase } from "@/integrations/supabase/client";
 
 type SubmissionState = "idle" | "loading" | "success" | "error";
 
+// Placeholder preview content for fallback
+const PLACEHOLDER_PREVIEW = `## Summary
+
+Based on your input, your business focuses on helping small businesses establish a strong online presence through modern, conversion-optimized websites. Your ideal visitors are entrepreneurs and business owners looking for a professional digital foundation that communicates trust and drives action.
+
+## Recommended Structure
+
+Your website should follow a single-page landing page structure to keep visitors focused and reduce friction in the conversion path. The recommended sections include:
+
+- Hero section with clear value proposition
+- Trust indicators and social proof
+- Services or offerings overview
+- About section with personal credibility
+- FAQ to address common objections
+- Contact or booking section
+
+## Primary Goal & CTA
+
+Your website's main purpose is to convert visitors into leads by clearly communicating your value proposition and guiding them toward booking a consultation or requesting a quote. Every section should support this primary conversion goal.
+
+Unlock the full plan to see complete copy suggestions, SEO recommendations, and implementation roadmap.`;
+
 const PlanPreview = () => {
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState("");
   const [submissionState, setSubmissionState] = useState<SubmissionState>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [wizardData, setWizardData] = useState<Record<string, unknown> | null>(null);
+  const [previewContent, setPreviewContent] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   // Check for verify query param (redirected from failed email verification)
   const verifyError = searchParams.get("verify");
+  const leadIdFromUrl = searchParams.get("lead");
 
   // Handle verify error from redirect
   useEffect(() => {
@@ -39,6 +64,42 @@ const PlanPreview = () => {
       }
     }
   }, []);
+
+  // Fetch preview content if we have a lead_id
+  useEffect(() => {
+    const fetchPreview = async () => {
+      // Try to get lead_id from URL first, then from localStorage
+      const leadId = leadIdFromUrl || localStorage.getItem("preview_lead_id");
+      
+      if (!leadId) return;
+
+      setPreviewLoading(true);
+      try {
+        const response = await fetch(
+          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-preview?lead=${leadId}`,
+          {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json",
+            },
+          }
+        );
+
+        if (response.ok) {
+          const data = await response.json();
+          if (data.preview_output) {
+            setPreviewContent(data.preview_output);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch preview:", err);
+      } finally {
+        setPreviewLoading(false);
+      }
+    };
+
+    fetchPreview();
+  }, [leadIdFromUrl]);
 
   const isValidEmail = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -84,6 +145,10 @@ const PlanPreview = () => {
         setSubmissionState("success");
         // Clear wizard data from localStorage after successful submission
         localStorage.removeItem("wizard_data");
+        // Store lead_id for preview fetch
+        if (data.lead_id) {
+          localStorage.setItem("preview_lead_id", data.lead_id);
+        }
       } else {
         setErrorMessage(data?.error || "Something went wrong. Please try again.");
         setSubmissionState("error");
@@ -95,6 +160,59 @@ const PlanPreview = () => {
     }
   };
 
+  // Use real preview content or fallback to placeholder
+  const displayContent = previewContent || PLACEHOLDER_PREVIEW;
+
+  // Simple markdown-like rendering for preview content
+  const renderPreviewContent = (content: string) => {
+    const lines = content.split("\n");
+    const elements: React.ReactNode[] = [];
+    let listItems: string[] = [];
+    let inList = false;
+
+    const flushList = () => {
+      if (listItems.length > 0) {
+        elements.push(
+          <ul key={`list-${elements.length}`} className="list-disc list-inside text-form-muted space-y-1 ml-2 mb-4">
+            {listItems.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ul>
+        );
+        listItems = [];
+      }
+      inList = false;
+    };
+
+    lines.forEach((line, index) => {
+      const trimmed = line.trim();
+      
+      if (trimmed.startsWith("## ")) {
+        flushList();
+        elements.push(
+          <h3 key={index} className="text-lg font-medium text-form-foreground mb-3 mt-6 first:mt-0">
+            {trimmed.replace("## ", "")}
+          </h3>
+        );
+      } else if (trimmed.startsWith("- ")) {
+        inList = true;
+        listItems.push(trimmed.replace("- ", ""));
+      } else if (trimmed.length > 0) {
+        flushList();
+        elements.push(
+          <p key={index} className="text-form-muted leading-relaxed mb-3">
+            {trimmed}
+          </p>
+        );
+      } else if (inList) {
+        flushList();
+      }
+    });
+
+    flushList();
+    return elements;
+  };
+
   return (
     <div className="h-screen w-screen overflow-hidden bg-form-surface relative">
       {/* Main Content Container */}
@@ -104,66 +222,16 @@ const PlanPreview = () => {
           Website plan preview
         </p>
 
-        {/* Intro Paragraph */}
-        <p className="text-form-foreground text-base md:text-lg leading-relaxed mb-8">
-          Based on your input, your business focuses on helping small businesses
-          establish a strong online presence through modern, conversion-optimized
-          websites. Your ideal visitors are entrepreneurs and business owners
-          looking for a professional digital foundation that communicates trust
-          and drives action.
-        </p>
-
-        {/* Plan Headline */}
-        <h2 className="text-xl md:text-2xl font-semibold text-form-foreground mb-6">
-          Your website plan includes
-        </h2>
-
-        {/* Section 1: Primary Website Goal */}
-        <div className="mb-6">
-          <h3 className="text-lg font-medium text-form-foreground mb-3">
-            1. Primary website goal
-          </h3>
-          <p className="text-form-muted leading-relaxed">
-            Your website's main purpose is to convert visitors into leads by
-            clearly communicating your value proposition and guiding them toward
-            booking a consultation or requesting a quote. Every section should
-            support this primary conversion goal.
-          </p>
-        </div>
-
-        {/* Section 2: Recommended Website Structure */}
-        <div className="mb-6">
-          <h3 className="text-lg font-medium text-form-foreground mb-3">
-            2. Recommended website structure
-          </h3>
-          <p className="text-form-muted leading-relaxed mb-3">
-            Based on your business type and goals, a single-page landing page
-            structure is recommended. This keeps visitors focused and reduces
-            friction in the conversion path. The recommended sections include:
-          </p>
-          <ul className="list-disc list-inside text-form-muted space-y-1 ml-2">
-            <li>Hero section with clear value proposition</li>
-            <li>Trust indicators and social proof</li>
-            <li>Services or offerings overview</li>
-            <li>About section with personal credibility</li>
-            <li>FAQ to address common objections</li>
-            <li>Contact or booking section</li>
-          </ul>
-        </div>
-
-        {/* Section 3: Key Calls to Action (Partially Visible) */}
-        <div className="mb-6">
-          <h3 className="text-lg font-medium text-form-foreground mb-3">
-            3. Key calls to action
-          </h3>
-          <p className="text-form-muted leading-relaxed mb-3">
-            Your website should feature strategically placed CTAs that guide
-            visitors toward your primary goal. Recommended CTAs include:
-          </p>
-          <ul className="list-disc list-inside text-form-muted space-y-1 ml-2">
-            <li>Primary CTA: "Book a free consultation" or "Get started"</li>
-            <li>Secondary CTA: "Learn more about our process"</li>
-          </ul>
+        {/* Preview Content */}
+        <div className="prose prose-sm max-w-none">
+          {previewLoading ? (
+            <div className="flex items-center gap-2 text-form-muted">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading preview...
+            </div>
+          ) : (
+            renderPreviewContent(displayContent)
+          )}
         </div>
       </div>
 

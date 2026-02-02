@@ -20,9 +20,11 @@ import {
   User,
   Bot,
   AlertCircle,
+  Trash2,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { LeadDetailResponse } from "@/types/admin";
+import { DeleteLeadDialog } from "@/components/admin/DeleteLeadDialog";
 
 export default function AdminLeadDetail() {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +38,9 @@ export default function AdminLeadDetail() {
   const [data, setData] = useState<LeadDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Delete dialog state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   // Verify admin on mount
   useEffect(() => {
@@ -178,15 +183,27 @@ export default function AdminLeadDetail() {
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8">
-        {/* Back Button */}
-        <Button
-          variant="ghost"
-          onClick={() => navigate("/admin/dashboard")}
-          className="mb-6"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Leads
-        </Button>
+        {/* Back Button + Delete Button */}
+        <div className="flex items-center justify-between mb-6">
+          <Button
+            variant="ghost"
+            onClick={() => navigate("/admin/dashboard")}
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Leads
+          </Button>
+          
+          {data && (
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setDeleteDialogOpen(true)}
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete Lead
+            </Button>
+          )}
+        </div>
 
         {/* Loading State */}
         {loading && (
@@ -543,6 +560,20 @@ export default function AdminLeadDetail() {
           </div>
         )}
       </main>
+
+      {/* Delete Lead Dialog */}
+      {data && (
+        <DeleteLeadDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          leadId={data.lead.id}
+          leadEmail={data.lead.email}
+          onSuccess={() => {
+            toast({ title: "Lead deleted" });
+            navigate("/admin/dashboard");
+          }}
+        />
+      )}
     </div>
   );
 }

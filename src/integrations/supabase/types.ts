@@ -175,6 +175,33 @@ export type Database = {
           },
         ]
       }
+      rate_limits: {
+        Row: {
+          action: string
+          count: number
+          created_at: string
+          id: string
+          lead_id: string | null
+          window_start: string
+        }
+        Insert: {
+          action: string
+          count?: number
+          created_at?: string
+          id?: string
+          lead_id?: string | null
+          window_start: string
+        }
+        Update: {
+          action?: string
+          count?: number
+          created_at?: string
+          id?: string
+          lead_id?: string | null
+          window_start?: string
+        }
+        Relationships: []
+      }
       refinements: {
         Row: {
           ai_output: string

@@ -29,3 +29,9 @@ verify_jwt = false
 
 [functions.submit-refinement]
 verify_jwt = false
+
+[functions.get-preview]
+verify_jwt = false
+
+[functions.admin-delete-lead]
+verify_jwt = false

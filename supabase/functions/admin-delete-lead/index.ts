@@ -1,0 +1,142 @@
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+interface LogEntry {
+  fn: string;
+  ts: string;
+  lead_id?: string;
+  step: string;
+  status: "info" | "error";
+  message: string;
+  code?: number;
+  duration_ms?: number;
+}
+
+function log(entry: LogEntry): void {
+  console.log(JSON.stringify(entry));
+}
+
+const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+serve(async (req: Request): Promise<Response> => {
+  const startTime = Date.now();
+
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  if (req.method !== "DELETE") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
+  try {
+    // 1. Extract and validate auth token
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), step: "auth", status: "error", message: "Missing authorization", code: 401, duration_ms: Date.now() - startTime });
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 2. Get lead_id from query params
+    const url = new URL(req.url);
+    const leadId = url.searchParams.get("lead");
+
+    if (!leadId || !uuidRegex.test(leadId)) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), step: "validate_lead", status: "error", message: "Invalid lead ID format", code: 400, duration_ms: Date.now() - startTime });
+      return new Response(JSON.stringify({ error: "Invalid lead ID format" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 3. Validate user and check admin status
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+    const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+
+    const { data: { user }, error: authError } = await supabaseAuth.auth.getUser();
+
+    if (authError || !user) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, step: "auth_user", status: "error", message: "Invalid token", code: 401, duration_ms: Date.now() - startTime });
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
+
+    const { data: adminRecord } = await supabaseAdmin
+      .from("admin_users")
+      .select("id")
+      .eq("user_id", user.id)
+      .single();
+
+    if (!adminRecord) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, step: "admin_check", status: "error", message: "Not an admin", code: 403, duration_ms: Date.now() - startTime });
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 4. Check lead exists
+    const { data: lead, error: leadError } = await supabaseAdmin
+      .from("leads")
+      .select("id, email")
+      .eq("id", leadId)
+      .single();
+
+    if (leadError || !lead) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404, duration_ms: Date.now() - startTime });
+      return new Response(JSON.stringify({ error: "Lead not found" }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // 5. Delete lead (CASCADE handles related rows)
+    const { error: deleteError } = await supabaseAdmin
+      .from("leads")
+      .delete()
+      .eq("id", leadId);
+
+    if (deleteError) {
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, step: "delete", status: "error", message: "Delete failed", code: 500, duration_ms: Date.now() - startTime });
+      return new Response(JSON.stringify({ error: "Failed to delete lead" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, step: "complete", status: "info", message: `Lead deleted: ${lead.email}`, duration_ms: Date.now() - startTime });
+
+    return new Response(
+      JSON.stringify({ success: true, deleted_lead_id: leadId }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+
+  } catch (error) {
+    log({ fn: "admin-delete-lead", ts: new Date().toISOString(), step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

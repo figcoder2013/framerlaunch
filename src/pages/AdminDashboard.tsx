@@ -32,10 +32,12 @@ import {
   ChevronRight,
   Users,
   Eye,
+  Trash2,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { Lead, LeadsResponse } from "@/types/admin";
+import { DeleteLeadDialog } from "@/components/admin/DeleteLeadDialog";
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -61,6 +63,10 @@ export default function AdminDashboard() {
   const [stageFilter, setStageFilter] = useState("all");
 
   const debouncedSearch = useDebounce(search, 300);
+
+  // Delete dialog state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [leadToDelete, setLeadToDelete] = useState<{ id: string; email: string } | null>(null);
 
   // Verify admin on mount
   useEffect(() => {
@@ -423,6 +429,18 @@ export default function AdminDashboard() {
                               >
                                 <ExternalLink className="h-4 w-4" />
                               </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setLeadToDelete({ id: lead.id, email: lead.email });
+                                  setDeleteDialogOpen(true);
+                                }}
+                                title="Delete Lead"
+                                className="text-destructive hover:text-destructive"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -467,6 +485,20 @@ export default function AdminDashboard() {
           )}
         </div>
       </main>
+
+      {/* Delete Lead Dialog */}
+      {leadToDelete && (
+        <DeleteLeadDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          leadId={leadToDelete.id}
+          leadEmail={leadToDelete.email}
+          onSuccess={() => {
+            setLeadToDelete(null);
+            fetchLeads();
+          }}
+        />
+      )}
     </div>
   );
 }
