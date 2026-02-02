@@ -1,280 +1,571 @@
 
 
-## Phase 2: Admin Dashboard - Leads List (Updated Plan)
+## Phase 3: Lead Detail Page Implementation
 
-This updated plan addresses two issues before implementation:
-1. Reliable frontend request pattern for query params
-2. Correct refinements count query based on actual schema
+This plan adds a new admin detail page at `/admin/lead/:id` where you can view all data for a single lead in one place, eliminating manual searching across tables.
 
 ---
 
-## Fix 1: Frontend Request Pattern
+## Overview
 
-### Problem
-`supabase.functions.invoke()` does not natively support query parameters. The existing codebase uses it only for POST-style requests with `body`.
+| Component | Description |
+|-----------|-------------|
+| New Edge Function | `admin-lead-detail` - GET endpoint returning full lead data |
+| New Page | `AdminLeadDetail.tsx` at route `/admin/lead/:id` |
+| Dashboard Update | Add "View" action button to navigate to detail page |
+| No Database Changes | Uses existing tables with service role access |
 
-### Solution
-Use direct `fetch()` to the edge function URL with query parameters. This is the standard pattern shown in Supabase documentation and works reliably.
+---
 
-### Implementation Pattern
+## 1. Edge Function: admin-lead-detail
 
-```typescript
-// Get session and construct URL
-const { data: { session } } = await supabase.auth.getSession();
-if (!session) {
-  navigate("/admin");
-  return;
-}
+**File:** `supabase/functions/admin-lead-detail/index.ts`
 
-// Build URL with query params
-const params = new URLSearchParams({
-  page: page.toString(),
-  page_size: pageSize.toString(),
-  sort: "created_at",
-  order: "desc",
-});
+### Request Format
 
-if (debouncedSearch) params.set("search", debouncedSearch);
-if (verifiedFilter !== "all") params.set("verified", verifiedFilter);
-if (stageFilter !== "all") params.set("stage", stageFilter);
-
-// Use VITE env variable for URL (already available in project)
-const functionUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-leads?${params.toString()}`;
-
-const response = await fetch(functionUrl, {
-  method: "GET",
-  headers: {
-    "Authorization": `Bearer ${session.access_token}`,
-    "Content-Type": "application/json",
-  },
-});
-
-if (response.status === 401 || response.status === 403) {
-  await supabase.auth.signOut();
-  navigate("/admin");
-  return;
-}
-
-const data = await response.json();
+```
+GET /functions/v1/admin-lead-detail?lead=<uuid>
 ```
 
-This approach:
-- Uses `VITE_SUPABASE_URL` which is already configured in `.env`
-- Passes query parameters reliably via URL
-- Handles auth headers correctly
-- Matches patterns used in curl examples from Supabase docs
+### Authentication Flow
+
+Same pattern as `admin-leads`:
+1. Extract Bearer token from Authorization header
+2. Validate user with `supabase.auth.getUser()`
+3. Check admin status in `admin_users` table using service role
+4. Return 401 if no/invalid token, 403 if not admin
+
+### Validation
+
+- Validate `lead` param is a valid UUID format (regex check)
+- Return 400 if invalid UUID
+- Return 404 if lead not found
+
+### Data Fetching Strategy
+
+```typescript
+// 1. Fetch lead by ID
+const { data: lead } = await supabaseAdmin
+  .from("leads")
+  .select("*")
+  .eq("id", leadId)
+  .single();
+
+// 2. Fetch latest submission for this lead
+const { data: submission } = await supabaseAdmin
+  .from("submissions")
+  .select("*")
+  .eq("lead_id", leadId)
+  .order("created_at", { ascending: false })
+  .limit(1)
+  .single();
+
+// 3. Fetch latest plan for this lead
+const { data: plan } = await supabaseAdmin
+  .from("plans")
+  .select("*")
+  .eq("lead_id", leadId)
+  .order("created_at", { ascending: false })
+  .limit(1)
+  .single();
+
+// 4. If plan exists, fetch refinements for that plan
+let refinements = [];
+if (plan) {
+  const { data } = await supabaseAdmin
+    .from("refinements")
+    .select("*")
+    .eq("plan_id", plan.id)
+    .order("created_at", { ascending: true });
+  refinements = data || [];
+}
+
+// 5. Fetch contacts for this lead
+const { data: contacts } = await supabaseAdmin
+  .from("contacts")
+  .select("*")
+  .eq("lead_id", leadId)
+  .order("created_at", { ascending: false });
+```
+
+### Response Shape
+
+```json
+{
+  "lead": {
+    "id": "uuid",
+    "email": "test@example.com",
+    "verified": true,
+    "stage": "plan_generated",
+    "source": null,
+    "referrer": null,
+    "utm_source": null,
+    "utm_medium": null,
+    "utm_campaign": null,
+    "created_at": "2025-01-15T10:00:00Z",
+    "updated_at": "2025-01-15T12:00:00Z"
+  },
+  "submission": {
+    "id": "uuid",
+    "lead_id": "uuid",
+    "wizard_data": { ... },
+    "created_at": "2025-01-15T10:05:00Z"
+  } | null,
+  "plan": {
+    "id": "uuid",
+    "lead_id": "uuid",
+    "submission_id": "uuid",
+    "preview_output": "...",
+    "full_output": "...",
+    "created_at": "2025-01-15T10:10:00Z",
+    "updated_at": "2025-01-15T10:10:00Z"
+  } | null,
+  "refinements": [
+    {
+      "id": "uuid",
+      "plan_id": "uuid",
+      "user_input": "Can you add more about...",
+      "ai_output": "Certainly, here's the updated...",
+      "created_at": "2025-01-15T10:15:00Z"
+    }
+  ],
+  "contacts": [
+    {
+      "id": "uuid",
+      "lead_id": "uuid",
+      "name": "John Doe",
+      "email": "john@example.com",
+      "message": "I'm interested in...",
+      "created_at": "2025-01-15T11:00:00Z"
+    }
+  ]
+}
+```
+
+### Error Responses
+
+| Status | Condition | Response |
+|--------|-----------|----------|
+| 400 | Invalid UUID format | `{ "error": "Invalid lead ID format" }` |
+| 401 | Missing/invalid token | `{ "error": "Unauthorized" }` |
+| 403 | Not admin | `{ "error": "Forbidden" }` |
+| 404 | Lead not found | `{ "error": "Lead not found" }` |
+| 500 | Server error | `{ "error": "Internal server error" }` |
 
 ---
 
-## Fix 2: Refinements Count Query
+## 2. Update supabase/config.toml
 
-### Actual Schema (Verified)
+Add the new function configuration:
+
+```toml
+[functions.admin-lead-detail]
+verify_jwt = false
+```
+
+---
+
+## 3. Add TypeScript Types
+
+**File:** `src/types/admin.ts` (update existing file)
 
 ```typescript
-// refinements table has these columns:
-{
+// Add these new interfaces
+
+export interface Submission {
   id: string;
-  plan_id: string;      // FK to plans.id
+  lead_id: string;
+  wizard_data: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface Plan {
+  id: string;
+  lead_id: string;
+  submission_id: string;
+  preview_output: string | null;
+  full_output: string | null;
+  model: string | null;
+  prompt_version: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Refinement {
+  id: string;
+  plan_id: string;
   user_input: string;
   ai_output: string;
   created_at: string;
 }
 
-// plans table has these columns:
-{
+export interface Contact {
   id: string;
-  lead_id: string;      // FK to leads.id
-  submission_id: string;
-  // ... other fields
+  lead_id: string;
+  name: string;
+  email: string;
+  message: string;
+  created_at: string;
+}
+
+export interface LeadDetail {
+  id: string;
+  email: string;
+  verified: boolean;
+  stage: string;
+  source: string | null;
+  referrer: string | null;
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LeadDetailResponse {
+  lead: LeadDetail;
+  submission: Submission | null;
+  plan: Plan | null;
+  refinements: Refinement[];
+  contacts: Contact[];
 }
 ```
 
-**Key finding**: `refinements` has NO `lead_id` column. It only has `plan_id`.
+---
 
-### Correct Query Strategy
+## 4. New Page: AdminLeadDetail.tsx
 
-To count refinements per lead, we must join through plans:
+**File:** `src/pages/AdminLeadDetail.tsx`
 
+### Component Structure
+
+```text
+AdminLeadDetail
++-- Header
+|   +-- Back button (→ /admin/dashboard)
+|   +-- Lead email + ID (with copy button)
+|   +-- Status badges (Verified, Stage)
+|   +-- Timestamps (Created, Updated)
+|   +-- Quick actions (Open Plan, Open Preview)
++-- Main Content (Tabs layout)
+    +-- Tab: Wizard Submission
+    |   +-- wizard_data rendered as key/value or JSON
+    |   +-- submission created_at
+    |   +-- Empty state: "No submission yet"
+    +-- Tab: Plan Outputs
+    |   +-- Preview Output block
+    |   +-- Full Output block
+    |   +-- Plan timestamps
+    |   +-- Empty state: "No plan yet"
+    +-- Tab: Refinements
+    |   +-- Chat-style list (user message → AI response)
+    |   +-- Empty state: "No refinements yet"
+    +-- Tab: Contacts
+        +-- Contact cards (name, email, message, created_at)
+        +-- Empty state: "No contact messages"
 ```
-refinements.plan_id → plans.id → plans.lead_id = lead.id
-```
 
-### Edge Function Implementation
+### State Management
 
 ```typescript
-// For each lead, get refinements count via plans
-// Option A: Separate query per lead (simpler, works with Supabase client)
-const { count: refinementsCount } = await supabaseAdmin
-  .from("refinements")
-  .select("id", { count: "exact", head: true })
-  .in("plan_id", planIds); // where planIds are plans for this lead
+const { id } = useParams<{ id: string }>();
+const navigate = useNavigate();
+const { toast } = useToast();
 
-// Option B: More efficient - batch approach
-// 1. Get all plan IDs for all leads in current page
-const leadIds = leads.map(l => l.id);
+// Auth state
+const [authLoading, setAuthLoading] = useState(true);
 
-const { data: plans } = await supabaseAdmin
-  .from("plans")
-  .select("id, lead_id")
-  .in("lead_id", leadIds);
+// Data state
+const [data, setData] = useState<LeadDetailResponse | null>(null);
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState<string | null>(null);
+```
 
-// 2. Get all refinements for those plans
-const planIds = plans.map(p => p.id);
+### Admin Verification
 
-const { data: refinements } = await supabaseAdmin
-  .from("refinements")
-  .select("id, plan_id")
-  .in("plan_id", planIds);
+Same pattern as AdminDashboard:
+1. Check session exists
+2. Call `admin-check` to verify admin role
+3. Redirect to `/admin` if unauthorized
+4. Listen for `SIGNED_OUT` event
 
-// 3. Map refinements count back to leads
-const refinementsCountByLead = {};
-for (const ref of refinements) {
-  const plan = plans.find(p => p.id === ref.plan_id);
-  if (plan) {
-    refinementsCountByLead[plan.lead_id] = 
-      (refinementsCountByLead[plan.lead_id] || 0) + 1;
+### Data Fetching
+
+```typescript
+const fetchLeadDetail = async () => {
+  setLoading(true);
+  setError(null);
+
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) {
+    navigate("/admin");
+    return;
   }
-}
+
+  const functionUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-lead-detail?lead=${id}`;
+
+  const response = await fetch(functionUrl, {
+    method: "GET",
+    headers: {
+      "Authorization": `Bearer ${session.access_token}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (response.status === 401 || response.status === 403) {
+    await supabase.auth.signOut();
+    navigate("/admin");
+    return;
+  }
+
+  if (response.status === 404) {
+    setError("Lead not found");
+    setLoading(false);
+    return;
+  }
+
+  if (!response.ok) {
+    setError("Failed to load lead details");
+    setLoading(false);
+    return;
+  }
+
+  const result: LeadDetailResponse = await response.json();
+  setData(result);
+  setLoading(false);
+};
 ```
 
-I will use Option B (batch approach) for efficiency - it requires only 2 additional queries regardless of page size.
+### Header Section Layout
 
----
+```text
++--------------------------------------------------+
+| ← Back to Leads                                  |
+|                                                  |
+| test@example.com                         [Copy]  |
+| ID: abc123...                                    |
+|                                                  |
+| [Verified: Yes]  [Stage: plan_generated]         |
+|                                                  |
+| Created: Jan 15, 2025 10:00 AM                   |
+| Updated: Jan 15, 2025 12:00 PM                   |
+|                                                  |
+| [Open Plan ↗]  [Open Preview ↗]                  |
++--------------------------------------------------+
+```
 
-## Updated Edge Function Logic
+### Wizard Submission Tab
 
-**File:** `supabase/functions/admin-leads/index.ts`
+Render `wizard_data` JSONB in a readable format:
+- If wizard_data has known structure, render as labeled key/value pairs
+- Otherwise, use pretty-printed JSON in a code block with monospace font
+- Include created_at timestamp
 
 ```typescript
-// 1. Parse query params from URL
-const url = new URL(req.url);
-const page = parseInt(url.searchParams.get("page") || "1");
-const pageSize = parseInt(url.searchParams.get("page_size") || "20");
-const search = url.searchParams.get("search") || "";
-const verified = url.searchParams.get("verified"); // "true" | "false" | null
-const stage = url.searchParams.get("stage") || "";
-const sort = url.searchParams.get("sort") || "created_at";
-const order = url.searchParams.get("order") || "desc";
+// Simple JSON display approach
+<pre className="bg-muted p-4 rounded-lg overflow-x-auto text-sm font-mono">
+  {JSON.stringify(submission.wizard_data, null, 2)}
+</pre>
+```
 
-// 2. Auth check (same as admin-check)
-// ... validate JWT, check admin_users ...
+### Plan Outputs Tab
 
-// 3. Build leads query
-let query = supabaseAdmin.from("leads").select("*", { count: "exact" });
+Two sections:
+1. **Preview Output** - Content in `preview_output` field
+2. **Full Output** - Content in `full_output` field
 
-if (search) {
-  query = query.ilike("email", `%${search}%`);
-}
-if (verified === "true") {
-  query = query.eq("verified", true);
-} else if (verified === "false") {
-  query = query.eq("verified", false);
-}
-if (stage && stage !== "all") {
-  query = query.eq("stage", stage);
-}
+Rendering approach (same as FinalPlan.tsx pattern):
+- Use `whitespace-pre-wrap` for preserving formatting
+- Basic markdown-like parsing for bold text and bullet points
+- Displayed in Card components with headers
 
-// 4. Apply sorting and pagination
-query = query.order(sort, { ascending: order === "asc" });
-query = query.range((page - 1) * pageSize, page * pageSize - 1);
+```typescript
+<Card>
+  <CardHeader>
+    <CardTitle>Preview Output</CardTitle>
+    <p className="text-sm text-muted-foreground">
+      Generated: {formatDate(plan.created_at)}
+    </p>
+  </CardHeader>
+  <CardContent>
+    <div className="whitespace-pre-wrap text-sm">
+      {plan.preview_output || "No preview output"}
+    </div>
+  </CardContent>
+</Card>
+```
 
-const { data: leads, count: total, error } = await query;
+### Refinements Tab
 
-// 5. Get counts for each lead (batch approach)
-const leadIds = leads.map(l => l.id);
+Chat-style display:
 
-// Submissions count
-const { data: submissions } = await supabaseAdmin
-  .from("submissions")
-  .select("id, lead_id")
-  .in("lead_id", leadIds);
+```text
++--------------------------------------------------+
+| USER (Jan 15, 10:15 AM)                          |
+| Can you add more about the pricing section?      |
++--------------------------------------------------+
+| AI RESPONSE                                      |
+| Certainly! Here's the updated section...         |
++--------------------------------------------------+
+```
 
-// Contacts count
-const { data: contacts } = await supabaseAdmin
-  .from("contacts")
-  .select("id, lead_id")
-  .in("lead_id", leadIds);
+Use alternating styling:
+- User messages: Right-aligned or primary background
+- AI responses: Left-aligned or muted background
 
-// Plans (for has_plan AND refinements join)
-const { data: plans } = await supabaseAdmin
-  .from("plans")
-  .select("id, lead_id")
-  .in("lead_id", leadIds);
+### Contacts Tab
 
-// Refinements count (via plan_id)
-const planIds = plans?.map(p => p.id) || [];
-const { data: refinements } = planIds.length > 0 
-  ? await supabaseAdmin
-      .from("refinements")
-      .select("id, plan_id")
-      .in("plan_id", planIds)
-  : { data: [] };
+Card list for each contact:
 
-// 6. Map counts to leads
-const leadsWithCounts = leads.map(lead => {
-  const leadPlans = plans?.filter(p => p.lead_id === lead.id) || [];
-  const leadPlanIds = leadPlans.map(p => p.id);
-  
-  return {
-    ...lead,
-    submissions_count: submissions?.filter(s => s.lead_id === lead.id).length || 0,
-    contacts_count: contacts?.filter(c => c.lead_id === lead.id).length || 0,
-    has_plan: leadPlans.length > 0,
-    refinements_count: refinements?.filter(r => leadPlanIds.includes(r.plan_id)).length || 0,
-  };
-});
+```text
++--------------------------------------------------+
+| John Doe                          Jan 15, 11:00  |
+| john@example.com                                 |
+| ------------------------------------------------ |
+| I'm interested in the template customization     |
+| option. Can you tell me more about...            |
++--------------------------------------------------+
+```
 
-// 7. Return response
-return new Response(JSON.stringify({
-  page,
-  page_size: pageSize,
-  total: total || 0,
-  leads: leadsWithCounts,
-}), {
-  status: 200,
-  headers: { ...corsHeaders, "Content-Type": "application/json" },
-});
+### Empty States
+
+Each tab should handle missing data gracefully:
+
+| Section | Empty State Message |
+|---------|---------------------|
+| Submission | "No submission yet" |
+| Plan | "No plan generated yet" |
+| Refinements | "No refinements yet" |
+| Contacts | "No contact messages" |
+
+### Error States
+
+- 404: Show "Lead not found" message with back button
+- Other errors: Show error message with retry button
+
+---
+
+## 5. Update App.tsx
+
+Add the new route:
+
+```typescript
+import AdminLeadDetail from "./pages/AdminLeadDetail";
+
+// In Routes:
+<Route path="/admin/lead/:id" element={<AdminLeadDetail />} />
 ```
 
 ---
 
-## File Changes Summary (Same as Before)
+## 6. Update AdminDashboard.tsx
+
+Add a "View" action button in the Actions column that navigates to the detail page.
+
+### Changes to Actions Column
+
+```typescript
+// Add Eye icon import
+import { Eye } from "lucide-react";
+
+// In actions column, add View button before Copy:
+<Button
+  variant="ghost"
+  size="icon"
+  onClick={() => navigate(`/admin/lead/${lead.id}`)}
+  title="View Lead Details"
+>
+  <Eye className="h-4 w-4" />
+</Button>
+```
+
+The View button will navigate within the app (not open a new tab) since it's an admin internal page.
+
+---
+
+## File Changes Summary
 
 | File | Action | Description |
 |------|--------|-------------|
-| `supabase/functions/admin-leads/index.ts` | Create | New edge function with correct query logic |
-| `supabase/config.toml` | Update | Add admin-leads function config |
-| `src/pages/AdminDashboard.tsx` | Update | Use fetch() with query params |
-| `src/hooks/use-debounce.ts` | Create | Debounce hook for search |
-| `src/types/admin.ts` | Create | TypeScript types for admin data |
+| `supabase/functions/admin-lead-detail/index.ts` | Create | New edge function for single lead data |
+| `supabase/config.toml` | Update | Add admin-lead-detail function config |
+| `src/types/admin.ts` | Update | Add new TypeScript interfaces |
+| `src/pages/AdminLeadDetail.tsx` | Create | New detail page component |
+| `src/App.tsx` | Update | Add route for /admin/lead/:id |
+| `src/pages/AdminDashboard.tsx` | Update | Add View action button |
 
 ---
 
-## Summary of Fixes
+## Security Checklist
 
-| Issue | Original Plan | Fixed Plan |
-|-------|---------------|------------|
-| Frontend query params | Vague `invoke` with comment | Direct `fetch()` with full URL |
-| Refinements count | Assumed `lead_id` column | Join through `plans.plan_id` |
-
----
-
-## Testing Verification
-
-After implementation, verify:
-
-1. **Refinements count works**: If a lead has a plan with refinements, count shows correctly
-2. **Refinements count = 0**: If lead has no plan, or plan has no refinements, shows 0
-3. **Query params work**: Search/filter/pagination all update URL and fetch correctly
-4. **Auth errors handled**: 401/403 redirect to login
+| Check | Implementation |
+|-------|----------------|
+| JWT validation | Extract and validate Bearer token |
+| Admin role check | Query admin_users with service role |
+| UUID validation | Regex check before database query |
+| No direct DB access | All data via edge function |
+| No RLS changes | Existing policies unchanged |
+| No public route changes | Only admin routes modified |
 
 ---
 
-## What Stays the Same
+## Testing Plan
 
-- All other Phase 2 scope (table columns, actions, pagination UI)
-- Security model (JWT + admin check)
-- No database changes
-- No RLS changes
-- No changes to public routes
+After implementation:
+
+1. **Navigation Test**
+   - Login to `/admin`
+   - Go to dashboard
+   - Click "View" button on a lead
+   - Verify navigation to `/admin/lead/:id`
+
+2. **Full Data Lead Test**
+   - Find a lead with submission, plan, refinements, contacts
+   - Verify all tabs display correct data
+   - Verify timestamps formatted correctly
+
+3. **Partial Data Lead Test**
+   - Find a lead that only has email (no submission)
+   - Verify page renders with empty states
+   - Verify no errors thrown
+
+4. **Header Actions Test**
+   - Click "Back to Leads" → returns to dashboard
+   - Click "Copy ID" → copies to clipboard
+   - Click "Open Plan" → opens /plan?lead=:id in new tab
+   - Click "Open Preview" → opens /preview?lead=:id in new tab
+
+5. **Error Handling Test**
+   - Try invalid UUID in URL → shows 400 error or redirect
+   - Try non-existent lead UUID → shows 404 message
+   - Logout and try accessing detail page → redirects to /admin
+
+6. **Auth Persistence Test**
+   - Navigate between dashboard and detail pages
+   - Verify session maintained
+   - Verify no re-authentication required
+
+7. **Public Routes Test**
+   - Verify `/`, `/preview`, `/plan` still work
+   - Verify existing funnel unaffected
+
+---
+
+## UI Component Dependencies
+
+Components from shadcn/ui already available:
+- `Tabs, TabsList, TabsTrigger, TabsContent` - For section navigation
+- `Card, CardHeader, CardTitle, CardContent` - For content sections
+- `Badge` - For status indicators
+- `Button` - For actions
+- `Skeleton` - For loading states
+- `ScrollArea` - For scrollable content if needed
+
+New icons needed from lucide-react:
+- `Eye` - View action button
+- `ArrowLeft` - Back navigation
+- `FileText` - Submission section
+- `FileOutput` - Plan section
+- `MessageSquare` - Refinements section
+- `Mail` - Contacts section
 
