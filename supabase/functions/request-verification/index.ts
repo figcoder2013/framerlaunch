@@ -275,7 +275,7 @@ serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "complete", status: "info", message: "Verification email dispatched" });
+    log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "email_send", status: "info", message: `Email sent successfully to ${email}` });
 
     // 6. Return success
     return new Response(
