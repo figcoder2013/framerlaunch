@@ -10,6 +10,7 @@ const corsHeaders = {
 interface LogEntry {
   fn: string;
   ts: string;
+  request_id: string;
   lead_id?: string;
   plan_id?: string;
   step: string;
@@ -141,6 +142,13 @@ async function generateWithOpenAI(systemPrompt: string, userPrompt: string): Pro
 
 serve(async (req: Request): Promise<Response> => {
   const startTime = Date.now();
+  const requestId = crypto.randomUUID();
+
+  const responseHeaders = {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+    "x-request-id": requestId,
+  };
 
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -149,7 +157,7 @@ serve(async (req: Request): Promise<Response> => {
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: responseHeaders,
     });
   }
 
@@ -159,36 +167,36 @@ serve(async (req: Request): Promise<Response> => {
 
     // Validate lead UUID format
     if (!leadId || !uuidRegex.test(leadId)) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), step: "validate_lead", status: "error", message: "Invalid lead ID format", code: 400, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, step: "validate_lead", status: "error", message: "Invalid lead ID format", code: 400, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Invalid lead ID format" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
     // Validate token format
     if (!token || !tokenRegex.test(token)) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, step: "validate_token", status: "error", message: "Invalid or missing access token", code: 403, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "validate_token", status: "error", message: "Invalid or missing access token", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Access denied. Please use the link from your verification email." }), {
         status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
     // Validate message
     if (!message || typeof message !== "string" || message.trim().length === 0) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, step: "validate_message", status: "error", message: "Message is required", code: 400, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "validate_message", status: "error", message: "Message is required", code: 400, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Message is required" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
     if (message.length > 2000) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, step: "validate_message", status: "error", message: "Message too long", code: 400, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "validate_message", status: "error", message: "Message too long", code: 400, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Message is too long (max 2000 characters)" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -206,10 +214,10 @@ serve(async (req: Request): Promise<Response> => {
     });
 
     if (!rateLimit.allowed) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, step: "rate_limit", status: "error", message: "Rate limit exceeded", code: 429, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "rate_limit", status: "error", message: "Rate limit exceeded", code: 429, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
-        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 429, headers: responseHeaders }
       );
     }
 
@@ -221,18 +229,18 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (leadError || !lead) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Lead not found" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
     if (!lead.verified) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, step: "verify_check", status: "error", message: "Lead not verified", code: 403, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "verify_check", status: "error", message: "Lead not verified", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Please verify your email first" }), {
         status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -249,19 +257,19 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (planError || !plan) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_plan", status: "error", message: "Plan not found", code: 404, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_plan", status: "error", message: "Plan not found", code: 404, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Plan not found" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
     // Validate token hash matches
     if (plan.plan_access_token_hash !== tokenHash) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "token_match", status: "error", message: "Invalid access token", code: 403, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "token_match", status: "error", message: "Invalid access token", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Access denied. Invalid access token." }), {
         status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -274,14 +282,14 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (existingRefinement) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "check_existing", status: "error", message: "Refinement already submitted", code: 409, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "check_existing", status: "error", message: "Refinement already submitted", code: 409, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Refinement already submitted. You can only submit one refinement request." }), {
         status: 409,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
-    log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "generating", status: "info", message: "Starting refinement generation" });
+    log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "generating", status: "info", message: "Starting refinement generation" });
 
     // Generate refined output with OpenAI
     const refinementPrompt = REFINEMENT_PROMPT_TEMPLATE
@@ -300,10 +308,10 @@ serve(async (req: Request): Promise<Response> => {
       });
 
     if (insertError) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "insert_refinement", status: "error", message: "Failed to save refinement", code: 500, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "insert_refinement", status: "error", message: "Failed to save refinement", code: 500, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Failed to save refinement" }), {
         status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -317,7 +325,7 @@ serve(async (req: Request): Promise<Response> => {
       .eq("id", plan.id);
 
     if (updateError) {
-      log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "update_plan", status: "error", message: "Failed to update plan", code: 500, duration_ms: Date.now() - startTime });
+      log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "update_plan", status: "error", message: "Failed to update plan", code: 500, duration_ms: Date.now() - startTime });
       // Don't fail the request - refinement was saved
     }
 
@@ -327,7 +335,7 @@ serve(async (req: Request): Promise<Response> => {
       .update({ stage: "refined" })
       .eq("id", leadId);
 
-    log({ fn: "submit-refinement", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "complete", status: "info", message: "Refinement submitted successfully", duration_ms: Date.now() - startTime });
+    log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "complete", status: "info", message: "Refinement submitted successfully", duration_ms: Date.now() - startTime });
 
     return new Response(
       JSON.stringify({
@@ -335,14 +343,14 @@ serve(async (req: Request): Promise<Response> => {
       }),
       {
         status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       }
     );
   } catch (error) {
-    log({ fn: "submit-refinement", ts: new Date().toISOString(), step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
+    log({ fn: "submit-refinement", ts: new Date().toISOString(), request_id: requestId, step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
     return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: responseHeaders,
     });
   }
 });

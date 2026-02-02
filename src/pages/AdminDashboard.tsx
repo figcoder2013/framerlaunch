@@ -2,9 +2,10 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -33,11 +34,13 @@ import {
   Users,
   Eye,
   Trash2,
+  Download,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { Lead, LeadsResponse } from "@/types/admin";
 import { DeleteLeadDialog } from "@/components/admin/DeleteLeadDialog";
+import { BulkDeleteDialog } from "@/components/admin/BulkDeleteDialog";
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -67,6 +70,12 @@ export default function AdminDashboard() {
   // Delete dialog state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leadToDelete, setLeadToDelete] = useState<{ id: string; email: string } | null>(null);
+
+  // Bulk selection state
+  const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleteProgress, setBulkDeleteProgress] = useState({ current: 0, total: 0, failed: 0 });
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
   // Verify admin on mount
   useEffect(() => {
@@ -170,10 +179,16 @@ export default function AdminDashboard() {
     }
   }, [authLoading, fetchLeads]);
 
-  // Reset page when filters change
+  // Reset page and selection when filters change
   useEffect(() => {
     setPage(1);
+    setSelectedLeads(new Set());
   }, [debouncedSearch, verifiedFilter, stageFilter]);
+
+  // Clear selection when page changes
+  useEffect(() => {
+    setSelectedLeads(new Set());
+  }, [page]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -203,6 +218,130 @@ export default function AdminDashboard() {
       minute: "2-digit",
     });
   };
+
+  // CSV Export
+  const handleExportCsv = () => {
+    const headers = [
+      "lead_id",
+      "email",
+      "verified",
+      "stage",
+      "created_at",
+      "updated_at",
+      "submissions_count",
+      "contacts_count",
+      "refinements_count",
+      "has_plan",
+    ];
+
+    const rows = leads.map((lead) => [
+      lead.id,
+      `"${lead.email.replace(/"/g, '""')}"`,
+      lead.verified ? "true" : "false",
+      lead.stage,
+      lead.created_at,
+      lead.updated_at,
+      lead.submissions_count.toString(),
+      lead.contacts_count.toString(),
+      lead.refinements_count.toString(),
+      lead.has_plan ? "true" : "false",
+    ]);
+
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((row) => row.join(",")),
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `leads-export-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast({ title: "Export complete", description: `Exported ${leads.length} leads from current page` });
+  };
+
+  // Bulk delete handler
+  const handleBulkDelete = async () => {
+    setIsBulkDeleting(true);
+    const leadsToDelete = Array.from(selectedLeads);
+    setBulkDeleteProgress({ current: 0, total: leadsToDelete.length, failed: 0 });
+
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      toast({ title: "Session expired", variant: "destructive" });
+      setIsBulkDeleting(false);
+      setBulkDeleteOpen(false);
+      await supabase.auth.signOut();
+      navigate("/admin", { replace: true });
+      return;
+    }
+
+    let successCount = 0;
+    let failedCount = 0;
+
+    for (let i = 0; i < leadsToDelete.length; i++) {
+      const leadId = leadsToDelete[i];
+      setBulkDeleteProgress(prev => ({ ...prev, current: i + 1 }));
+
+      try {
+        const response = await fetch(
+          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-delete-lead?lead=${leadId}`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${session.access_token}`,
+              "Content-Type": "application/json",
+            },
+          }
+        );
+
+        // Early termination on auth error
+        if (response.status === 401 || response.status === 403) {
+          toast({
+            title: "Session expired or not authorized",
+            description: "You have been logged out.",
+            variant: "destructive",
+          });
+          setIsBulkDeleting(false);
+          setBulkDeleteOpen(false);
+          await supabase.auth.signOut();
+          navigate("/admin", { replace: true });
+          return;
+        }
+
+        if (response.ok) {
+          successCount++;
+        } else {
+          failedCount++;
+          setBulkDeleteProgress(prev => ({ ...prev, failed: prev.failed + 1 }));
+        }
+      } catch {
+        failedCount++;
+        setBulkDeleteProgress(prev => ({ ...prev, failed: prev.failed + 1 }));
+      }
+    }
+
+    setIsBulkDeleting(false);
+    setBulkDeleteOpen(false);
+    setSelectedLeads(new Set());
+
+    toast({
+      title: "Bulk delete complete",
+      description: `Deleted ${successCount} leads${failedCount > 0 ? `, ${failedCount} failed` : ""}`,
+      variant: failedCount > 0 ? "destructive" : "default",
+    });
+
+    fetchLeads();
+  };
+
+  // Checkbox calculations
+  const allSelected = leads.length > 0 && selectedLeads.size === leads.length;
+  const someSelected = selectedLeads.size > 0 && selectedLeads.size < leads.length;
 
   const totalPages = Math.ceil(total / pageSize);
 
@@ -252,7 +391,7 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {/* Filters */}
+          {/* Filters & Actions */}
           <Card>
             <CardContent className="pt-6">
               <div className="flex flex-col gap-4 md:flex-row md:items-center">
@@ -295,7 +434,33 @@ export default function AdminDashboard() {
                     <SelectItem value="plan_generated">Plan Generated</SelectItem>
                   </SelectContent>
                 </Select>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCsv}
+                  disabled={loading || leads.length === 0}
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Export CSV (this page)
+                </Button>
               </div>
+
+              {/* Bulk Actions */}
+              {selectedLeads.size > 0 && (
+                <div className="flex items-center gap-4 mt-4 pt-4 border-t border-border">
+                  <span className="text-sm text-muted-foreground">
+                    {selectedLeads.size} selected
+                  </span>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setBulkDeleteOpen(true)}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete selected
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -318,6 +483,19 @@ export default function AdminDashboard() {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className="w-[40px]">
+                        <Checkbox
+                          checked={allSelected ? true : someSelected ? "indeterminate" : false}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedLeads(new Set(leads.map(l => l.id)));
+                            } else {
+                              setSelectedLeads(new Set());
+                            }
+                          }}
+                          disabled={loading || leads.length === 0}
+                        />
+                      </TableHead>
                       <TableHead>Email</TableHead>
                       <TableHead>Verified</TableHead>
                       <TableHead>Stage</TableHead>
@@ -335,6 +513,7 @@ export default function AdminDashboard() {
                       // Loading skeleton
                       Array.from({ length: 5 }).map((_, i) => (
                         <TableRow key={i}>
+                          <TableCell><Skeleton className="h-4 w-4" /></TableCell>
                           <TableCell><Skeleton className="h-4 w-40" /></TableCell>
                           <TableCell><Skeleton className="h-5 w-16" /></TableCell>
                           <TableCell><Skeleton className="h-5 w-20" /></TableCell>
@@ -350,7 +529,7 @@ export default function AdminDashboard() {
                     ) : leads.length === 0 ? (
                       // Empty state
                       <TableRow>
-                        <TableCell colSpan={10} className="h-32 text-center">
+                        <TableCell colSpan={11} className="h-32 text-center">
                           <div className="flex flex-col items-center gap-2 text-muted-foreground">
                             <Users className="h-8 w-8 opacity-50" />
                             <p>No leads found</p>
@@ -362,6 +541,20 @@ export default function AdminDashboard() {
                       // Data rows
                       leads.map((lead) => (
                         <TableRow key={lead.id}>
+                          <TableCell>
+                            <Checkbox
+                              checked={selectedLeads.has(lead.id)}
+                              onCheckedChange={(checked) => {
+                                const newSelected = new Set(selectedLeads);
+                                if (checked) {
+                                  newSelected.add(lead.id);
+                                } else {
+                                  newSelected.delete(lead.id);
+                                }
+                                setSelectedLeads(newSelected);
+                              }}
+                            />
+                          </TableCell>
                           <TableCell className="font-medium max-w-[200px] truncate">
                             {lead.email}
                           </TableCell>
@@ -499,6 +692,16 @@ export default function AdminDashboard() {
           }}
         />
       )}
+
+      {/* Bulk Delete Dialog */}
+      <BulkDeleteDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        selectedCount={selectedLeads.size}
+        onConfirm={handleBulkDelete}
+        isDeleting={isBulkDeleting}
+        progress={bulkDeleteProgress}
+      />
     </div>
   );
 }

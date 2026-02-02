@@ -9,7 +9,32 @@ const corsHeaders = {
 // UUID v4 regex pattern
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+interface LogEntry {
+  fn: string;
+  ts: string;
+  request_id: string;
+  lead_id?: string;
+  step: string;
+  status: "info" | "error";
+  message: string;
+  code?: number;
+  duration_ms?: number;
+}
+
+function log(entry: LogEntry): void {
+  console.log(JSON.stringify(entry));
+}
+
 Deno.serve(async (req) => {
+  const startTime = Date.now();
+  const requestId = crypto.randomUUID();
+
+  const responseHeaders = {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+    "x-request-id": requestId,
+  };
+
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -19,7 +44,7 @@ Deno.serve(async (req) => {
   if (req.method !== "GET") {
     return new Response(
       JSON.stringify({ error: "Method not allowed" }),
-      { status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 405, headers: responseHeaders }
     );
   }
 
@@ -27,10 +52,10 @@ Deno.serve(async (req) => {
     // Get Authorization header
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
-      console.log("Missing or invalid Authorization header");
+      log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, step: "auth", status: "error", message: "Missing or invalid Authorization header", code: 401, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Unauthorized" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 401, headers: responseHeaders }
       );
     }
 
@@ -48,15 +73,15 @@ Deno.serve(async (req) => {
     // Validate user
     const { data: userData, error: userError } = await supabaseUser.auth.getUser();
     if (userError || !userData.user) {
-      console.log("Invalid user token:", userError?.message);
+      log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, step: "auth_user", status: "error", message: userError?.message || "No user", code: 401, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Unauthorized" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 401, headers: responseHeaders }
       );
     }
 
     const userId = userData.user.id;
-    console.log("User authenticated:", userId);
+    log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, step: "auth_user", status: "info", message: `User authenticated: ${userId}` });
 
     // Create admin client for privileged operations
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
@@ -69,22 +94,22 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (adminError) {
-      console.error("Admin check error:", adminError);
+      log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, step: "admin_check", status: "error", message: adminError.message, code: 500, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Internal server error" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 500, headers: responseHeaders }
       );
     }
 
     if (!adminData) {
-      console.log("User is not an admin:", userId);
+      log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, step: "admin_check", status: "error", message: "User is not an admin", code: 403, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Forbidden" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 403, headers: responseHeaders }
       );
     }
 
-    console.log("Admin verified:", userId);
+    log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, step: "admin_check", status: "info", message: "Admin verified" });
 
     // Parse query params
     const url = new URL(req.url);
@@ -94,19 +119,19 @@ Deno.serve(async (req) => {
     if (!leadId) {
       return new Response(
         JSON.stringify({ error: "Missing lead parameter" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 400, headers: responseHeaders }
       );
     }
 
     if (!UUID_REGEX.test(leadId)) {
-      console.log("Invalid UUID format:", leadId);
+      log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, step: "validate_lead", status: "error", message: "Invalid UUID format", code: 400, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Invalid lead ID format" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 400, headers: responseHeaders }
       );
     }
 
-    console.log("Fetching lead detail for:", leadId);
+    log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_lead", status: "info", message: "Fetching lead detail" });
 
     // 1. Fetch lead
     const { data: lead, error: leadError } = await supabaseAdmin
@@ -117,16 +142,16 @@ Deno.serve(async (req) => {
 
     if (leadError) {
       if (leadError.code === "PGRST116") {
-        console.log("Lead not found:", leadId);
+        log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404, duration_ms: Date.now() - startTime });
         return new Response(
           JSON.stringify({ error: "Lead not found" }),
-          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: 404, headers: responseHeaders }
         );
       }
-      console.error("Lead fetch error:", leadError);
+      log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_lead", status: "error", message: leadError.message, code: 500, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Internal server error" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 500, headers: responseHeaders }
       );
     }
 
@@ -139,7 +164,7 @@ Deno.serve(async (req) => {
       .limit(1);
 
     if (submissionError) {
-      console.error("Submission fetch error:", submissionError);
+      log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_submission", status: "error", message: submissionError.message });
     }
 
     const submission = submissions?.[0] || null;
@@ -153,7 +178,7 @@ Deno.serve(async (req) => {
       .limit(1);
 
     if (planError) {
-      console.error("Plan fetch error:", planError);
+      log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_plan", status: "error", message: planError.message });
     }
 
     const plan = plans?.[0] || null;
@@ -168,7 +193,7 @@ Deno.serve(async (req) => {
         .order("created_at", { ascending: true });
 
       if (refinementsError) {
-        console.error("Refinements fetch error:", refinementsError);
+        log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_refinements", status: "error", message: refinementsError.message });
       } else {
         refinements = refinementsData || [];
       }
@@ -182,15 +207,28 @@ Deno.serve(async (req) => {
       .order("created_at", { ascending: false });
 
     if (contactsError) {
-      console.error("Contacts fetch error:", contactsError);
+      log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_contacts", status: "error", message: contactsError.message });
     }
 
-    console.log("Lead detail fetched successfully:", {
-      leadId,
-      hasSubmission: !!submission,
-      hasPlan: !!plan,
-      refinementsCount: refinements.length,
-      contactsCount: contacts?.length || 0,
+    // 6. Log audit entry for view action
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      admin_user_id: userId,
+      action: "view_lead",
+      lead_id: leadId,
+      meta: {
+        request_id: requestId,
+      },
+    });
+
+    log({
+      fn: "admin-lead-detail",
+      ts: new Date().toISOString(),
+      request_id: requestId,
+      lead_id: leadId,
+      step: "complete",
+      status: "info",
+      message: `Lead detail fetched: hasSubmission=${!!submission}, hasPlan=${!!plan}, refinements=${refinements.length}, contacts=${contacts?.length || 0}`,
+      duration_ms: Date.now() - startTime,
     });
 
     // Return response
@@ -202,13 +240,13 @@ Deno.serve(async (req) => {
         refinements,
         contacts: contacts || [],
       }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 200, headers: responseHeaders }
     );
   } catch (error) {
-    console.error("Unexpected error:", error);
+    log({ fn: "admin-lead-detail", ts: new Date().toISOString(), request_id: requestId, step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
     return new Response(
       JSON.stringify({ error: "Internal server error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 500, headers: responseHeaders }
     );
   }
 });

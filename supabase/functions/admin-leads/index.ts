@@ -7,26 +7,48 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+interface LogEntry {
+  fn: string;
+  ts: string;
+  request_id: string;
+  step: string;
+  status: "info" | "error";
+  message: string;
+  code?: number;
+  duration_ms?: number;
+}
+
+function log(entry: LogEntry): void {
+  console.log(JSON.stringify(entry));
+}
+
 serve(async (req: Request): Promise<Response> => {
+  const startTime = Date.now();
+  const requestId = crypto.randomUUID();
+
+  const responseHeaders = {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+    "x-request-id": requestId,
+  };
+
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
-  console.log("[admin-leads] Request received");
+  log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "start", status: "info", message: "Request received" });
 
   try {
     // 1. Extract token from Authorization header
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
-      console.log("[admin-leads] Missing or invalid Authorization header");
+      log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "auth", status: "error", message: "Missing or invalid Authorization header", code: 401, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Unauthorized" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 401, headers: responseHeaders }
       );
     }
-
-    const token = authHeader.replace("Bearer ", "");
 
     // 2. Validate token and get user
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -40,14 +62,14 @@ serve(async (req: Request): Promise<Response> => {
     const { data: { user }, error: authError } = await supabaseAuth.auth.getUser();
 
     if (authError || !user) {
-      console.log("[admin-leads] Auth error or no user:", authError?.message);
+      log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "auth_user", status: "error", message: authError?.message || "No user", code: 401, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Unauthorized" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 401, headers: responseHeaders }
       );
     }
 
-    console.log("[admin-leads] User authenticated:", user.id);
+    log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "auth_user", status: "info", message: `User authenticated: ${user.id}` });
 
     // 3. Check if user is admin (using service role to bypass RLS)
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
@@ -59,19 +81,19 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (adminError && adminError.code !== "PGRST116") {
-      console.error("[admin-leads] Database error:", adminError.message);
+      log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "admin_check", status: "error", message: adminError.message, duration_ms: Date.now() - startTime });
     }
 
     const isAdmin = !!adminRecord;
     if (!isAdmin) {
-      console.log("[admin-leads] User is not admin");
+      log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "admin_check", status: "error", message: "User is not admin", code: 403, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Forbidden" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 403, headers: responseHeaders }
       );
     }
 
-    console.log("[admin-leads] Admin verified, fetching leads");
+    log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "admin_check", status: "info", message: "Admin verified" });
 
     // 4. Parse query params from URL
     const url = new URL(req.url);
@@ -83,7 +105,7 @@ serve(async (req: Request): Promise<Response> => {
     const sort = url.searchParams.get("sort") || "created_at";
     const order = url.searchParams.get("order") || "desc";
 
-    console.log("[admin-leads] Query params:", { page, pageSize, search, verified, stage, sort, order });
+    log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "parse_params", status: "info", message: `Query params: page=${page}, pageSize=${pageSize}, search=${search}, verified=${verified}, stage=${stage}` });
 
     // 5. Build leads query
     let query = supabaseAdmin.from("leads").select("*", { count: "exact" });
@@ -111,14 +133,14 @@ serve(async (req: Request): Promise<Response> => {
     const { data: leads, count: total, error: leadsError } = await query;
 
     if (leadsError) {
-      console.error("[admin-leads] Leads query error:", leadsError.message);
+      log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "fetch_leads", status: "error", message: leadsError.message, code: 500, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Failed to fetch leads" }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 500, headers: responseHeaders }
       );
     }
 
-    console.log("[admin-leads] Fetched", leads?.length, "leads, total:", total);
+    log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "fetch_leads", status: "info", message: `Fetched ${leads?.length || 0} leads, total: ${total}` });
 
     // Handle empty results
     if (!leads || leads.length === 0) {
@@ -129,7 +151,7 @@ serve(async (req: Request): Promise<Response> => {
           total: total || 0,
           leads: [],
         }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 200, headers: responseHeaders }
       );
     }
 
@@ -163,9 +185,7 @@ serve(async (req: Request): Promise<Response> => {
           .in("plan_id", planIds)
       : { data: [] };
 
-    console.log("[admin-leads] Batch counts - submissions:", submissions?.length, 
-                "contacts:", contacts?.length, "plans:", plans?.length, 
-                "refinements:", refinements?.length);
+    log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "fetch_counts", status: "info", message: `Counts - submissions: ${submissions?.length || 0}, contacts: ${contacts?.length || 0}, plans: ${plans?.length || 0}, refinements: ${refinements?.length || 0}` });
 
     // 8. Map counts to leads
     const leadsWithCounts = leads.map(lead => {
@@ -191,6 +211,8 @@ serve(async (req: Request): Promise<Response> => {
       };
     });
 
+    log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "complete", status: "info", message: "Request completed", duration_ms: Date.now() - startTime });
+
     // 9. Return response
     return new Response(
       JSON.stringify({
@@ -199,13 +221,13 @@ serve(async (req: Request): Promise<Response> => {
         total: total || 0,
         leads: leadsWithCounts,
       }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 200, headers: responseHeaders }
     );
   } catch (error) {
-    console.error("[admin-leads] Unexpected error:", error);
+    log({ fn: "admin-leads", ts: new Date().toISOString(), request_id: requestId, step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
     return new Response(
       JSON.stringify({ error: "Internal server error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 500, headers: responseHeaders }
     );
   }
 });

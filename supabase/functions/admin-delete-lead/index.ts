@@ -10,6 +10,7 @@ const corsHeaders = {
 interface LogEntry {
   fn: string;
   ts: string;
+  request_id: string;
   lead_id?: string;
   step: string;
   status: "info" | "error";
@@ -26,6 +27,13 @@ const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 
 serve(async (req: Request): Promise<Response> => {
   const startTime = Date.now();
+  const requestId = crypto.randomUUID();
+
+  const responseHeaders = {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+    "x-request-id": requestId,
+  };
 
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -34,7 +42,7 @@ serve(async (req: Request): Promise<Response> => {
   if (req.method !== "DELETE") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: responseHeaders,
     });
   }
 
@@ -42,10 +50,10 @@ serve(async (req: Request): Promise<Response> => {
     // 1. Extract and validate auth token
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
-      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), step: "auth", status: "error", message: "Missing authorization", code: 401, duration_ms: Date.now() - startTime });
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, step: "auth", status: "error", message: "Missing authorization", code: 401, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -54,10 +62,10 @@ serve(async (req: Request): Promise<Response> => {
     const leadId = url.searchParams.get("lead");
 
     if (!leadId || !uuidRegex.test(leadId)) {
-      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), step: "validate_lead", status: "error", message: "Invalid lead ID format", code: 400, duration_ms: Date.now() - startTime });
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, step: "validate_lead", status: "error", message: "Invalid lead ID format", code: 400, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Invalid lead ID format" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -73,10 +81,10 @@ serve(async (req: Request): Promise<Response> => {
     const { data: { user }, error: authError } = await supabaseAuth.auth.getUser();
 
     if (authError || !user) {
-      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, step: "auth_user", status: "error", message: "Invalid token", code: 401, duration_ms: Date.now() - startTime });
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "auth_user", status: "error", message: "Invalid token", code: 401, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -89,10 +97,10 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (!adminRecord) {
-      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, step: "admin_check", status: "error", message: "Not an admin", code: 403, duration_ms: Date.now() - startTime });
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "admin_check", status: "error", message: "Not an admin", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -104,10 +112,10 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (leadError || !lead) {
-      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404, duration_ms: Date.now() - startTime });
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Lead not found" }), {
         status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
@@ -118,25 +126,36 @@ serve(async (req: Request): Promise<Response> => {
       .eq("id", leadId);
 
     if (deleteError) {
-      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, step: "delete", status: "error", message: "Delete failed", code: 500, duration_ms: Date.now() - startTime });
+      log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "delete", status: "error", message: "Delete failed", code: 500, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Failed to delete lead" }), {
         status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: responseHeaders,
       });
     }
 
-    log({ fn: "admin-delete-lead", ts: new Date().toISOString(), lead_id: leadId, step: "complete", status: "info", message: `Lead deleted: ${lead.email}`, duration_ms: Date.now() - startTime });
+    // 6. Log audit entry
+    await supabaseAdmin.from("admin_audit_logs").insert({
+      admin_user_id: user.id,
+      action: "delete_lead",
+      lead_id: leadId,
+      meta: {
+        email: lead.email,
+        request_id: requestId,
+      },
+    });
+
+    log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "complete", status: "info", message: `Lead deleted: ${lead.email}`, duration_ms: Date.now() - startTime });
 
     return new Response(
       JSON.stringify({ success: true, deleted_lead_id: leadId }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 200, headers: responseHeaders }
     );
 
   } catch (error) {
-    log({ fn: "admin-delete-lead", ts: new Date().toISOString(), step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
+    log({ fn: "admin-delete-lead", ts: new Date().toISOString(), request_id: requestId, step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
     return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json", "x-request-id": requestId },
     });
   }
 });
