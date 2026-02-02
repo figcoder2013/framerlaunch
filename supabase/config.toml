@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.notify-contact]
 verify_jwt = false
+
+[functions.admin-check]
+verify_jwt = false
