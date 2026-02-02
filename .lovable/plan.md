@@ -1,136 +1,74 @@
 
 
-## Admin Plan View - Final Implementation
+## CORS Fix for `admin-delete-lead` Edge Function
 
-Updated plan with your 3 tweaks incorporated.
-
----
-
-## Tweaks Applied
-
-| # | Tweak | Implementation |
-|---|-------|----------------|
-| 1 | AdminLeadDetail uses `window.open` | Changed from `navigate()` to `window.open('/admin/plan/${id}', "_blank")` |
-| 2 | Full URL for edge function | Use `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-plan?lead=...` |
-| 3 | `final_output` column exists | Confirmed in schema - will include it in response and UI |
+This plan fixes the CORS preflight error by updating headers and the OPTIONS response handler.
 
 ---
 
-## Files to Create/Modify
+## Current Issues
 
-| File | Action |
-|------|--------|
-| `supabase/functions/admin-plan/index.ts` | Create |
-| `supabase/config.toml` | Update (add function config) |
-| `src/pages/AdminPlanView.tsx` | Create |
-| `src/App.tsx` | Update (add route) |
-| `src/pages/AdminDashboard.tsx` | Update (button label only) |
-| `src/pages/AdminLeadDetail.tsx` | Update (use `window.open`) |
+| Issue | Current Value | Required Value |
+|-------|---------------|----------------|
+| `Access-Control-Allow-Methods` | Missing | `GET,POST,PUT,PATCH,DELETE,OPTIONS` |
+| `Vary` header | Missing | `Origin` |
+| OPTIONS status | 200 (implicit) | 204 |
+| OPTIONS body | `"ok"` | `null` |
 
 ---
 
-## 1. Edge Function: `admin-plan`
+## Changes Required
 
-**File:** `supabase/functions/admin-plan/index.ts`
+**File:** `supabase/functions/admin-delete-lead/index.ts`
+
+### 1. Update CORS Headers (lines 4-8)
+
+Replace with the new headers including `Vary` and `Access-Control-Allow-Methods`:
 
 ```typescript
-// Endpoint: GET /admin-plan?lead=<uuid>
-// Auth: JWT + admin_users check
-// Response: { plan, refinements, lead }
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Vary": "Origin",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+};
 ```
 
-**Returns:**
-- `plan.preview_output`
-- `plan.full_output`
-- `plan.final_output` (nullable - column exists in schema)
-- `plan.model`, `plan.prompt_version`, timestamps
-- `refinements[]` array with user_input, ai_output, created_at
-- `lead.id`, `lead.email`
+### 2. Fix OPTIONS Response (lines 38-40)
 
----
-
-## 2. New Page: `AdminPlanView.tsx`
-
-**File:** `src/pages/AdminPlanView.tsx`
-
-**Edge function call pattern:**
-```typescript
-const functionUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-plan?lead=${leadId}`;
-const response = await fetch(functionUrl, {
-  method: "GET",
-  headers: {
-    Authorization: `Bearer ${session.access_token}`,
-    "Content-Type": "application/json",
-  },
-});
-```
-
-**Tabs:**
-- Preview Output
-- Full Output
-- Final Output (shown only if `plan.final_output` exists)
-- Refinements (chat history)
-
----
-
-## 3. AdminLeadDetail.tsx Update
-
-**Change:** Use `window.open` for new tab (line ~308-315)
+Return 204 with null body:
 
 ```typescript
-// Before
-onClick={() => navigate(`/admin/plan/${data.lead.id}`)}
-
-// After
-onClick={() => window.open(`/admin/plan/${data.lead.id}`, "_blank")}
-```
-
-Button label: **"Open Plan (Admin)"**
-
----
-
-## 4. AdminDashboard.tsx Update
-
-**Change:** Button title only (openPlan already uses `window.open`)
-
-```typescript
-// Update tooltip/title
-title="Open Plan (Admin)"
+if (req.method === "OPTIONS") {
+  return new Response(null, {
+    status: 204,
+    headers: corsHeaders,
+  });
+}
 ```
 
 ---
 
-## 5. Route Addition
+## No Changes Required
 
-**File:** `src/App.tsx`
-
-```typescript
-import AdminPlanView from "./pages/AdminPlanView";
-
-// Add route
-<Route path="/admin/plan/:leadId" element={<AdminPlanView />} />
-```
-
----
-
-## 6. Config Update
-
-**File:** `supabase/config.toml`
-
-```toml
-[functions.admin-plan]
-verify_jwt = false
-```
+The following already correctly include CORS headers via `responseHeaders`:
+- 200 success response (line 149-152)
+- 400 response (line 66-69)
+- 401 responses (line 54-57, 85-88)
+- 403 response (line 101-104)
+- 404 response (line 116-119)
+- 500 responses (line 130-133, 156-159)
 
 ---
 
 ## Summary
 
-| Component | Key Detail |
-|-----------|------------|
-| Edge function URL | `${VITE_SUPABASE_URL}/functions/v1/admin-plan?lead=...` |
-| AdminLeadDetail button | `window.open(..., "_blank")` |
-| AdminDashboard button | Already uses `window.open`, just update label |
-| Final output | Included (column confirmed in plans table) |
-| Public `/plan` route | Unchanged (still token-protected) |
+| Step | Action |
+|------|--------|
+| 1 | Update `corsHeaders` to add `Vary` and `Access-Control-Allow-Methods` |
+| 2 | Change OPTIONS handler to return 204 with null body |
+| 3 | Redeploy `admin-delete-lead` function |
+
+All auth, delete, and business logic remains unchanged.
 
