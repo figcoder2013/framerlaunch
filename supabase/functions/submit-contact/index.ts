@@ -87,14 +87,16 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     // Store contact in database
-    const { error: contactError } = await supabase
+    const { data: contactData, error: contactError } = await supabase
       .from("contacts")
       .insert({
         lead_id: validLeadId,
         name,
         email: email.toLowerCase(),
         message,
-      });
+      })
+      .select("id")
+      .single();
 
     if (contactError) {
       console.error("Contact storage failed");
@@ -129,7 +131,7 @@ serve(async (req: Request): Promise<Response> => {
     console.log("Contact submitted successfully");
 
     return new Response(
-      JSON.stringify({ ok: true }),
+      JSON.stringify({ ok: true, contact_id: contactData?.id }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
 

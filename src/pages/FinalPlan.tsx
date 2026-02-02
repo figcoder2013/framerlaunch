@@ -100,15 +100,37 @@ const FinalPlan = () => {
     setIsSubmittingContact(true);
 
     try {
-      const { error } = await supabase.functions.invoke("submit-contact", {
+      // Step 1: Submit contact
+      const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
         body: {
           ...formData,
           lead_id: leadId || undefined,
         },
       });
 
-      if (error) throw error;
+      if (submitError) throw submitError;
 
+      const contactId = submitData?.contact_id;
+
+      // Step 2: Send notification email
+      if (contactId) {
+        const { data: notifyData, error: notifyError } = await supabase.functions.invoke("notify-contact", {
+          body: { contact_id: contactId },
+        });
+
+        if (notifyError || !notifyData?.ok) {
+          // Contact saved but notification failed
+          toast({
+            title: "Message saved",
+            description: "We couldn't send the notification email. Please try again.",
+            variant: "destructive",
+          });
+          setFormSubmitted(true);
+          return;
+        }
+      }
+
+      // Full success
       setFormSubmitted(true);
     } catch (error) {
       toast({
