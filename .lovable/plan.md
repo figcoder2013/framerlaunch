@@ -1,8 +1,11 @@
 
 
-## Phase 3: Lead Detail Page Implementation
+## Phase 4: "Plan Is Real" + Refinement Write Flow (Updated with Security)
 
-This plan adds a new admin detail page at `/admin/lead/:id` where you can view all data for a single lead in one place, eliminating manual searching across tables.
+This updated plan addresses three key concerns:
+1. **Security**: Plan access token mechanism to protect OpenAI API
+2. **Placeholder detection**: Safer check using NULL instead of string equality
+3. **Persistence UX**: Return refinement data so chat persists after refresh
 
 ---
 
@@ -10,476 +13,583 @@ This plan adds a new admin detail page at `/admin/lead/:id` where you can view a
 
 | Component | Description |
 |-----------|-------------|
-| New Edge Function | `admin-lead-detail` - GET endpoint returning full lead data |
-| New Page | `AdminLeadDetail.tsx` at route `/admin/lead/:id` |
-| Dashboard Update | Add "View" action button to navigate to detail page |
-| No Database Changes | Uses existing tables with service role access |
+| **DB Schema Change** | Add `plan_access_token_hash` column to `plans` table |
+| **New Edge Functions** | `get-plan`, `generate-plan`, `submit-refinement` |
+| **Updated Edge Function** | `verify-email` - mint plan access token after verification |
+| **Frontend Updates** | `/plan` page uses token, displays persistent chat |
+| **API Key Required** | `OPENAI_API_KEY` secret |
 
 ---
 
-## 1. Edge Function: admin-lead-detail
+## Security Model: Plan Access Token
 
-**File:** `supabase/functions/admin-lead-detail/index.ts`
+### Problem
+If we only use `lead_id` for access, anyone who guesses a valid UUID can:
+- Burn OpenAI credits by calling `generate-plan`
+- Submit refinements to arbitrary plans
 
-### Request Format
+### Solution
+Mint a one-time plan access token during email verification:
 
+```text
+User clicks verification link
+        ↓
+verify-email Edge Function validates token
+        ↓
+Generate plan_access_token (32 bytes hex = 64 chars)
+        ↓
+Store SHA-256 hash in plans.plan_access_token_hash
+        ↓
+Redirect to /plan?lead=<id>&token=<raw_token>
+        ↓
+Frontend stores token, uses it for all plan API calls
 ```
-GET /functions/v1/admin-lead-detail?lead=<uuid>
+
+### Token Properties
+- Raw token: 64 hex characters (32 bytes)
+- Stored: SHA-256 hash only (same pattern as verification token)
+- One token per plan
+- No expiry (plan access is permanent once verified)
+
+---
+
+## 1. Database Schema Change
+
+Add one column to `plans` table:
+
+```sql
+ALTER TABLE plans 
+ADD COLUMN plan_access_token_hash text;
 ```
 
-### Authentication Flow
+This is minimal and non-breaking - existing rows will have NULL.
 
-Same pattern as `admin-leads`:
-1. Extract Bearer token from Authorization header
-2. Validate user with `supabase.auth.getUser()`
-3. Check admin status in `admin_users` table using service role
-4. Return 401 if no/invalid token, 403 if not admin
+---
 
-### Validation
+## 2. Update verify-email Edge Function
 
-- Validate `lead` param is a valid UUID format (regex check)
-- Return 400 if invalid UUID
-- Return 404 if lead not found
+**File:** `supabase/functions/verify-email/index.ts`
 
-### Data Fetching Strategy
+### Changes
+After successful verification, before redirect:
+1. Fetch or create the plan for this lead
+2. Generate a new plan access token
+3. Store the hash in `plans.plan_access_token_hash`
+4. Include raw token in redirect URL
 
+### Updated Redirect Flow
 ```typescript
-// 1. Fetch lead by ID
-const { data: lead } = await supabaseAdmin
-  .from("leads")
-  .select("*")
-  .eq("id", leadId)
-  .single();
+// After verification succeeds...
 
-// 2. Fetch latest submission for this lead
-const { data: submission } = await supabaseAdmin
-  .from("submissions")
-  .select("*")
-  .eq("lead_id", leadId)
-  .order("created_at", { ascending: false })
-  .limit(1)
-  .single();
-
-// 3. Fetch latest plan for this lead
-const { data: plan } = await supabaseAdmin
+// 1. Fetch latest plan for lead
+const { data: plan } = await supabase
   .from("plans")
-  .select("*")
-  .eq("lead_id", leadId)
+  .select("id")
+  .eq("lead_id", lead.id)
   .order("created_at", { ascending: false })
   .limit(1)
   .single();
 
-// 4. If plan exists, fetch refinements for that plan
-let refinements = [];
-if (plan) {
-  const { data } = await supabaseAdmin
-    .from("refinements")
-    .select("*")
-    .eq("plan_id", plan.id)
-    .order("created_at", { ascending: true });
-  refinements = data || [];
+if (!plan) {
+  // No plan exists yet - edge case, redirect without token
+  return Response.redirect(`${frontendUrl}/plan?lead=${lead.id}`);
 }
 
-// 5. Fetch contacts for this lead
-const { data: contacts } = await supabaseAdmin
-  .from("contacts")
-  .select("*")
-  .eq("lead_id", leadId)
-  .order("created_at", { ascending: false });
+// 2. Generate plan access token (32 bytes = 64 hex chars)
+const planTokenBytes = crypto.getRandomValues(new Uint8Array(32));
+const planToken = Array.from(planTokenBytes)
+  .map(b => b.toString(16).padStart(2, "0"))
+  .join("");
+
+// 3. Hash and store
+const planTokenHash = await hashToken(planToken);
+await supabase
+  .from("plans")
+  .update({ plan_access_token_hash: planTokenHash })
+  .eq("id", plan.id);
+
+// 4. Redirect with token
+const redirectUrl = `${frontendUrl}/plan?lead=${lead.id}&token=${planToken}`;
 ```
 
-### Response Shape
+---
 
+## 3. Edge Function: get-plan (GET)
+
+**File:** `supabase/functions/get-plan/index.ts`
+
+### Request Format
+```
+GET /functions/v1/get-plan?lead=<uuid>&token=<plan_access_token>
+```
+
+### Authentication
+- Requires both `lead` and `token` parameters
+- Validates lead exists and is verified
+- Validates token hash matches `plans.plan_access_token_hash`
+
+### Response Shape (includes refinement for persistence)
 ```json
 {
   "lead": {
     "id": "uuid",
     "email": "test@example.com",
     "verified": true,
-    "stage": "plan_generated",
-    "source": null,
-    "referrer": null,
-    "utm_source": null,
-    "utm_medium": null,
-    "utm_campaign": null,
-    "created_at": "2025-01-15T10:00:00Z",
-    "updated_at": "2025-01-15T12:00:00Z"
+    "stage": "plan_generated"
   },
-  "submission": {
-    "id": "uuid",
-    "lead_id": "uuid",
-    "wizard_data": { ... },
-    "created_at": "2025-01-15T10:05:00Z"
-  } | null,
   "plan": {
     "id": "uuid",
-    "lead_id": "uuid",
-    "submission_id": "uuid",
     "preview_output": "...",
     "full_output": "...",
-    "created_at": "2025-01-15T10:10:00Z",
-    "updated_at": "2025-01-15T10:10:00Z"
-  } | null,
-  "refinements": [
-    {
-      "id": "uuid",
-      "plan_id": "uuid",
-      "user_input": "Can you add more about...",
-      "ai_output": "Certainly, here's the updated...",
-      "created_at": "2025-01-15T10:15:00Z"
-    }
-  ],
-  "contacts": [
-    {
-      "id": "uuid",
-      "lead_id": "uuid",
-      "name": "John Doe",
-      "email": "john@example.com",
-      "message": "I'm interested in...",
-      "created_at": "2025-01-15T11:00:00Z"
-    }
-  ]
+    "is_generated": true,
+    "created_at": "...",
+    "updated_at": "..."
+  },
+  "refinement": {
+    "user_input": "Can you add...",
+    "ai_output": "Certainly, here's..."
+  } | null
 }
 ```
 
-### Error Responses
+### Placeholder Detection (Safer Method)
+Instead of checking exact string equality, check if content is NULL or empty:
 
-| Status | Condition | Response |
-|--------|-----------|----------|
-| 400 | Invalid UUID format | `{ "error": "Invalid lead ID format" }` |
-| 401 | Missing/invalid token | `{ "error": "Unauthorized" }` |
-| 403 | Not admin | `{ "error": "Forbidden" }` |
-| 404 | Lead not found | `{ "error": "Lead not found" }` |
-| 500 | Server error | `{ "error": "Internal server error" }` |
+```typescript
+// Determine if plan needs generation
+const isGenerated = !!(
+  plan.preview_output && 
+  plan.preview_output.length > 100 &&
+  plan.full_output && 
+  plan.full_output.length > 100
+);
+```
+
+This is safer because:
+- NULL = definitely not generated
+- Empty = definitely not generated
+- Less than 100 chars = definitely placeholder
+- No dependency on specific placeholder text
+
+### Key Logic
+```typescript
+// 1. Validate UUID format for lead
+// 2. Validate token is 64 hex chars
+// 3. Fetch lead by ID - return 404 if not found
+// 4. Return 403 if lead.verified !== true
+// 5. Hash the provided token
+// 6. Fetch latest plan for lead
+// 7. Compare plan.plan_access_token_hash with hashed token
+//    - If no match: return 403 "Invalid access token"
+// 8. Check if refinement exists for this plan
+// 9. Return lead + plan + refinement (if exists)
+```
 
 ---
 
-## 2. Update supabase/config.toml
+## 4. Edge Function: generate-plan (POST)
 
-Add the new function configuration:
+**File:** `supabase/functions/generate-plan/index.ts`
+
+### Request Format
+```
+POST /functions/v1/generate-plan
+Body: { "lead_id": "<uuid>", "token": "<plan_access_token>" }
+```
+
+### Authentication
+- Requires valid plan access token
+- Same validation as get-plan
+
+### Idempotency
+If plan already has real content (is_generated = true), return existing plan without calling OpenAI.
+
+### Key Logic
+```typescript
+// 1. Validate lead_id and token
+// 2. Fetch lead - return 404 if not found
+// 3. Return 403 if not verified
+// 4. Hash token, fetch plan, validate token hash matches
+// 5. Check if already generated (using safer check)
+//    - If yes: return existing plan
+// 6. Fetch latest submission for lead
+// 7. Return 400 if no submission exists
+// 8. Generate preview_output with OpenAI
+// 9. Generate full_output with OpenAI
+// 10. UPDATE plan with outputs
+// 11. Update lead.stage to "plan_generated"
+// 12. Return { success: true, plan: {...} }
+```
+
+### OpenAI Integration
+```typescript
+const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+const MODEL = "gpt-4.1-mini";
+
+async function generateWithOpenAI(systemPrompt: string, userPrompt: string): Promise<string> {
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${OPENAI_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      temperature: 0.7,
+      max_tokens: 4000,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`OpenAI API error: ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.choices[0].message.content;
+}
+```
+
+### Prompt Engineering
+
+**System Prompt:**
+```
+You are an expert website strategist and copywriter. You create detailed, actionable website plans based on business information provided by users.
+
+Your outputs should be in Markdown format with clear headings and sections.
+Use bold text for emphasis and bullet points for lists.
+Be specific and actionable, not generic.
+```
+
+**Preview Output Prompt:**
+```
+Based on the following business information, create a PREVIEW of a website plan.
+This preview should show approximately 30-50% of the full plan content.
+
+Include these sections:
+1. **Summary** - Brief overview of the recommended approach
+2. **Recommended Structure** - Website type and key sections
+3. **Primary Goal & CTA** - Main conversion objective
+
+End with: "Unlock the full plan to see complete copy suggestions, SEO recommendations, and implementation roadmap."
+
+Business Information:
+{formatted wizard_data}
+```
+
+**Full Output Prompt:**
+```
+Based on the following business information, create a COMPLETE website plan.
+
+Include ALL of these sections:
+
+## Summary
+Brief overview of the recommended approach.
+
+## Website Type & Structure
+- Recommended type (landing page vs multi-page)
+- Page/section breakdown
+- Navigation recommendations
+
+## Page Content Outline
+For each section: purpose, key elements, messaging approach.
+
+## Copy Suggestions
+- Hero headline and subheadline examples
+- Primary CTA text options
+- Key value propositions
+
+## Conversion Optimization
+- Trust signals to include
+- Objection-handling strategies
+- Social proof recommendations
+
+## Recommended Features
+{list selected features from wizard}
+
+## SEO Quick Wins
+- Title tag and meta description suggestions
+- Key content themes
+
+## Next Steps & Implementation
+Two implementation paths:
+1. **Framer Template Customization** ($299) - Fast implementation
+2. **Custom Framer Website** ($899) - Fully custom build
+
+Business Information:
+{formatted wizard_data}
+```
+
+---
+
+## 5. Edge Function: submit-refinement (POST)
+
+**File:** `supabase/functions/submit-refinement/index.ts`
+
+### Request Format
+```
+POST /functions/v1/submit-refinement
+Body: { 
+  "lead_id": "<uuid>", 
+  "token": "<plan_access_token>",
+  "message": "user refinement request" 
+}
+```
+
+### Validation
+- Token authentication (same as other endpoints)
+- Message: non-empty, max 2000 characters
+
+### One Refinement Limit
+```typescript
+// Check if refinement already exists for this plan
+const { data: existingRefinement } = await supabaseAdmin
+  .from("refinements")
+  .select("id")
+  .eq("plan_id", plan.id)
+  .limit(1)
+  .single();
+
+if (existingRefinement) {
+  return new Response(
+    JSON.stringify({ error: "Refinement already submitted" }),
+    { status: 409, headers: corsHeaders }
+  );
+}
+```
+
+### Refinement Prompt
+```
+You previously created this website plan:
+
+{current full_output}
+
+The user has requested the following refinement:
+
+"{user_message}"
+
+Please provide an updated response that:
+1. Acknowledges their specific request
+2. Explains what changes you've made
+3. Provides any additional recommendations based on their input
+
+Keep your response focused and actionable. Format in Markdown.
+```
+
+### Key Logic
+```typescript
+// 1. Validate lead_id, token, and message
+// 2. Authenticate with token (same as generate-plan)
+// 3. Fetch latest plan for lead
+// 4. Check if refinement already exists → 409 Conflict
+// 5. Generate refined output with OpenAI
+// 6. INSERT row into refinements:
+//    - plan_id
+//    - user_input = message
+//    - ai_output = refined response
+// 7. UPDATE plan.full_output with refined content
+// 8. Return { ai_output: "..." }
+```
+
+---
+
+## 6. Update supabase/config.toml
 
 ```toml
-[functions.admin-lead-detail]
+[functions.get-plan]
+verify_jwt = false
+
+[functions.generate-plan]
+verify_jwt = false
+
+[functions.submit-refinement]
 verify_jwt = false
 ```
 
 ---
 
-## 3. Add TypeScript Types
+## 7. Update /plan Page (FinalPlan.tsx)
 
-**File:** `src/types/admin.ts` (update existing file)
-
+### Token Handling
 ```typescript
-// Add these new interfaces
+const [searchParams] = useSearchParams();
+const leadId = searchParams.get("lead");
+const planToken = searchParams.get("token");
 
-export interface Submission {
-  id: string;
-  lead_id: string;
-  wizard_data: Record<string, unknown>;
-  created_at: string;
-}
-
-export interface Plan {
-  id: string;
-  lead_id: string;
-  submission_id: string;
-  preview_output: string | null;
-  full_output: string | null;
-  model: string | null;
-  prompt_version: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface Refinement {
-  id: string;
-  plan_id: string;
-  user_input: string;
-  ai_output: string;
-  created_at: string;
-}
-
-export interface Contact {
-  id: string;
-  lead_id: string;
-  name: string;
-  email: string;
-  message: string;
-  created_at: string;
-}
-
-export interface LeadDetail {
-  id: string;
-  email: string;
-  verified: boolean;
-  stage: string;
-  source: string | null;
-  referrer: string | null;
-  utm_source: string | null;
-  utm_medium: string | null;
-  utm_campaign: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface LeadDetailResponse {
-  lead: LeadDetail;
-  submission: Submission | null;
-  plan: Plan | null;
-  refinements: Refinement[];
-  contacts: Contact[];
-}
+// Store token in state for API calls
+const [accessToken, setAccessToken] = useState<string | null>(planToken);
 ```
 
----
+### On Mount - Fetch Plan with Persistence
+```typescript
+useEffect(() => {
+  const loadPlan = async () => {
+    if (!leadId) {
+      setPlanError("No lead ID provided");
+      setPlanLoading(false);
+      return;
+    }
 
-## 4. New Page: AdminLeadDetail.tsx
+    if (!accessToken) {
+      setPlanError("Access denied. Please use the link from your verification email.");
+      setPlanLoading(false);
+      return;
+    }
 
-**File:** `src/pages/AdminLeadDetail.tsx`
+    // 1. Fetch existing plan
+    const response = await fetch(
+      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan?lead=${leadId}&token=${accessToken}`
+    );
 
-### Component Structure
+    if (response.status === 403) {
+      setPlanError("Access denied. Please use the link from your verification email.");
+      setPlanLoading(false);
+      return;
+    }
 
-```text
-AdminLeadDetail
-+-- Header
-|   +-- Back button (→ /admin/dashboard)
-|   +-- Lead email + ID (with copy button)
-|   +-- Status badges (Verified, Stage)
-|   +-- Timestamps (Created, Updated)
-|   +-- Quick actions (Open Plan, Open Preview)
-+-- Main Content (Tabs layout)
-    +-- Tab: Wizard Submission
-    |   +-- wizard_data rendered as key/value or JSON
-    |   +-- submission created_at
-    |   +-- Empty state: "No submission yet"
-    +-- Tab: Plan Outputs
-    |   +-- Preview Output block
-    |   +-- Full Output block
-    |   +-- Plan timestamps
-    |   +-- Empty state: "No plan yet"
-    +-- Tab: Refinements
-    |   +-- Chat-style list (user message → AI response)
-    |   +-- Empty state: "No refinements yet"
-    +-- Tab: Contacts
-        +-- Contact cards (name, email, message, created_at)
-        +-- Empty state: "No contact messages"
+    if (response.status === 404) {
+      setPlanError("Plan not found");
+      setPlanLoading(false);
+      return;
+    }
+
+    const data = await response.json();
+
+    // 2. Check if plan needs generation
+    if (!data.plan.is_generated) {
+      setGeneratingPlan(true);
+      
+      const genResponse = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lead_id: leadId, token: accessToken }),
+        }
+      );
+
+      if (!genResponse.ok) {
+        setPlanError("Failed to generate plan. Please try again.");
+        setPlanLoading(false);
+        return;
+      }
+
+      // Re-fetch with generated content
+      const refreshResponse = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan?lead=${leadId}&token=${accessToken}`
+      );
+      const refreshData = await refreshResponse.json();
+      data.plan = refreshData.plan;
+      data.refinement = refreshData.refinement;
+      
+      setGeneratingPlan(false);
+    }
+
+    // 3. Build message history from stored data
+    const initialMessages: Message[] = [
+      { role: "assistant", content: data.plan.full_output }
+    ];
+
+    // 4. If refinement exists, add to history
+    if (data.refinement) {
+      initialMessages.push(
+        { role: "user", content: data.refinement.user_input },
+        { role: "assistant", content: data.refinement.ai_output }
+      );
+      setHasReplied(true);
+    }
+
+    setMessages(initialMessages);
+    setPlanLoading(false);
+  };
+
+  loadPlan();
+}, [leadId, accessToken]);
 ```
 
-### State Management
-
+### Refinement Submission with Token
 ```typescript
-const { id } = useParams<{ id: string }>();
-const navigate = useNavigate();
-const { toast } = useToast();
+const handleSendMessage = async () => {
+  if (!userMessage.trim() || hasReplied || !accessToken) return;
 
-// Auth state
-const [authLoading, setAuthLoading] = useState(true);
+  setIsSubmittingRefinement(true);
 
-// Data state
-const [data, setData] = useState<LeadDetailResponse | null>(null);
-const [loading, setLoading] = useState(true);
-const [error, setError] = useState<string | null>(null);
-```
+  // Add user message optimistically
+  setMessages((prev) => [
+    ...prev,
+    { role: "user", content: userMessage },
+  ]);
 
-### Admin Verification
+  try {
+    const response = await fetch(
+      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/submit-refinement`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lead_id: leadId,
+          token: accessToken,
+          message: userMessage,
+        }),
+      }
+    );
 
-Same pattern as AdminDashboard:
-1. Check session exists
-2. Call `admin-check` to verify admin role
-3. Redirect to `/admin` if unauthorized
-4. Listen for `SIGNED_OUT` event
+    if (response.status === 409) {
+      toast({
+        title: "Refinement already submitted",
+        description: "You can only submit one refinement request.",
+        variant: "destructive",
+      });
+      setHasReplied(true);
+      return;
+    }
 
-### Data Fetching
+    if (response.status === 403) {
+      toast({
+        title: "Access denied",
+        description: "Please use the link from your verification email.",
+        variant: "destructive",
+      });
+      return;
+    }
 
-```typescript
-const fetchLeadDetail = async () => {
-  setLoading(true);
-  setError(null);
+    if (!response.ok) {
+      throw new Error("Failed to submit refinement");
+    }
 
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) {
-    navigate("/admin");
-    return;
+    const data = await response.json();
+
+    // Add AI response
+    setMessages((prev) => [
+      ...prev,
+      { role: "assistant", content: data.ai_output },
+    ]);
+
+    setUserMessage("");
+    setHasReplied(true);
+
+  } catch (error) {
+    toast({
+      title: "Failed to submit refinement",
+      description: "Please try again.",
+      variant: "destructive",
+    });
+    // Remove optimistically added user message
+    setMessages((prev) => prev.slice(0, -1));
+  } finally {
+    setIsSubmittingRefinement(false);
   }
-
-  const functionUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-lead-detail?lead=${id}`;
-
-  const response = await fetch(functionUrl, {
-    method: "GET",
-    headers: {
-      "Authorization": `Bearer ${session.access_token}`,
-      "Content-Type": "application/json",
-    },
-  });
-
-  if (response.status === 401 || response.status === 403) {
-    await supabase.auth.signOut();
-    navigate("/admin");
-    return;
-  }
-
-  if (response.status === 404) {
-    setError("Lead not found");
-    setLoading(false);
-    return;
-  }
-
-  if (!response.ok) {
-    setError("Failed to load lead details");
-    setLoading(false);
-    return;
-  }
-
-  const result: LeadDetailResponse = await response.json();
-  setData(result);
-  setLoading(false);
 };
 ```
 
-### Header Section Layout
-
-```text
-+--------------------------------------------------+
-| ← Back to Leads                                  |
-|                                                  |
-| test@example.com                         [Copy]  |
-| ID: abc123...                                    |
-|                                                  |
-| [Verified: Yes]  [Stage: plan_generated]         |
-|                                                  |
-| Created: Jan 15, 2025 10:00 AM                   |
-| Updated: Jan 15, 2025 12:00 PM                   |
-|                                                  |
-| [Open Plan ↗]  [Open Preview ↗]                  |
-+--------------------------------------------------+
-```
-
-### Wizard Submission Tab
-
-Render `wizard_data` JSONB in a readable format:
-- If wizard_data has known structure, render as labeled key/value pairs
-- Otherwise, use pretty-printed JSON in a code block with monospace font
-- Include created_at timestamp
-
-```typescript
-// Simple JSON display approach
-<pre className="bg-muted p-4 rounded-lg overflow-x-auto text-sm font-mono">
-  {JSON.stringify(submission.wizard_data, null, 2)}
-</pre>
-```
-
-### Plan Outputs Tab
-
-Two sections:
-1. **Preview Output** - Content in `preview_output` field
-2. **Full Output** - Content in `full_output` field
-
-Rendering approach (same as FinalPlan.tsx pattern):
-- Use `whitespace-pre-wrap` for preserving formatting
-- Basic markdown-like parsing for bold text and bullet points
-- Displayed in Card components with headers
-
-```typescript
-<Card>
-  <CardHeader>
-    <CardTitle>Preview Output</CardTitle>
-    <p className="text-sm text-muted-foreground">
-      Generated: {formatDate(plan.created_at)}
-    </p>
-  </CardHeader>
-  <CardContent>
-    <div className="whitespace-pre-wrap text-sm">
-      {plan.preview_output || "No preview output"}
-    </div>
-  </CardContent>
-</Card>
-```
-
-### Refinements Tab
-
-Chat-style display:
-
-```text
-+--------------------------------------------------+
-| USER (Jan 15, 10:15 AM)                          |
-| Can you add more about the pricing section?      |
-+--------------------------------------------------+
-| AI RESPONSE                                      |
-| Certainly! Here's the updated section...         |
-+--------------------------------------------------+
-```
-
-Use alternating styling:
-- User messages: Right-aligned or primary background
-- AI responses: Left-aligned or muted background
-
-### Contacts Tab
-
-Card list for each contact:
-
-```text
-+--------------------------------------------------+
-| John Doe                          Jan 15, 11:00  |
-| john@example.com                                 |
-| ------------------------------------------------ |
-| I'm interested in the template customization     |
-| option. Can you tell me more about...            |
-+--------------------------------------------------+
-```
-
-### Empty States
-
-Each tab should handle missing data gracefully:
-
-| Section | Empty State Message |
-|---------|---------------------|
-| Submission | "No submission yet" |
-| Plan | "No plan generated yet" |
-| Refinements | "No refinements yet" |
-| Contacts | "No contact messages" |
-
-### Error States
-
-- 404: Show "Lead not found" message with back button
-- Other errors: Show error message with retry button
-
----
-
-## 5. Update App.tsx
-
-Add the new route:
-
-```typescript
-import AdminLeadDetail from "./pages/AdminLeadDetail";
-
-// In Routes:
-<Route path="/admin/lead/:id" element={<AdminLeadDetail />} />
-```
-
----
-
-## 6. Update AdminDashboard.tsx
-
-Add a "View" action button in the Actions column that navigates to the detail page.
-
-### Changes to Actions Column
-
-```typescript
-// Add Eye icon import
-import { Eye } from "lucide-react";
-
-// In actions column, add View button before Copy:
-<Button
-  variant="ghost"
-  size="icon"
-  onClick={() => navigate(`/admin/lead/${lead.id}`)}
-  title="View Lead Details"
->
-  <Eye className="h-4 w-4" />
-</Button>
-```
-
-The View button will navigate within the app (not open a new tab) since it's an admin internal page.
+### UI States
+- **Loading**: Show spinner while fetching plan
+- **Generating**: Show "Generating your plan..." while calling OpenAI
+- **Error**: Show error message with appropriate guidance
+- **No Token**: Show "Please use the link from your verification email"
 
 ---
 
@@ -487,12 +597,13 @@ The View button will navigate within the app (not open a new tab) since it's an 
 
 | File | Action | Description |
 |------|--------|-------------|
-| `supabase/functions/admin-lead-detail/index.ts` | Create | New edge function for single lead data |
-| `supabase/config.toml` | Update | Add admin-lead-detail function config |
-| `src/types/admin.ts` | Update | Add new TypeScript interfaces |
-| `src/pages/AdminLeadDetail.tsx` | Create | New detail page component |
-| `src/App.tsx` | Update | Add route for /admin/lead/:id |
-| `src/pages/AdminDashboard.tsx` | Update | Add View action button |
+| DB Migration | Create | Add `plan_access_token_hash` column to plans |
+| `supabase/functions/verify-email/index.ts` | Update | Mint plan access token on verification |
+| `supabase/functions/get-plan/index.ts` | Create | Fetch plan with token auth + refinement |
+| `supabase/functions/generate-plan/index.ts` | Create | Generate real outputs with OpenAI |
+| `supabase/functions/submit-refinement/index.ts` | Create | Handle refinement submission |
+| `supabase/config.toml` | Update | Add 3 new function configs |
+| `src/pages/FinalPlan.tsx` | Update | Use token, persistent chat, loading states |
 
 ---
 
@@ -500,72 +611,54 @@ The View button will navigate within the app (not open a new tab) since it's an 
 
 | Check | Implementation |
 |-------|----------------|
-| JWT validation | Extract and validate Bearer token |
-| Admin role check | Query admin_users with service role |
-| UUID validation | Regex check before database query |
-| No direct DB access | All data via edge function |
-| No RLS changes | Existing policies unchanged |
-| No public route changes | Only admin routes modified |
+| Plan access token required | All plan endpoints require valid token |
+| Token stored as hash | Only SHA-256 hash in database |
+| Token minted once | On email verification only |
+| OpenAI key server-side | Only in edge functions |
+| UUID validation | All functions validate format |
+| Refinement limit | submit-refinement checks for existing |
+| No RLS changes | All access via edge functions |
 
 ---
 
 ## Testing Plan
 
-After implementation:
+1. **Token Security Test**
+   - Try calling `/get-plan` without token → 403
+   - Try calling `/generate-plan` without token → 403
+   - Try calling with invalid token → 403
+   - Try calling with valid token → 200
 
-1. **Navigation Test**
-   - Login to `/admin`
-   - Go to dashboard
-   - Click "View" button on a lead
-   - Verify navigation to `/admin/lead/:id`
+2. **End-to-End Flow Test**
+   - Complete wizard → verify email
+   - Verify redirect includes `?lead=...&token=...`
+   - Verify plan loads and generates
+   - Refresh page → verify chat history persists
 
-2. **Full Data Lead Test**
-   - Find a lead with submission, plan, refinements, contacts
-   - Verify all tabs display correct data
-   - Verify timestamps formatted correctly
+3. **Refinement Test**
+   - Submit refinement → verify AI response
+   - Refresh page → verify refinement shows
+   - Try second refinement → verify blocked
 
-3. **Partial Data Lead Test**
-   - Find a lead that only has email (no submission)
-   - Verify page renders with empty states
-   - Verify no errors thrown
+4. **Admin View Test**
+   - Verify admin can still see all plan data
+   - Verify refinements show in admin
 
-4. **Header Actions Test**
-   - Click "Back to Leads" → returns to dashboard
-   - Click "Copy ID" → copies to clipboard
-   - Click "Open Plan" → opens /plan?lead=:id in new tab
-   - Click "Open Preview" → opens /preview?lead=:id in new tab
-
-5. **Error Handling Test**
-   - Try invalid UUID in URL → shows 400 error or redirect
-   - Try non-existent lead UUID → shows 404 message
-   - Logout and try accessing detail page → redirects to /admin
-
-6. **Auth Persistence Test**
-   - Navigate between dashboard and detail pages
-   - Verify session maintained
-   - Verify no re-authentication required
-
-7. **Public Routes Test**
-   - Verify `/`, `/preview`, `/plan` still work
-   - Verify existing funnel unaffected
+5. **Public Funnel Unchanged**
+   - Wizard, analysis, preview still work
+   - Email verification still works
 
 ---
 
-## UI Component Dependencies
+## Error Responses
 
-Components from shadcn/ui already available:
-- `Tabs, TabsList, TabsTrigger, TabsContent` - For section navigation
-- `Card, CardHeader, CardTitle, CardContent` - For content sections
-- `Badge` - For status indicators
-- `Button` - For actions
-- `Skeleton` - For loading states
-- `ScrollArea` - For scrollable content if needed
-
-New icons needed from lucide-react:
-- `Eye` - View action button
-- `ArrowLeft` - Back navigation
-- `FileText` - Submission section
-- `FileOutput` - Plan section
-- `MessageSquare` - Refinements section
-- `Mail` - Contacts section
+| Endpoint | Status | Condition |
+|----------|--------|-----------|
+| All | 400 | Invalid UUID or token format |
+| All | 403 | Invalid/missing token |
+| All | 404 | Lead not found |
+| get-plan | 403 | Lead not verified |
+| submit-refinement | 409 | Refinement already exists |
+| generate-plan | 400 | No submission data |
+| All | 500 | OpenAI API error (logged) |
 
