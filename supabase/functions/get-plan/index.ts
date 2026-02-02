@@ -11,10 +11,12 @@ interface LogEntry {
   fn: string;
   ts: string;
   lead_id?: string;
+  plan_id?: string;
   step: string;
   status: "info" | "error";
   message: string;
   code?: number;
+  duration_ms?: number;
 }
 
 function log(entry: LogEntry): void {
@@ -33,6 +35,8 @@ async function hashToken(token: string): Promise<string> {
 }
 
 serve(async (req: Request): Promise<Response> => {
+  const startTime = Date.now();
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -51,7 +55,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // Validate lead UUID format
     if (!leadId || !uuidRegex.test(leadId)) {
-      log({ fn: "get-plan", ts: new Date().toISOString(), step: "validate_lead", status: "error", message: "Invalid lead ID format", code: 400 });
+      log({ fn: "get-plan", ts: new Date().toISOString(), step: "validate_lead", status: "error", message: "Invalid lead ID format", code: 400, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Invalid lead ID format" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -60,7 +64,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // Validate token format
     if (!token || !tokenRegex.test(token)) {
-      log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, step: "validate_token", status: "error", message: "Invalid or missing access token", code: 403 });
+      log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, step: "validate_token", status: "error", message: "Invalid or missing access token", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Access denied. Please use the link from your verification email." }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -80,7 +84,7 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (leadError || !lead) {
-      log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404 });
+      log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Lead not found" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -89,7 +93,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // Check if lead is verified
     if (!lead.verified) {
-      log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, step: "verify_check", status: "error", message: "Lead not verified", code: 403 });
+      log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, step: "verify_check", status: "error", message: "Lead not verified", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Please verify your email first" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -109,7 +113,7 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (planError || !plan) {
-      log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_plan", status: "error", message: "Plan not found", code: 404 });
+      log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_plan", status: "error", message: "Plan not found", code: 404, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Plan not found" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -118,7 +122,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // Validate token hash matches
     if (plan.plan_access_token_hash !== tokenHash) {
-      log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, step: "token_match", status: "error", message: "Invalid access token", code: 403 });
+      log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "token_match", status: "error", message: "Invalid access token", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Access denied. Invalid access token." }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -142,7 +146,7 @@ serve(async (req: Request): Promise<Response> => {
       .limit(1)
       .single();
 
-    log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, step: "complete", status: "info", message: `Plan retrieved, is_generated: ${isGenerated}, has_refinement: ${!!refinement}` });
+    log({ fn: "get-plan", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "complete", status: "info", message: `Plan retrieved, is_generated: ${isGenerated}, has_refinement: ${!!refinement}`, duration_ms: Date.now() - startTime });
 
     return new Response(
       JSON.stringify({
@@ -173,7 +177,7 @@ serve(async (req: Request): Promise<Response> => {
       }
     );
   } catch (error) {
-    log({ fn: "get-plan", ts: new Date().toISOString(), step: "unhandled", status: "error", message: String(error), code: 500 });
+    log({ fn: "get-plan", ts: new Date().toISOString(), step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
     return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

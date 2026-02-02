@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,10 +11,12 @@ interface LogEntry {
   fn: string;
   ts: string;
   lead_id?: string;
+  plan_id?: string;
   step: string;
   status: "info" | "error";
   message: string;
   code?: number;
+  duration_ms?: number;
 }
 
 function log(entry: LogEntry): void {
@@ -30,6 +32,57 @@ async function hashToken(token: string): Promise<string> {
   const hashBuffer = await crypto.subtle.digest("SHA-256", data);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Rate limit helper
+interface RateLimitConfig {
+  action: string;
+  leadId: string;
+  windowMinutes: number;
+  maxAttempts: number;
+}
+
+async function checkRateLimit(
+  supabase: SupabaseClient,
+  config: RateLimitConfig
+): Promise<{ allowed: boolean; remaining: number }> {
+  const windowStart = new Date(
+    Date.now() - config.windowMinutes * 60 * 1000
+  ).toISOString();
+
+  // Count recent attempts
+  const { data: existing } = await supabase
+    .from("rate_limits")
+    .select("id, count")
+    .eq("lead_id", config.leadId)
+    .eq("action", config.action)
+    .gte("window_start", windowStart)
+    .order("window_start", { ascending: false })
+    .limit(1)
+    .single();
+
+  const currentCount = existing?.count || 0;
+
+  if (currentCount >= config.maxAttempts) {
+    return { allowed: false, remaining: 0 };
+  }
+
+  // Upsert counter
+  if (existing) {
+    await supabase
+      .from("rate_limits")
+      .update({ count: currentCount + 1 })
+      .eq("id", existing.id);
+  } else {
+    await supabase.from("rate_limits").insert({
+      lead_id: config.leadId,
+      action: config.action,
+      window_start: new Date().toISOString(),
+      count: 1,
+    });
+  }
+
+  return { allowed: true, remaining: config.maxAttempts - currentCount - 1 };
 }
 
 interface WizardData {
@@ -157,6 +210,8 @@ async function generateWithOpenAI(systemPrompt: string, userPrompt: string): Pro
 }
 
 serve(async (req: Request): Promise<Response> => {
+  const startTime = Date.now();
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -174,7 +229,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // Validate lead UUID format
     if (!leadId || !uuidRegex.test(leadId)) {
-      log({ fn: "generate-plan", ts: new Date().toISOString(), step: "validate_lead", status: "error", message: "Invalid lead ID format", code: 400 });
+      log({ fn: "generate-plan", ts: new Date().toISOString(), step: "validate_lead", status: "error", message: "Invalid lead ID format", code: 400, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Invalid lead ID format" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -183,7 +238,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // Validate token format
     if (!token || !tokenRegex.test(token)) {
-      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "validate_token", status: "error", message: "Invalid or missing access token", code: 403 });
+      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "validate_token", status: "error", message: "Invalid or missing access token", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Access denied. Please use the link from your verification email." }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -195,6 +250,22 @@ serve(async (req: Request): Promise<Response> => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
+    // Check rate limit BEFORE any expensive operations
+    const rateLimit = await checkRateLimit(supabase, {
+      action: "generate_plan",
+      leadId: leadId,
+      windowMinutes: 10,
+      maxAttempts: 3,
+    });
+
+    if (!rateLimit.allowed) {
+      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "rate_limit", status: "error", message: "Rate limit exceeded", code: 429, duration_ms: Date.now() - startTime });
+      return new Response(
+        JSON.stringify({ error: "Rate limit exceeded. Please try again later." }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // Fetch lead
     const { data: lead, error: leadError } = await supabase
       .from("leads")
@@ -203,7 +274,7 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (leadError || !lead) {
-      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404 });
+      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Lead not found" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -211,7 +282,7 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     if (!lead.verified) {
-      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "verify_check", status: "error", message: "Lead not verified", code: 403 });
+      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "verify_check", status: "error", message: "Lead not verified", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Please verify your email first" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -231,7 +302,7 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (planError || !plan) {
-      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_plan", status: "error", message: "Plan not found", code: 404 });
+      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_plan", status: "error", message: "Plan not found", code: 404, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Plan not found" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -240,7 +311,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // Validate token hash matches
     if (plan.plan_access_token_hash !== tokenHash) {
-      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "token_match", status: "error", message: "Invalid access token", code: 403 });
+      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "token_match", status: "error", message: "Invalid access token", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Access denied. Invalid access token." }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -256,7 +327,7 @@ serve(async (req: Request): Promise<Response> => {
     );
 
     if (isGenerated) {
-      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "already_generated", status: "info", message: "Plan already generated, returning existing" });
+      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "already_generated", status: "info", message: "Plan already generated, returning existing", duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({
           success: true,
@@ -281,7 +352,7 @@ serve(async (req: Request): Promise<Response> => {
       .single();
 
     if (submissionError || !submission) {
-      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "fetch_submission", status: "error", message: "Submission not found", code: 400 });
+      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "fetch_submission", status: "error", message: "Submission not found", code: 400, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "No submission data found" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -291,7 +362,7 @@ serve(async (req: Request): Promise<Response> => {
     const wizardData = submission.wizard_data as WizardData;
     const formattedWizardData = formatWizardData(wizardData);
 
-    log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "generating", status: "info", message: "Starting OpenAI generation" });
+    log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "generating", status: "info", message: "Starting OpenAI generation" });
 
     // Generate preview output
     const previewPrompt = PREVIEW_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
@@ -312,7 +383,7 @@ serve(async (req: Request): Promise<Response> => {
       .eq("id", plan.id);
 
     if (updateError) {
-      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "update_plan", status: "error", message: "Failed to update plan", code: 500 });
+      log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "update_plan", status: "error", message: "Failed to update plan", code: 500, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Failed to save generated plan" }), {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -325,7 +396,7 @@ serve(async (req: Request): Promise<Response> => {
       .update({ stage: "plan_generated" })
       .eq("id", leadId);
 
-    log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, step: "complete", status: "info", message: "Plan generated successfully" });
+    log({ fn: "generate-plan", ts: new Date().toISOString(), lead_id: leadId, plan_id: plan.id, step: "complete", status: "info", message: "Plan generated successfully", duration_ms: Date.now() - startTime });
 
     return new Response(
       JSON.stringify({
@@ -342,7 +413,7 @@ serve(async (req: Request): Promise<Response> => {
       }
     );
   } catch (error) {
-    log({ fn: "generate-plan", ts: new Date().toISOString(), step: "unhandled", status: "error", message: String(error), code: 500 });
+    log({ fn: "generate-plan", ts: new Date().toISOString(), step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
     return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
