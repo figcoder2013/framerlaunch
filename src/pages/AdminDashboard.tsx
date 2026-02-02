@@ -1,15 +1,67 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Shield, LogOut, CheckCircle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Loader2,
+  Shield,
+  LogOut,
+  Search,
+  Copy,
+  ExternalLink,
+  ChevronLeft,
+  ChevronRight,
+  Users,
+} from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { useDebounce } from "@/hooks/use-debounce";
+import type { Lead, LeadsResponse } from "@/types/admin";
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
+  
+  // Auth state
+  const [authLoading, setAuthLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
 
+  // Data state
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Pagination
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
+
+  // Filters
+  const [search, setSearch] = useState("");
+  const [verifiedFilter, setVerifiedFilter] = useState<"all" | "true" | "false">("all");
+  const [stageFilter, setStageFilter] = useState("all");
+
+  const debouncedSearch = useDebounce(search, 300);
+
+  // Verify admin on mount
   useEffect(() => {
     const verifyAdmin = async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -32,7 +84,7 @@ export default function AdminDashboard() {
           return;
         }
 
-        setLoading(false);
+        setAuthLoading(false);
       } catch (err) {
         console.error("Admin verification failed:", err);
         await supabase.auth.signOut();
@@ -42,7 +94,6 @@ export default function AdminDashboard() {
 
     verifyAdmin();
 
-    // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
         navigate("/admin", { replace: true });
@@ -52,13 +103,103 @@ export default function AdminDashboard() {
     return () => subscription.unsubscribe();
   }, [navigate]);
 
+  // Fetch leads
+  const fetchLeads = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      navigate("/admin");
+      return;
+    }
+
+    const params = new URLSearchParams({
+      page: page.toString(),
+      page_size: pageSize.toString(),
+      sort: "created_at",
+      order: "desc",
+    });
+
+    if (debouncedSearch) params.set("search", debouncedSearch);
+    if (verifiedFilter !== "all") params.set("verified", verifiedFilter);
+    if (stageFilter !== "all") params.set("stage", stageFilter);
+
+    const functionUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/admin-leads?${params.toString()}`;
+
+    try {
+      const response = await fetch(functionUrl, {
+        method: "GET",
+        headers: {
+          "Authorization": `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        await supabase.auth.signOut();
+        navigate("/admin");
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch leads");
+      }
+
+      const data: LeadsResponse = await response.json();
+      setLeads(data.leads);
+      setTotal(data.total);
+    } catch (err) {
+      console.error("Failed to fetch leads:", err);
+      setError("Failed to load leads. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [page, pageSize, debouncedSearch, verifiedFilter, stageFilter, navigate]);
+
+  useEffect(() => {
+    if (!authLoading) {
+      fetchLeads();
+    }
+  }, [authLoading, fetchLeads]);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, verifiedFilter, stageFilter]);
+
   const handleLogout = async () => {
     setLoggingOut(true);
     await supabase.auth.signOut();
     navigate("/admin", { replace: true });
   };
 
-  if (loading) {
+  const copyLeadId = (id: string) => {
+    navigator.clipboard.writeText(id);
+    toast({ title: "Copied!", description: "Lead ID copied to clipboard" });
+  };
+
+  const openPlan = (leadId: string) => {
+    window.open(`/plan?lead=${leadId}`, "_blank");
+  };
+
+  const openPreview = (leadId: string) => {
+    window.open(`/preview?lead=${leadId}`, "_blank");
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  const totalPages = Math.ceil(total / pageSize);
+
+  if (authLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -94,24 +235,228 @@ export default function AdminDashboard() {
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8">
-        <Card className="max-w-2xl mx-auto border-primary/20">
-          <CardHeader className="text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-              <CheckCircle className="h-8 w-8 text-primary" />
+        <div className="space-y-6">
+          {/* Page Title & Stats */}
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <h1 className="text-2xl font-bold">Leads</h1>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Users className="h-4 w-4" />
+              <span>{total} total leads</span>
             </div>
-            <CardTitle className="text-2xl">
-              Admin Dashboard (Phase 1 complete)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-center text-muted-foreground">
-            <p>
-              Authentication and admin verification are working correctly.
-            </p>
-            <p className="mt-2">
-              Phase 2 will add the leads list and detail views.
-            </p>
-          </CardContent>
-        </Card>
+          </div>
+
+          {/* Filters */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex flex-col gap-4 md:flex-row md:items-center">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Search by email..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+                <Select
+                  value={verifiedFilter}
+                  onValueChange={(value: "all" | "true" | "false") => setVerifiedFilter(value)}
+                >
+                  <SelectTrigger className="w-full md:w-[160px]">
+                    <SelectValue placeholder="Verified" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    <SelectItem value="true">Verified</SelectItem>
+                    <SelectItem value="false">Not Verified</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={stageFilter}
+                  onValueChange={setStageFilter}
+                >
+                  <SelectTrigger className="w-full md:w-[180px]">
+                    <SelectValue placeholder="Stage" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Stages</SelectItem>
+                    <SelectItem value="email_submitted">Email Submitted</SelectItem>
+                    <SelectItem value="verification_sent">Verification Sent</SelectItem>
+                    <SelectItem value="verified">Verified</SelectItem>
+                    <SelectItem value="wizard_started">Wizard Started</SelectItem>
+                    <SelectItem value="wizard_completed">Wizard Completed</SelectItem>
+                    <SelectItem value="plan_generated">Plan Generated</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Error State */}
+          {error && (
+            <Card className="border-destructive">
+              <CardContent className="pt-6 text-center text-destructive">
+                {error}
+                <Button variant="outline" className="ml-4" onClick={fetchLeads}>
+                  Retry
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Leads Table */}
+          <Card>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Verified</TableHead>
+                      <TableHead>Stage</TableHead>
+                      <TableHead>Created</TableHead>
+                      <TableHead>Updated</TableHead>
+                      <TableHead className="text-center">Submissions</TableHead>
+                      <TableHead className="text-center">Plan</TableHead>
+                      <TableHead className="text-center">Refinements</TableHead>
+                      <TableHead className="text-center">Contacts</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loading ? (
+                      // Loading skeleton
+                      Array.from({ length: 5 }).map((_, i) => (
+                        <TableRow key={i}>
+                          <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                          <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+                          <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                          <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                          <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                          <TableCell className="text-center"><Skeleton className="h-5 w-6 mx-auto" /></TableCell>
+                          <TableCell className="text-center"><Skeleton className="h-5 w-10 mx-auto" /></TableCell>
+                          <TableCell className="text-center"><Skeleton className="h-5 w-6 mx-auto" /></TableCell>
+                          <TableCell className="text-center"><Skeleton className="h-5 w-6 mx-auto" /></TableCell>
+                          <TableCell><Skeleton className="h-8 w-24 ml-auto" /></TableCell>
+                        </TableRow>
+                      ))
+                    ) : leads.length === 0 ? (
+                      // Empty state
+                      <TableRow>
+                        <TableCell colSpan={10} className="h-32 text-center">
+                          <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                            <Users className="h-8 w-8 opacity-50" />
+                            <p>No leads found</p>
+                            <p className="text-sm">Try adjusting your search or filters</p>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      // Data rows
+                      leads.map((lead) => (
+                        <TableRow key={lead.id}>
+                          <TableCell className="font-medium max-w-[200px] truncate">
+                            {lead.email}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={lead.verified ? "default" : "secondary"}>
+                              {lead.verified ? "Yes" : "No"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-xs">
+                              {lead.stage.replace(/_/g, " ")}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                            {formatDate(lead.created_at)}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                            {formatDate(lead.updated_at)}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant="secondary">{lead.submissions_count}</Badge>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant={lead.has_plan ? "default" : "secondary"}>
+                              {lead.has_plan ? "Yes" : "No"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant="secondary">{lead.refinements_count}</Badge>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant="secondary">{lead.contacts_count}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => copyLeadId(lead.id)}
+                                title="Copy Lead ID"
+                              >
+                                <Copy className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openPlan(lead.id)}
+                                title="Open Plan"
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openPreview(lead.id)}
+                                title="Open Preview"
+                              >
+                                <ExternalLink className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Pagination */}
+          {!loading && leads.length > 0 && (
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">
+                Showing {(page - 1) * pageSize + 1} to {Math.min(page * pageSize, total)} of {total} leads
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                  disabled={page === 1}
+                >
+                  <ChevronLeft className="h-4 w-4 mr-1" />
+                  Previous
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Page {page} of {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                  disabled={page >= totalPages}
+                >
+                  Next
+                  <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );

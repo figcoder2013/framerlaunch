@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.admin-check]
 verify_jwt = false
+
+[functions.admin-leads]
+verify_jwt = false
