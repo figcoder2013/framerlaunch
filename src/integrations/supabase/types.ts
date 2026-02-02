@@ -126,6 +126,7 @@ export type Database = {
           id: string
           lead_id: string
           model: string | null
+          plan_access_token_hash: string | null
           preview_output: string | null
           prompt_version: string
           submission_id: string
@@ -138,6 +139,7 @@ export type Database = {
           id?: string
           lead_id: string
           model?: string | null
+          plan_access_token_hash?: string | null
           preview_output?: string | null
           prompt_version?: string
           submission_id: string
@@ -150,6 +152,7 @@ export type Database = {
           id?: string
           lead_id?: string
           model?: string | null
+          plan_access_token_hash?: string | null
           preview_output?: string | null
           prompt_version?: string
           submission_id?: string

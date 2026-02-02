@@ -34,6 +34,14 @@ async function hashToken(token: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// Generate a new random token (32 bytes = 64 hex chars)
+function generateToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 // Helper for error redirects - always redirect to frontend instead of showing HTML
 function errorRedirect(frontendUrl: string, reason: "invalid" | "expired"): Response {
   const redirectUrl = `${frontendUrl}/preview?verify=${reason}`;
@@ -126,8 +134,41 @@ serve(async (req: Request): Promise<Response> => {
       return errorRedirect(frontendUrl, "invalid");
     }
 
-    // Redirect to /plan?lead=<lead_id> with URL-encoded lead ID
-    const redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
+    // Fetch latest plan for this lead to mint a plan access token
+    const { data: plan, error: planError } = await supabase
+      .from("plans")
+      .select("id")
+      .eq("lead_id", lead.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .single();
+
+    let redirectUrl: string;
+
+    if (planError || !plan) {
+      // No plan exists yet - redirect without token (edge case)
+      log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "no_plan", status: "info", message: "No plan found for lead, redirecting without token" });
+      redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
+    } else {
+      // Generate plan access token
+      const planAccessToken = generateToken();
+      const planAccessTokenHash = await hashToken(planAccessToken);
+
+      // Store the hash in the plan
+      const { error: planUpdateError } = await supabase
+        .from("plans")
+        .update({ plan_access_token_hash: planAccessTokenHash })
+        .eq("id", plan.id);
+
+      if (planUpdateError) {
+        log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_update", status: "error", message: "Failed to store plan access token", code: 500 });
+        // Still redirect, but without token - user will see access denied
+        redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
+      } else {
+        log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_minted", status: "info", message: "Plan access token minted successfully" });
+        redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}&token=${planAccessToken}`;
+      }
+    }
 
     log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "complete", status: "info", message: `Email verified successfully. Redirecting to: ${redirectUrl}` });
 
