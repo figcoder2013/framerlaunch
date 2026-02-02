@@ -202,7 +202,7 @@ export default function AdminDashboard() {
   };
 
   const openPlan = (leadId: string) => {
-    window.open(`/plan?lead=${leadId}`, "_blank");
+    window.open(`/admin/plan/${leadId}`, "_blank");
   };
 
   const openPreview = (leadId: string) => {
@@ -610,7 +610,7 @@ export default function AdminDashboard() {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => openPlan(lead.id)}
-                                title="Open Plan"
+                                title="Open Plan (Admin)"
                               >
                                 <ExternalLink className="h-4 w-4" />
                               </Button>

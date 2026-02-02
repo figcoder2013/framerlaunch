@@ -308,10 +308,10 @@ export default function AdminLeadDetail() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => window.open(`/plan?lead=${data.lead.id}`, "_blank")}
+                      onClick={() => window.open(`/admin/plan/${data.lead.id}`, "_blank")}
                     >
                       <ExternalLink className="h-4 w-4 mr-2" />
-                      Open Plan
+                      Open Plan (Admin)
                     </Button>
                     <Button
                       variant="outline"

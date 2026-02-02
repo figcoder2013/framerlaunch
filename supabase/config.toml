@@ -35,3 +35,6 @@ verify_jwt = false
 
 [functions.admin-delete-lead]
 verify_jwt = false
+
+[functions.admin-plan]
+verify_jwt = false
