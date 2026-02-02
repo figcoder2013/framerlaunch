@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,85 +14,212 @@ interface Message {
   content: string;
 }
 
-const initialPlanContent = `Based on my analysis of your business, I've created a comprehensive website plan designed to achieve your goals.
-
-**Business Understanding**
-You're building a service-based business that needs a professional online presence to attract and convert potential clients. Your target audience values clarity, trust, and easy access to information.
-
-**Primary Website Goal**
-Convert visitors into qualified leads through a clear value proposition and streamlined contact process.
-
-**Recommended Structure**
-1. **Hero Section** — Clear headline, subheadline, and primary CTA
-2. **Services Overview** — What you offer and how it helps
-3. **How It Works** — Simple 3-step process
-4. **Social Proof** — Testimonials or case studies
-5. **About Section** — Build trust and credibility
-6. **FAQ** — Address common objections
-7. **Contact/CTA Section** — Final conversion point
-
-**Key Calls to Action**
-- Primary: "Get Started" or "Book a Call"
-- Secondary: "Learn More" or "View Services"
-
-**Content Recommendations**
-- Lead with benefits, not features
-- Use specific numbers when possible
-- Include trust signals (testimonials, logos, certifications)
-- Keep paragraphs short and scannable
-
-**Technical Considerations**
-- Mobile-first responsive design
-- Fast loading times (optimized images)
-- Clear navigation structure
-- SEO-friendly page structure`;
-
-const refinedResponse = `Thank you for that additional context — it helps me refine the plan.
-
-Based on your input, I've made the following adjustments:
-
-**Updated Recommendations**
-- I've prioritized the elements you mentioned and restructured the page flow accordingly
-- The CTA language has been refined to better match your brand voice
-- I've added specific section suggestions that align with your unique selling points
-
-**Next Steps**
-This plan is now ready to be implemented. You can choose between a template-based approach for faster delivery, or a fully custom build for maximum flexibility.
-
-Scroll down to see your implementation options and get started.`;
-
 const FinalPlan = () => {
   const [searchParams] = useSearchParams();
   const leadId = searchParams.get("lead");
+  const planToken = searchParams.get("token");
   const { toast } = useToast();
   
-  const [messages, setMessages] = useState<Message[]>([
-    { role: "assistant", content: initialPlanContent },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [userMessage, setUserMessage] = useState("");
   const [hasReplied, setHasReplied] = useState(false);
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [isSubmittingContact, setIsSubmittingContact] = useState(false);
+  const [isSubmittingRefinement, setIsSubmittingRefinement] = useState(false);
+  const [planLoading, setPlanLoading] = useState(true);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [generatingPlan, setGeneratingPlan] = useState(false);
   const chatContainerRef = useRef<HTMLDivElement>(null);
 
-  const handleSendMessage = () => {
-    if (!userMessage.trim() || hasReplied) return;
+  // Load plan on mount
+  useEffect(() => {
+    const loadPlan = async () => {
+      if (!leadId) {
+        setPlanError("No lead ID provided");
+        setPlanLoading(false);
+        return;
+      }
 
+      if (!planToken) {
+        setPlanError("Access denied. Please use the link from your verification email.");
+        setPlanLoading(false);
+        return;
+      }
+
+      try {
+        // 1. Fetch existing plan
+        const response = await fetch(
+          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan?lead=${leadId}&token=${planToken}`
+        );
+
+        if (response.status === 403) {
+          setPlanError("Access denied. Please use the link from your verification email.");
+          setPlanLoading(false);
+          return;
+        }
+
+        if (response.status === 404) {
+          setPlanError("Plan not found");
+          setPlanLoading(false);
+          return;
+        }
+
+        if (!response.ok) {
+          setPlanError("Failed to load plan. Please try again.");
+          setPlanLoading(false);
+          return;
+        }
+
+        let data = await response.json();
+
+        // 2. Check if plan needs generation
+        if (!data.plan.is_generated) {
+          setGeneratingPlan(true);
+          
+          const genResponse = await fetch(
+            `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lead_id: leadId, token: planToken }),
+            }
+          );
+
+          if (!genResponse.ok) {
+            setPlanError("Failed to generate plan. Please try again.");
+            setPlanLoading(false);
+            setGeneratingPlan(false);
+            return;
+          }
+
+          // Re-fetch with generated content
+          const refreshResponse = await fetch(
+            `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan?lead=${leadId}&token=${planToken}`
+          );
+          
+          if (!refreshResponse.ok) {
+            setPlanError("Failed to load generated plan. Please try again.");
+            setPlanLoading(false);
+            setGeneratingPlan(false);
+            return;
+          }
+          
+          data = await refreshResponse.json();
+          setGeneratingPlan(false);
+        }
+
+        // 3. Build message history from stored data
+        const initialMessages: Message[] = [];
+        
+        if (data.plan.full_output) {
+          initialMessages.push({ role: "assistant", content: data.plan.full_output });
+        }
+
+        // 4. If refinement exists, add to history
+        if (data.refinement) {
+          initialMessages.push(
+            { role: "user", content: data.refinement.user_input },
+            { role: "assistant", content: data.refinement.ai_output }
+          );
+          setHasReplied(true);
+        }
+
+        setMessages(initialMessages);
+        setPlanLoading(false);
+      } catch (error) {
+        console.error("Error loading plan:", error);
+        setPlanError("Failed to load plan. Please try again.");
+        setPlanLoading(false);
+      }
+    };
+
+    loadPlan();
+  }, [leadId, planToken]);
+
+  // Scroll to bottom when messages change
+  useEffect(() => {
+    if (chatContainerRef.current) {
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  const handleSendMessage = async () => {
+    if (!userMessage.trim() || hasReplied || !planToken) return;
+
+    setIsSubmittingRefinement(true);
+
+    // Add user message optimistically
+    const trimmedMessage = userMessage.trim();
     setMessages((prev) => [
       ...prev,
-      { role: "user", content: userMessage },
-      { role: "assistant", content: refinedResponse },
+      { role: "user", content: trimmedMessage },
     ]);
     setUserMessage("");
-    setHasReplied(true);
 
-    // Scroll to bottom of chat after adding messages
-    setTimeout(() => {
-      if (chatContainerRef.current) {
-        chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    try {
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/submit-refinement`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lead_id: leadId,
+            token: planToken,
+            message: trimmedMessage,
+          }),
+        }
+      );
+
+      if (response.status === 409) {
+        toast({
+          title: "Refinement already submitted",
+          description: "You can only submit one refinement request.",
+          variant: "destructive",
+        });
+        setHasReplied(true);
+        setIsSubmittingRefinement(false);
+        return;
       }
-    }, 50);
+
+      if (response.status === 403) {
+        toast({
+          title: "Access denied",
+          description: "Please use the link from your verification email.",
+          variant: "destructive",
+        });
+        // Remove optimistically added message
+        setMessages((prev) => prev.slice(0, -1));
+        setIsSubmittingRefinement(false);
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error("Failed to submit refinement");
+      }
+
+      const data = await response.json();
+
+      // Add AI response
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: data.ai_output },
+      ]);
+
+      setHasReplied(true);
+
+    } catch (error) {
+      console.error("Error submitting refinement:", error);
+      toast({
+        title: "Failed to submit refinement",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+      // Remove optimistically added user message
+      setMessages((prev) => prev.slice(0, -1));
+    } finally {
+      setIsSubmittingRefinement(false);
+    }
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -150,6 +277,112 @@ const FinalPlan = () => {
     }
   };
 
+  // Render markdown-style content
+  const renderMessageContent = (content: string) => {
+    return content.split("\n").map((line, i) => {
+      // Bold headers like **Title**
+      if (line.startsWith("**") && line.endsWith("**")) {
+        return (
+          <p key={i} className="font-semibold mt-3 mb-1 first:mt-0">
+            {line.replace(/\*\*/g, "")}
+          </p>
+        );
+      }
+      // H2 headers like ## Title
+      if (line.startsWith("## ")) {
+        return (
+          <h2 key={i} className="font-bold text-lg mt-4 mb-2 first:mt-0">
+            {line.substring(3)}
+          </h2>
+        );
+      }
+      // H3 headers like ### Title
+      if (line.startsWith("### ")) {
+        return (
+          <h3 key={i} className="font-semibold mt-3 mb-1">
+            {line.substring(4)}
+          </h3>
+        );
+      }
+      // Bullet points
+      if (line.startsWith("- ")) {
+        return (
+          <p key={i} className="ml-4 text-form-muted">
+            • {line.substring(2)}
+          </p>
+        );
+      }
+      // Numbered lists with bold titles
+      if (line.match(/^\d+\.\s\*\*/)) {
+        const content = line.replace(/^\d+\.\s\*\*/, "").replace(/\*\*.*/, "");
+        const description = line.match(/\*\* — (.+)/)?.[1] || line.match(/\*\* - (.+)/)?.[1] || "";
+        return (
+          <p key={i} className="ml-4">
+            <span className="font-medium">{content}</span>
+            {description && <span className="text-form-muted"> — {description}</span>}
+          </p>
+        );
+      }
+      // Regular numbered lists
+      if (line.match(/^\d+\.\s/)) {
+        return (
+          <p key={i} className="ml-4">
+            {line}
+          </p>
+        );
+      }
+      // Inline bold text
+      if (line.includes("**")) {
+        const parts = line.split(/(\*\*[^*]+\*\*)/g);
+        return (
+          <p key={i}>
+            {parts.map((part, j) => {
+              if (part.startsWith("**") && part.endsWith("**")) {
+                return <strong key={j}>{part.slice(2, -2)}</strong>;
+              }
+              return part;
+            })}
+          </p>
+        );
+      }
+      return line ? <p key={i}>{line}</p> : <br key={i} />;
+    });
+  };
+
+  // Loading state
+  if (planLoading || generatingPlan) {
+    return (
+      <div className="min-h-screen bg-form-surface flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-4" />
+          <p className="text-form-foreground">
+            {generatingPlan ? "Generating your website plan..." : "Loading your plan..."}
+          </p>
+          {generatingPlan && (
+            <p className="text-form-muted text-sm mt-2">This may take a moment</p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (planError) {
+    return (
+      <div className="min-h-screen bg-form-surface flex items-center justify-center">
+        <div className="text-center max-w-md px-4">
+          <p className="text-form-foreground mb-4">{planError}</p>
+          <Button
+            onClick={() => window.location.reload()}
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            Try Again
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-form-surface overflow-y-auto">
       {/* Section 1: Plan Conversation (70vh) */}
@@ -184,37 +417,18 @@ const FinalPlan = () => {
                     message.role === "user" ? "" : "text-form-foreground"
                   }`}
                 >
-                  {message.content.split("\n").map((line, i) => {
-                    if (line.startsWith("**") && line.endsWith("**")) {
-                      return (
-                        <p key={i} className="font-semibold mt-3 mb-1 first:mt-0">
-                          {line.replace(/\*\*/g, "")}
-                        </p>
-                      );
-                    }
-                    if (line.startsWith("- ")) {
-                      return (
-                        <p key={i} className="ml-4 text-form-muted">
-                          • {line.substring(2)}
-                        </p>
-                      );
-                    }
-                    if (line.match(/^\d+\.\s\*\*/)) {
-                      const content = line.replace(/^\d+\.\s\*\*/, "").replace(/\*\*.*/, "");
-                      const description = line.match(/\*\* — (.+)/)?.[1] || "";
-                      return (
-                        <p key={i} className="ml-4">
-                          <span className="font-medium">{content}</span>
-                          {description && <span className="text-form-muted"> — {description}</span>}
-                        </p>
-                      );
-                    }
-                    return line ? <p key={i}>{line}</p> : <br key={i} />;
-                  })}
+                  {renderMessageContent(message.content)}
                 </div>
               </div>
             </div>
           ))}
+          {isSubmittingRefinement && (
+            <div className="flex justify-start">
+              <div className="bg-white border border-form-border shadow-sm rounded-2xl px-4 py-3">
+                <Loader2 className="h-5 w-5 animate-spin text-primary" />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Sticky Input */}
@@ -225,7 +439,7 @@ const FinalPlan = () => {
               onChange={(e) => setUserMessage(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Ask a question or request changes..."
-              disabled={hasReplied}
+              disabled={hasReplied || isSubmittingRefinement}
               className={`min-h-[56px] max-h-[120px] pr-12 resize-none bg-white border-form-border text-form-foreground placeholder:text-form-muted ${
                 hasReplied ? "opacity-50 cursor-not-allowed" : ""
               }`}
@@ -233,10 +447,14 @@ const FinalPlan = () => {
             <Button
               size="icon"
               onClick={handleSendMessage}
-              disabled={!userMessage.trim() || hasReplied}
+              disabled={!userMessage.trim() || hasReplied || isSubmittingRefinement}
               className="absolute right-2 bottom-2 h-8 w-8 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
-              <ArrowUp className="h-4 w-4" />
+              {isSubmittingRefinement ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ArrowUp className="h-4 w-4" />
+              )}
             </Button>
           </div>
         </div>

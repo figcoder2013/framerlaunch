@@ -20,3 +20,12 @@ verify_jwt = false
 
 [functions.admin-lead-detail]
 verify_jwt = false
+
+[functions.get-plan]
+verify_jwt = false
+
+[functions.generate-plan]
+verify_jwt = false
+
+[functions.submit-refinement]
+verify_jwt = false
