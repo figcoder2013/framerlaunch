@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_audit_logs: {
+        Row: {
+          action: string
+          admin_user_id: string
+          created_at: string
+          id: string
+          lead_id: string | null
+          meta: Json | null
+        }
+        Insert: {
+          action: string
+          admin_user_id: string
+          created_at?: string
+          id?: string
+          lead_id?: string | null
+          meta?: Json | null
+        }
+        Update: {
+          action?: string
+          admin_user_id?: string
+          created_at?: string
+          id?: string
+          lead_id?: string | null
+          meta?: Json | null
+        }
+        Relationships: []
+      }
       admin_users: {
         Row: {
           created_at: string

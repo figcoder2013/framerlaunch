@@ -7,26 +7,48 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+interface LogEntry {
+  fn: string;
+  ts: string;
+  request_id: string;
+  step: string;
+  status: "info" | "error";
+  message: string;
+  code?: number;
+  duration_ms?: number;
+}
+
+function log(entry: LogEntry): void {
+  console.log(JSON.stringify(entry));
+}
+
 serve(async (req: Request): Promise<Response> => {
+  const startTime = Date.now();
+  const requestId = crypto.randomUUID();
+
+  const responseHeaders = {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+    "x-request-id": requestId,
+  };
+
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
-  console.log("[admin-check] Request received");
+  log({ fn: "admin-check", ts: new Date().toISOString(), request_id: requestId, step: "start", status: "info", message: "Request received" });
 
   try {
     // 1. Extract token from Authorization header
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
-      console.log("[admin-check] Missing or invalid Authorization header");
+      log({ fn: "admin-check", ts: new Date().toISOString(), request_id: requestId, step: "auth", status: "error", message: "Missing or invalid Authorization header", code: 401, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Unauthorized" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 401, headers: responseHeaders }
       );
     }
-
-    const token = authHeader.replace("Bearer ", "");
 
     // 2. Validate token and get user
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -40,14 +62,14 @@ serve(async (req: Request): Promise<Response> => {
     const { data: { user }, error: authError } = await supabaseAuth.auth.getUser();
 
     if (authError || !user) {
-      console.log("[admin-check] Auth error or no user:", authError?.message);
+      log({ fn: "admin-check", ts: new Date().toISOString(), request_id: requestId, step: "auth_user", status: "error", message: authError?.message || "No user", code: 401, duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({ error: "Unauthorized" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        { status: 401, headers: responseHeaders }
       );
     }
 
-    console.log("[admin-check] User authenticated:", user.id);
+    log({ fn: "admin-check", ts: new Date().toISOString(), request_id: requestId, step: "auth_user", status: "info", message: `User authenticated: ${user.id}` });
 
     // 3. Check if user is admin (using service role to bypass RLS)
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
@@ -60,21 +82,21 @@ serve(async (req: Request): Promise<Response> => {
 
     if (adminError && adminError.code !== "PGRST116") {
       // PGRST116 = no rows returned, which is expected for non-admins
-      console.error("[admin-check] Database error:", adminError.message);
+      log({ fn: "admin-check", ts: new Date().toISOString(), request_id: requestId, step: "admin_check", status: "error", message: adminError.message, duration_ms: Date.now() - startTime });
     }
 
     const isAdmin = !!adminRecord;
-    console.log("[admin-check] Admin status:", isAdmin);
+    log({ fn: "admin-check", ts: new Date().toISOString(), request_id: requestId, step: "complete", status: "info", message: `Admin status: ${isAdmin}`, duration_ms: Date.now() - startTime });
 
     return new Response(
       JSON.stringify({ is_admin: isAdmin }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 200, headers: responseHeaders }
     );
   } catch (error) {
-    console.error("[admin-check] Unexpected error:", error);
+    log({ fn: "admin-check", ts: new Date().toISOString(), request_id: requestId, step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
     return new Response(
       JSON.stringify({ error: "Internal server error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      { status: 500, headers: responseHeaders }
     );
   }
 });
