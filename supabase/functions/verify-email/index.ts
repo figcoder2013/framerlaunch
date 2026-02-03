@@ -58,7 +58,7 @@ function errorRedirect(frontendUrl: string, reason: "invalid" | "expired"): Resp
 }
 
 // Fallback URL if FRONTEND_URL is not configured
-const FALLBACK_URL = "https://framerlaunch.lovable.app";
+const FALLBACK_URL = "https://www.framerlaunch.com";
 
 serve(async (req: Request): Promise<Response> => {
   // Handle CORS preflight

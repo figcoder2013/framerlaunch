@@ -100,7 +100,7 @@ serve(async (req: Request): Promise<Response> => {
     log({ fn: "notify-contact", ts: new Date().toISOString(), contact_id, step: "fetch", status: "info", message: `Fetched contact from ${contact.email}` });
 
     // Build plan link
-    const planLink = `https://framerlaunch.lovable.app/plan?lead=${contact.lead_id}`;
+    const planLink = `https://www.framerlaunch.com/plan?lead=${contact.lead_id}`;
 
     // Send notification email
     const resend = new Resend(resendApiKey);
