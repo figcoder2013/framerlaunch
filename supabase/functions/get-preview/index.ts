@@ -87,15 +87,9 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Require email verification before showing preview content
-    // This prevents unauthorized access via UUID enumeration
-    if (!lead.verified) {
-      log({ fn: "get-preview", ts: new Date().toISOString(), lead_id: leadId, step: "verify_check", status: "error", message: "Lead not verified", code: 403, duration_ms: Date.now() - startTime });
-      return new Response(JSON.stringify({ error: "Please verify your email first" }), {
-        status: 403,
-        headers: responseHeaders,
-      });
-    }
+    // NOTE: Preview content is teaser content (30-50% of full plan)
+    // Safe to show before email verification to improve UX
+    // Full plan output is only accessible after verification via get-plan endpoint
 
     // Fetch latest plan for lead - only return preview_output (no full_output for security)
     const { data: plan, error: planError } = await supabase

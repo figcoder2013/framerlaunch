@@ -41,3 +41,6 @@ verify_jwt = false
 
 [functions.admin-restore-lead]
 verify_jwt = false
+
+[functions.generate-preview]
+verify_jwt = false
