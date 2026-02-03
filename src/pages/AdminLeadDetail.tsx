@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Loader2,
   Shield,
@@ -21,10 +22,13 @@ import {
   Bot,
   AlertCircle,
   Trash2,
+  RotateCcw,
+  AlertTriangle,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { LeadDetailResponse } from "@/types/admin";
 import { DeleteLeadDialog } from "@/components/admin/DeleteLeadDialog";
+import { RestoreLeadDialog } from "@/components/admin/RestoreLeadDialog";
 
 export default function AdminLeadDetail() {
   const { id } = useParams<{ id: string }>();
@@ -41,6 +45,9 @@ export default function AdminLeadDetail() {
 
   // Delete dialog state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+  // Restore dialog state
+  const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
 
   // Verify admin on mount
   useEffect(() => {
@@ -183,7 +190,7 @@ export default function AdminLeadDetail() {
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8">
-        {/* Back Button + Delete Button */}
+        {/* Back Button + Action Buttons */}
         <div className="flex items-center justify-between mb-6">
           <Button
             variant="ghost"
@@ -194,14 +201,25 @@ export default function AdminLeadDetail() {
           </Button>
           
           {data && (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setDeleteDialogOpen(true)}
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Delete Lead
-            </Button>
+            data.lead.deleted_at ? (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => setRestoreDialogOpen(true)}
+              >
+                <RotateCcw className="h-4 w-4 mr-2" />
+                Restore Lead
+              </Button>
+            ) : (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteDialogOpen(true)}
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete Lead
+              </Button>
+            )
           )}
         </div>
 
@@ -247,6 +265,20 @@ export default function AdminLeadDetail() {
         {/* Lead Data */}
         {data && !loading && (
           <div className="space-y-6">
+            {/* Deleted Banner */}
+            {data.lead.deleted_at && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription className="flex items-center justify-between">
+                  <span>
+                    This lead was deleted on {formatDate(data.lead.deleted_at)}.
+                    Public access to their plan is blocked.
+                  </span>
+                  <Badge variant="destructive">Deleted</Badge>
+                </AlertDescription>
+              </Alert>
+            )}
+
             {/* Lead Header Card */}
             <Card>
               <CardContent className="pt-6">
@@ -261,6 +293,9 @@ export default function AdminLeadDetail() {
                     >
                       <Copy className="h-4 w-4" />
                     </Button>
+                    {data.lead.deleted_at && (
+                      <Badge variant="destructive">Deleted</Badge>
+                    )}
                   </div>
 
                   {/* ID */}
@@ -471,17 +506,17 @@ export default function AdminLeadDetail() {
                           <div key={refinement.id} className="space-y-3">
                             {/* User Message */}
                             <div className="flex gap-3">
-                              <div className="flex-shrink-0 h-8 w-8 rounded-full bg-primary flex items-center justify-center">
-                                <User className="h-4 w-4 text-primary-foreground" />
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                                <User className="h-4 w-4 text-primary" />
                               </div>
-                              <div className="flex-1">
-                                <div className="flex items-center gap-2 mb-1">
-                                  <span className="font-medium text-sm">User</span>
+                              <div className="flex-1 space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-medium">User</span>
                                   <span className="text-xs text-muted-foreground">
                                     {formatDate(refinement.created_at)}
                                   </span>
                                 </div>
-                                <div className="bg-primary/10 rounded-lg p-3 text-sm">
+                                <div className="rounded-md bg-muted p-3 text-sm">
                                   {refinement.user_input}
                                 </div>
                               </div>
@@ -489,18 +524,14 @@ export default function AdminLeadDetail() {
 
                             {/* AI Response */}
                             <div className="flex gap-3">
-                              <div className="flex-shrink-0 h-8 w-8 rounded-full bg-muted flex items-center justify-center">
-                                <Bot className="h-4 w-4 text-muted-foreground" />
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary">
+                                <Bot className="h-4 w-4" />
                               </div>
-                              <div className="flex-1">
-                                <div className="flex items-center gap-2 mb-1">
-                                  <span className="font-medium text-sm">AI Response</span>
+                              <div className="flex-1 space-y-1">
+                                <span className="text-sm font-medium">AI</span>
+                                <div className="rounded-md border p-3 text-sm whitespace-pre-wrap">
+                                  {refinement.ai_output}
                                 </div>
-                                <ScrollArea className="max-h-[300px] rounded-md border">
-                                  <div className="bg-muted/50 rounded-lg p-3 text-sm whitespace-pre-wrap">
-                                    {refinement.ai_output}
-                                  </div>
-                                </ScrollArea>
                               </div>
                             </div>
                           </div>
@@ -522,26 +553,24 @@ export default function AdminLeadDetail() {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Mail className="h-5 w-5" />
-                      Contact Messages
+                      Contact Submissions
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
                     {data.contacts.length > 0 ? (
                       <div className="space-y-4">
                         {data.contacts.map((contact) => (
-                          <Card key={contact.id} className="bg-muted/30">
+                          <Card key={contact.id}>
                             <CardContent className="pt-4">
-                              <div className="flex items-start justify-between gap-4">
-                                <div className="space-y-1">
-                                  <p className="font-medium">{contact.name}</p>
-                                  <p className="text-sm text-muted-foreground">{contact.email}</p>
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-medium">{contact.name}</span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {formatDate(contact.created_at)}
+                                  </span>
                                 </div>
-                                <span className="text-xs text-muted-foreground whitespace-nowrap">
-                                  {formatDate(contact.created_at)}
-                                </span>
-                              </div>
-                              <div className="mt-3 pt-3 border-t text-sm">
-                                {contact.message}
+                                <p className="text-sm text-muted-foreground">{contact.email}</p>
+                                <p className="text-sm border-t pt-2 mt-2">{contact.message}</p>
                               </div>
                             </CardContent>
                           </Card>
@@ -550,7 +579,7 @@ export default function AdminLeadDetail() {
                     ) : (
                       <div className="flex flex-col items-center gap-4 py-12 text-muted-foreground">
                         <Mail className="h-12 w-12 opacity-50" />
-                        <p>No contact messages</p>
+                        <p>No contact submissions yet</p>
                       </div>
                     )}
                   </CardContent>
@@ -569,8 +598,20 @@ export default function AdminLeadDetail() {
           leadId={data.lead.id}
           leadEmail={data.lead.email}
           onSuccess={() => {
-            toast({ title: "Lead deleted" });
-            navigate("/admin/dashboard");
+            fetchLeadDetail();
+          }}
+        />
+      )}
+
+      {/* Restore Lead Dialog */}
+      {data && (
+        <RestoreLeadDialog
+          open={restoreDialogOpen}
+          onOpenChange={setRestoreDialogOpen}
+          leadId={data.lead.id}
+          leadEmail={data.lead.email}
+          onSuccess={() => {
+            fetchLeadDetail();
           }}
         />
       )}
