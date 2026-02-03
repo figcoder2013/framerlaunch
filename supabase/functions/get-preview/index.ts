@@ -63,10 +63,10 @@ serve(async (req: Request): Promise<Response> => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Fetch lead to verify it exists and check deleted status
+    // Fetch lead to verify it exists, check deleted status, and check verification status
     const { data: lead, error: leadError } = await supabase
       .from("leads")
-      .select("id, deleted_at")
+      .select("id, deleted_at, verified")
       .eq("id", leadId)
       .single();
 
@@ -82,6 +82,16 @@ serve(async (req: Request): Promise<Response> => {
     if (lead.deleted_at) {
       log({ fn: "get-preview", ts: new Date().toISOString(), lead_id: leadId, step: "deleted_check", status: "error", message: "Lead is deleted", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Plan not available" }), {
+        status: 403,
+        headers: responseHeaders,
+      });
+    }
+
+    // Require email verification before showing preview content
+    // This prevents unauthorized access via UUID enumeration
+    if (!lead.verified) {
+      log({ fn: "get-preview", ts: new Date().toISOString(), lead_id: leadId, step: "verify_check", status: "error", message: "Lead not verified", code: 403, duration_ms: Date.now() - startTime });
+      return new Response(JSON.stringify({ error: "Please verify your email first" }), {
         status: 403,
         headers: responseHeaders,
       });
