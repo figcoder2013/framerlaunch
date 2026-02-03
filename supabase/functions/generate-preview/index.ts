@@ -185,7 +185,7 @@ serve(async (req: Request): Promise<Response> => {
       .upsert(
         {
           id: leadId,
-          email: `pending-${leadId}@placeholder.local`, // Placeholder email since email column is NOT NULL
+          email: null, // Email will be set when user submits it on /preview page
           source: body.source || null,
           utm_source: body.utm_source || null,
           utm_medium: body.utm_medium || null,
