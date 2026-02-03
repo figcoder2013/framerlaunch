@@ -65,7 +65,8 @@ const PlanPreview = () => {
     }
   }, []);
 
-  // Fetch preview content if we have a lead_id
+  // Fetch preview content if we have a lead_id AND user is verified
+  // The get-preview endpoint now requires email verification to prevent UUID enumeration
   useEffect(() => {
     const fetchPreview = async () => {
       // Try to get lead_id from URL first, then from localStorage
@@ -90,6 +91,9 @@ const PlanPreview = () => {
           if (data.preview_output) {
             setPreviewContent(data.preview_output);
           }
+        } else if (response.status === 403) {
+          // User not verified yet - this is expected, show placeholder content
+          // No need to log error, just silently fall back to placeholder
         }
       } catch (err) {
         console.error("Failed to fetch preview:", err);
