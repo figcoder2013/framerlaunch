@@ -100,7 +100,7 @@ export type Database = {
           delete_reason: string | null
           deleted_at: string | null
           deleted_by: string | null
-          email: string
+          email: string | null
           id: string
           referrer: string | null
           source: string | null
@@ -119,7 +119,7 @@ export type Database = {
           delete_reason?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
-          email: string
+          email?: string | null
           id?: string
           referrer?: string | null
           source?: string | null
@@ -138,7 +138,7 @@ export type Database = {
           delete_reason?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
-          email?: string
+          email?: string | null
           id?: string
           referrer?: string | null
           source?: string | null
