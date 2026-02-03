@@ -65,16 +65,20 @@ const PlanPreview = () => {
     }
   }, []);
 
-  // Fetch preview content if we have a lead_id AND user is verified
-  // The get-preview endpoint now requires email verification to prevent UUID enumeration
+  // Fetch preview content - poll until ready
   useEffect(() => {
-    const fetchPreview = async () => {
-      // Try to get lead_id from URL first, then from localStorage
-      const leadId = leadIdFromUrl || localStorage.getItem("preview_lead_id");
-      
-      if (!leadId) return;
+    // Try to get lead_id from URL first, then from localStorage
+    const leadId = leadIdFromUrl || localStorage.getItem("preview_lead_id");
+    
+    if (!leadId) return;
 
-      setPreviewLoading(true);
+    let pollCount = 0;
+    const maxPolls = 15; // 30 seconds max (15 polls * 2 seconds)
+    let cancelled = false;
+
+    const poll = async () => {
+      if (cancelled) return;
+      
       try {
         const response = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-preview?lead=${leadId}`,
@@ -90,19 +94,36 @@ const PlanPreview = () => {
           const data = await response.json();
           if (data.preview_output) {
             setPreviewContent(data.preview_output);
+            setPreviewLoading(false);
+            return; // Stop polling
           }
-        } else if (response.status === 403) {
-          // User not verified yet - this is expected, show placeholder content
-          // No need to log error, just silently fall back to placeholder
+        }
+        
+        // Not ready yet, continue polling if under limit
+        if (pollCount < maxPolls) {
+          pollCount++;
+          setTimeout(poll, 2000);
+        } else {
+          // Timeout - stop polling and show placeholder
+          setPreviewLoading(false);
         }
       } catch (err) {
         console.error("Failed to fetch preview:", err);
-      } finally {
-        setPreviewLoading(false);
+        if (pollCount < maxPolls) {
+          pollCount++;
+          setTimeout(poll, 2000);
+        } else {
+          setPreviewLoading(false);
+        }
       }
     };
 
-    fetchPreview();
+    setPreviewLoading(true);
+    poll();
+
+    return () => {
+      cancelled = true;
+    };
   }, [leadIdFromUrl]);
 
   const isValidEmail = (email: string): boolean => {
@@ -118,9 +139,11 @@ const PlanPreview = () => {
       return;
     }
 
-    // Check for wizard data
-    if (!wizardData) {
-      setErrorMessage("No form data found. Please complete the wizard first.");
+    // Get lead_id from URL or localStorage
+    const leadId = leadIdFromUrl || localStorage.getItem("preview_lead_id");
+    
+    if (!leadId) {
+      setErrorMessage("Session expired. Please complete the wizard again.");
       setSubmissionState("error");
       return;
     }
@@ -131,8 +154,8 @@ const PlanPreview = () => {
     try {
       const { data, error } = await supabase.functions.invoke("request-verification", {
         body: {
+          lead_id: leadId,
           email: email.trim().toLowerCase(),
-          wizard_data: wizardData,
           source: "preview_page",
           referrer: document.referrer || "",
         },

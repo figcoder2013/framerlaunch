@@ -26,9 +26,10 @@ const Analysis = () => {
       });
     }, 2500);
 
-    // Redirect after exactly 10 seconds
+    // Redirect after exactly 10 seconds, include lead_id in URL
     const redirectTimeout = setTimeout(() => {
-      navigate("/preview");
+      const leadId = localStorage.getItem("preview_lead_id");
+      navigate(leadId ? `/preview?lead=${leadId}` : "/preview");
     }, 10000);
 
     return () => {

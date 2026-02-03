@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -33,6 +35,7 @@ const featureOptions = [
 const MultiStepForm = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState<FormData>({
     name: "",
     projectType: "new",
@@ -68,10 +71,35 @@ const MultiStepForm = () => {
     if (step > 1) setStep((s) => s - 1);
   };
 
-  const handleSubmit = () => {
-    // Store wizard data in localStorage for the preview page
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+    
+    // Reuse existing lead_id or generate new one
+    let leadId = localStorage.getItem("preview_lead_id");
+    if (!leadId) {
+      leadId = crypto.randomUUID();
+      localStorage.setItem("preview_lead_id", leadId);
+    }
+    
+    // Store wizard data for fallback
     localStorage.setItem("wizard_data", JSON.stringify(formData));
+    
+    try {
+      await supabase.functions.invoke("generate-preview", {
+        body: {
+          lead_id: leadId,
+          wizard_data: formData,
+          source: "wizard",
+          referrer: document.referrer || "",
+        },
+      });
+    } catch (error) {
+      console.error("Generate preview error:", error);
+      // Continue anyway - graceful degradation
+    }
+    
     navigate("/analysis");
+    setIsSubmitting(false);
   };
 
   const canProceed = () => {
@@ -141,9 +169,17 @@ const MultiStepForm = () => {
         ) : (
           <Button
             onClick={handleSubmit}
+            disabled={isSubmitting}
             className="bg-primary text-primary-foreground hover:bg-primary/90"
           >
-            Generate my website plan
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Generating...
+              </>
+            ) : (
+              "Generate my website plan"
+            )}
           </Button>
         )}
       </div>

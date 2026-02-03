@@ -41,7 +41,19 @@ const wizardDataSchema = z.object({
   additionalNotes: z.string().max(5000).optional().default(""),
 });
 
-const requestBodySchema = z.object({
+// Schema for new lead_id-based flow (lead already exists from wizard CTA)
+const leadIdRequestSchema = z.object({
+  lead_id: z.string().uuid(),
+  email: z.string().email().max(255),
+  source: z.string().max(100).optional(),
+  utm_source: z.string().max(100).optional(),
+  utm_medium: z.string().max(100).optional(),
+  utm_campaign: z.string().max(100).optional(),
+  referrer: z.string().max(500).optional().nullable().transform(val => val ?? undefined),
+});
+
+// Schema for legacy wizard_data flow (backward compatibility)
+const wizardDataRequestSchema = z.object({
   email: z.string().email().max(255),
   wizard_data: wizardDataSchema,
   source: z.string().max(100).optional(),
@@ -90,20 +102,6 @@ serve(async (req: Request): Promise<Response> => {
   try {
     const rawBody = await req.json();
     
-    // Validate request body with Zod
-    const parseResult = requestBodySchema.safeParse(rawBody);
-    
-    if (!parseResult.success) {
-      log({ fn: "request-verification", ts: new Date().toISOString(), step: "validation", status: "error", message: "Invalid request data", code: 400 });
-      return new Response(
-        JSON.stringify({ error: "Invalid request data", details: parseResult.error.flatten() }),
-        { status: 400, headers: responseHeaders }
-      );
-    }
-
-    const body = parseResult.data;
-    const email = body.email.trim().toLowerCase();
-
     // Initialize Supabase client with service role key
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -116,8 +114,8 @@ serve(async (req: Request): Promise<Response> => {
     const fromEmail = rawFromEmail?.trim() || "hello@framerlaunch.com";
 
     // Validate from email format (basic check)
-    const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
-    const sanitizedFromEmail = isValidEmail ? fromEmail : "hello@framerlaunch.com";
+    const isValidFromEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
+    const sanitizedFromEmail = isValidFromEmail ? fromEmail : "hello@framerlaunch.com";
 
     if (!resendApiKey || !appUrl) {
       log({ fn: "request-verification", ts: new Date().toISOString(), step: "config", status: "error", message: "Missing required environment variables", code: 500 });
@@ -129,74 +127,123 @@ serve(async (req: Request): Promise<Response> => {
 
     const resend = new Resend(resendApiKey);
 
-    // 1. Upsert lead by email
-    const { data: leadData, error: leadError } = await supabase
-      .from("leads")
-      .upsert(
-        {
+    let leadId: string;
+    let email: string;
+
+    // Check which flow: lead_id-based (new) or wizard_data-based (legacy)
+    const leadIdParseResult = leadIdRequestSchema.safeParse(rawBody);
+    const wizardDataParseResult = wizardDataRequestSchema.safeParse(rawBody);
+
+    if (leadIdParseResult.success && rawBody.lead_id) {
+      // NEW FLOW: Lead already exists from wizard CTA
+      // Just update email and send verification
+      const body = leadIdParseResult.data;
+      email = body.email.trim().toLowerCase();
+      leadId = body.lead_id;
+
+      log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "flow_detection", status: "info", message: "Using lead_id flow (new)" });
+
+      // Update existing lead with email
+      const { error: updateLeadError } = await supabase
+        .from("leads")
+        .update({
           email,
-          source: body.source || null,
-          utm_source: body.utm_source || null,
-          utm_medium: body.utm_medium || null,
-          utm_campaign: body.utm_campaign || null,
-          referrer: body.referrer || null,
           updated_at: new Date().toISOString(),
-        },
-        { onConflict: "email" }
-      )
-      .select("id")
-      .single();
+        })
+        .eq("id", leadId);
 
-    if (leadError) {
-      log({ fn: "request-verification", ts: new Date().toISOString(), step: "lead_upsert", status: "error", message: "Database operation failed", code: 500 });
+      if (updateLeadError) {
+        log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "lead_update", status: "error", message: `Lead update failed: ${updateLeadError.message}`, code: 500 });
+        return new Response(
+          JSON.stringify({ error: "Failed to process request" }),
+          { status: 500, headers: responseHeaders }
+        );
+      }
+
+    } else if (wizardDataParseResult.success) {
+      // LEGACY FLOW: Create lead, submission, plan from wizard_data
+      const body = wizardDataParseResult.data;
+      email = body.email.trim().toLowerCase();
+
+      log({ fn: "request-verification", ts: new Date().toISOString(), step: "flow_detection", status: "info", message: "Using wizard_data flow (legacy)" });
+
+      // 1. Upsert lead by email
+      const { data: leadData, error: leadError } = await supabase
+        .from("leads")
+        .upsert(
+          {
+            email,
+            source: body.source || null,
+            utm_source: body.utm_source || null,
+            utm_medium: body.utm_medium || null,
+            utm_campaign: body.utm_campaign || null,
+            referrer: body.referrer || null,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "email" }
+        )
+        .select("id")
+        .single();
+
+      if (leadError) {
+        log({ fn: "request-verification", ts: new Date().toISOString(), step: "lead_upsert", status: "error", message: "Database operation failed", code: 500 });
+        return new Response(
+          JSON.stringify({ error: "Failed to process request" }),
+          { status: 500, headers: responseHeaders }
+        );
+      }
+
+      leadId = leadData.id;
+
+      // 2. Insert submission with validated wizard_data
+      const { data: submissionData, error: submissionError } = await supabase
+        .from("submissions")
+        .insert({
+          lead_id: leadId,
+          wizard_data: body.wizard_data,
+        })
+        .select("id")
+        .single();
+
+      if (submissionError) {
+        log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "submission_insert", status: "error", message: "Submission creation failed", code: 500 });
+        return new Response(
+          JSON.stringify({ error: "Failed to process request" }),
+          { status: 500, headers: responseHeaders }
+        );
+      }
+
+      const submissionId = submissionData.id;
+
+      // 3. Insert plan with placeholder outputs
+      const { error: planError } = await supabase
+        .from("plans")
+        .insert({
+          lead_id: leadId,
+          submission_id: submissionId,
+          preview_output: "AI output content - preview",
+          full_output: "AI output content - full",
+          prompt_version: "v1",
+        });
+
+      if (planError) {
+        log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "plan_insert", status: "error", message: "Plan creation failed", code: 500 });
+        return new Response(
+          JSON.stringify({ error: "Failed to process request" }),
+          { status: 500, headers: responseHeaders }
+        );
+      }
+
+    } else {
+      // Neither schema matched
+      log({ fn: "request-verification", ts: new Date().toISOString(), step: "validation", status: "error", message: "Invalid request data", code: 400 });
       return new Response(
-        JSON.stringify({ error: "Failed to process request" }),
-        { status: 500, headers: responseHeaders }
+        JSON.stringify({ error: "Invalid request data" }),
+        { status: 400, headers: responseHeaders }
       );
     }
 
-    const leadId = leadData.id;
-
-    // 2. Insert submission with validated wizard_data
-    const { data: submissionData, error: submissionError } = await supabase
-      .from("submissions")
-      .insert({
-        lead_id: leadId,
-        wizard_data: body.wizard_data,
-      })
-      .select("id")
-      .single();
-
-    if (submissionError) {
-      log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "submission_insert", status: "error", message: "Submission creation failed", code: 500 });
-      return new Response(
-        JSON.stringify({ error: "Failed to process request" }),
-        { status: 500, headers: responseHeaders }
-      );
-    }
-
-    const submissionId = submissionData.id;
-
-    // 3. Insert plan with placeholder outputs
-    const { error: planError } = await supabase
-      .from("plans")
-      .insert({
-        lead_id: leadId,
-        submission_id: submissionId,
-        preview_output: "AI output content - preview",
-        full_output: "AI output content - full",
-        prompt_version: "v1",
-      });
-
-    if (planError) {
-      log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "plan_insert", status: "error", message: "Plan creation failed", code: 500 });
-      return new Response(
-        JSON.stringify({ error: "Failed to process request" }),
-        { status: 500, headers: responseHeaders }
-      );
-    }
-
-    // 4. Generate token, hash it, update lead
+    // Common flow: Generate token, update lead, send email
     const rawToken = generateToken();
     const tokenHash = await hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours
@@ -218,8 +265,7 @@ serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    // 5. Send verification email via Resend
-    // Use direct edge function URL to avoid APP_URL dependency in email links
+    // Send verification email via Resend
     const verificationLink = `${supabaseUrl}/functions/v1/verify-email?token=${encodeURIComponent(rawToken)}`;
 
     log({
@@ -284,7 +330,7 @@ serve(async (req: Request): Promise<Response> => {
 
     log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "email_send", status: "info", message: `Email sent successfully to ${email}` });
 
-    // 6. Return success
+    // Return success
     return new Response(
       JSON.stringify({ ok: true, lead_id: leadId }),
       { status: 200, headers: responseHeaders }
