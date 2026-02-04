@@ -148,12 +148,10 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Determine if plan is generated (safer check: not null, not empty, length > 100)
+    // Plan is considered "generated" for /plan page when full_output exists
+    // (preview_output is generated separately during wizard CTA)
     const isGenerated = !!(
-      plan.preview_output &&
-      plan.preview_output.length > 100 &&
-      plan.full_output &&
-      plan.full_output.length > 100
+      plan.full_output && plan.full_output.length > 100
     );
 
     // Fetch latest refinement for this plan (if any)

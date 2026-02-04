@@ -328,16 +328,14 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Check if already generated (idempotency)
-    const isGenerated = !!(
-      plan.preview_output &&
-      plan.preview_output.length > 100 &&
-      plan.full_output &&
-      plan.full_output.length > 100
+    // Check if full_output already generated (idempotency for Output 2)
+    // Preview output is generated separately during wizard CTA
+    const fullOutputGenerated = !!(
+      plan.full_output && plan.full_output.length > 100
     );
 
-    if (isGenerated) {
-      log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "already_generated", status: "info", message: "Plan already generated, returning existing", duration_ms: Date.now() - startTime });
+    if (fullOutputGenerated) {
+      log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "already_generated", status: "info", message: "Full plan already generated, returning existing", duration_ms: Date.now() - startTime });
       return new Response(
         JSON.stringify({
           success: true,
@@ -372,21 +370,16 @@ serve(async (req: Request): Promise<Response> => {
     const wizardData = submission.wizard_data as WizardData;
     const formattedWizardData = formatWizardData(wizardData);
 
-    log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "generating", status: "info", message: "Starting OpenAI generation" });
+    log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "generating_full", status: "info", message: "Starting OpenAI generation for full output only" });
 
-    // Generate preview output
-    const previewPrompt = PREVIEW_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
-    const previewOutput = await generateWithOpenAI(SYSTEM_PROMPT, previewPrompt);
-
-    // Generate full output
+    // Generate ONLY full output (preview was already generated during wizard CTA)
     const fullPrompt = FULL_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
     const fullOutput = await generateWithOpenAI(SYSTEM_PROMPT, fullPrompt);
 
-    // Update plan with generated outputs
+    // Update plan with ONLY full_output (preserve existing preview_output)
     const { error: updateError } = await supabase
       .from("plans")
       .update({
-        preview_output: previewOutput,
         full_output: fullOutput,
         updated_at: new Date().toISOString(),
       })
@@ -406,15 +399,15 @@ serve(async (req: Request): Promise<Response> => {
       .update({ stage: "plan_generated" })
       .eq("id", leadId);
 
-    log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "complete", status: "info", message: "Plan generated successfully", duration_ms: Date.now() - startTime });
+    log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "complete", status: "info", message: "Full output generated successfully", duration_ms: Date.now() - startTime });
 
     return new Response(
       JSON.stringify({
         success: true,
         plan: {
           id: plan.id,
-          preview_output: previewOutput,
-          full_output: fullOutput,
+          preview_output: plan.preview_output, // Preserved from wizard CTA
+          full_output: fullOutput,              // Newly generated
         },
       }),
       {
