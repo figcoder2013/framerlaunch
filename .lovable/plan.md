@@ -1,79 +1,143 @@
 
-## BUGFIX: Remove Placeholder Email + Make leads.email Nullable
 
-### Root Cause
-The `leads.email` column has a `NOT NULL` constraint, which forced the `generate-preview` edge function to insert placeholder emails like `pending-{uuid}@placeholder.local` to satisfy the database constraint.
+## BUGFIX: Stop AI Regeneration After Email Verification (Idempotent Full Plan)
 
-### Current State (Verified)
-- `leads.email` column: `is_nullable: NO`
-- Two leads with placeholder emails exist in database
-- Preview content IS being generated correctly (2475 chars for lead `b7bbf764-...`)
-- Admin Dashboard navigation code is correct (uses `lead.id` UUID)
+### Root Cause Analysis
+
+After analyzing the codebase, I've identified the exact issue:
+
+**The Problem:**
+When a user clicks the email verification link and lands on `/plan?lead=...&token=...`, the `FinalPlan.tsx` page:
+1. Fetches the plan via `get-plan`
+2. Checks `data.plan.is_generated` (which requires BOTH `preview_output` AND `full_output` to be > 100 chars)
+3. If `is_generated === false`, it calls `generate-plan` which regenerates BOTH outputs
+
+**Why Regeneration Happens:**
+- `generate-preview` only generates `preview_output` (Output 1)
+- `full_output` (Output 2) remains `NULL` or empty after wizard completion
+- When `get-plan` returns `is_generated: false` (because `full_output` is empty), the frontend triggers `generate-plan`
+- `generate-plan` regenerates BOTH preview AND full outputs (lines 377-383), overwriting the cached preview
+
+**Current `generate-plan` Idempotency Check (lines 331-338):**
+```typescript
+const isGenerated = !!(
+  plan.preview_output && plan.preview_output.length > 100 &&
+  plan.full_output && plan.full_output.length > 100
+);
+```
+This only returns cached data if BOTH outputs exist, but since `full_output` is initially NULL, it always regenerates.
+
+---
+
+### Solution Architecture
+
+#### Strategy: Separate Idempotency for Preview and Full Outputs
+
+1. **Preview Output (Output 1)**: Generated during wizard CTA, already idempotent ✅
+2. **Full Output (Output 2)**: Must be generated ONCE on first `/plan` page load, then cached forever
+
+The fix ensures:
+- `generate-plan` ONLY generates `full_output` if missing (never regenerates `preview_output`)
+- Existing `preview_output` is always preserved
+- `full_output` is cached and reused on subsequent visits
 
 ---
 
 ### Implementation Tasks
 
-#### 1. Database Migration: Make leads.email Nullable
+#### 1. Update `generate-plan` Edge Function
 
-Create migration to drop the NOT NULL constraint:
+**File:** `supabase/functions/generate-plan/index.ts`
 
-```sql
--- Remove NOT NULL constraint from leads.email
--- This allows leads to be created during wizard CTA before email submission
-ALTER TABLE leads ALTER COLUMN email DROP NOT NULL;
+**Changes:**
 
--- Clean up existing placeholder emails
-UPDATE leads 
-SET email = NULL 
-WHERE email LIKE 'pending-%@placeholder.local';
+1. **Modify idempotency check** to only check `full_output`:
+   ```typescript
+   // Check if full_output already exists (idempotency for Output 2)
+   const fullOutputGenerated = !!(
+     plan.full_output && plan.full_output.length > 100
+   );
+
+   if (fullOutputGenerated) {
+     log({ ... message: "Full plan already generated, returning existing" });
+     return Response({ ... });
+   }
+   ```
+
+2. **Only generate `full_output`** (not both outputs):
+   ```typescript
+   // Generate ONLY full output (preview was already generated in wizard CTA)
+   const fullPrompt = FULL_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
+   const fullOutput = await generateWithOpenAI(SYSTEM_PROMPT, fullPrompt);
+   
+   // Update plan with ONLY full_output (preserve preview_output)
+   const { error: updateError } = await supabase
+     .from("plans")
+     .update({
+       full_output: fullOutput,
+       updated_at: new Date().toISOString(),
+     })
+     .eq("id", plan.id);
+   ```
+
+3. **Return response** with preserved preview and new full output:
+   ```typescript
+   return Response({
+     success: true,
+     plan: {
+       id: plan.id,
+       preview_output: plan.preview_output, // Preserved from cache
+       full_output: fullOutput,              // Newly generated
+     },
+   });
+   ```
+
+---
+
+#### 2. Update `get-plan` Edge Function
+
+**File:** `supabase/functions/get-plan/index.ts`
+
+**Changes:**
+
+Update `is_generated` logic to only check `full_output` for the `/plan` page context:
+```typescript
+// Plan is considered "generated" for /plan page when full_output exists
+// (preview_output is a separate concern for /preview page)
+const isGenerated = !!(
+  plan.full_output && plan.full_output.length > 100
+);
 ```
 
 ---
 
-#### 2. Update generate-preview Edge Function
+#### 3. Frontend Already Correct
 
-**File:** `supabase/functions/generate-preview/index.ts`
-
-**Change at line 188:**
-
-Current code:
+The frontend (`FinalPlan.tsx`) logic at lines 77-110 is correct:
 ```typescript
-email: `pending-${leadId}@placeholder.local`, // Placeholder email since email column is NOT NULL
+if (!data.plan.is_generated) {
+  // Call generate-plan only if full output is missing
+  const genResponse = await fetch(...generate-plan...);
+}
 ```
 
-Fixed code:
-```typescript
-email: null, // Email will be set when user submits it on /preview page
-```
-
----
-
-#### 3. Optional: Soft-Delete Test Lead
-
-After the above changes are applied, optionally clean up the known test lead:
-
-```sql
-UPDATE leads 
-SET deleted_at = NOW(), 
-    delete_reason = 'Test data cleanup'
-WHERE id = '11111111-1111-1111-1111-111111111111'
-  AND deleted_at IS NULL;
-```
+This only triggers generation when needed, and with the backend fix, it will:
+- Skip generation if `full_output` already exists
+- Only generate `full_output` (never overwrite `preview_output`)
 
 ---
 
 ### Verification Checklist
 
-After deployment, verify:
+After deployment:
 
-| Check | Expected Result |
-|-------|-----------------|
-| New wizard submission | Lead created with `email IS NULL` |
-| Database query | No rows with `email LIKE 'pending-%@placeholder.local'` |
-| Preview page (`/preview?lead=...`) | Shows real AI-generated content |
-| Email submit on /preview | Updates `leads.email` from NULL to submitted email |
-| Admin Dashboard | Opens lead detail by UUID without errors |
+| Test | Expected Result |
+|------|-----------------|
+| Wizard completion | Only `preview_output` generated, `full_output` is NULL |
+| First `/plan` page visit | `full_output` generated ONCE |
+| Page refresh | Same `full_output` displayed (no regeneration) |
+| Verify email again | Same outputs (no regeneration) |
+| Check logs | No OpenAI calls on subsequent visits |
 
 ---
 
@@ -81,11 +145,108 @@ After deployment, verify:
 
 | File | Change |
 |------|--------|
-| Database Migration (new) | `ALTER TABLE leads ALTER COLUMN email DROP NOT NULL` + cleanup query |
-| `supabase/functions/generate-preview/index.ts` | Line 188: Change placeholder to `null` |
+| `supabase/functions/generate-plan/index.ts` | Only generate `full_output`, preserve `preview_output` |
+| `supabase/functions/get-plan/index.ts` | Update `is_generated` to check only `full_output` |
 
 ---
 
-### Technical Note
+### Technical Details
 
-The preview content for lead `b7bbf764-015d-449d-b35f-7834245d9a89` already exists and is 2475 characters (a complete Kolektiv doo website plan). After this fix, the `/preview` page should display it correctly since the `get-preview` endpoint and polling logic are already working properly.
+#### generate-plan/index.ts Changes
+
+**Lines 331-355 (idempotency check) - Replace:**
+```typescript
+// Check if full_output already generated (idempotency for Output 2)
+const fullOutputGenerated = !!(
+  plan.full_output && plan.full_output.length > 100
+);
+
+if (fullOutputGenerated) {
+  log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "already_generated", status: "info", message: "Full plan already generated, returning existing", duration_ms: Date.now() - startTime });
+  return new Response(
+    JSON.stringify({
+      success: true,
+      plan: {
+        id: plan.id,
+        preview_output: plan.preview_output,
+        full_output: plan.full_output,
+      },
+    }),
+    {
+      status: 200,
+      headers: responseHeaders,
+    }
+  );
+}
+```
+
+**Lines 375-401 (generation logic) - Replace:**
+```typescript
+log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "generating_full", status: "info", message: "Starting OpenAI generation for full output only" });
+
+// Generate ONLY full output (preview was generated during wizard CTA)
+const fullPrompt = FULL_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
+const fullOutput = await generateWithOpenAI(SYSTEM_PROMPT, fullPrompt);
+
+// Update plan with ONLY full_output (preserve existing preview_output)
+const { error: updateError } = await supabase
+  .from("plans")
+  .update({
+    full_output: fullOutput,
+    updated_at: new Date().toISOString(),
+  })
+  .eq("id", plan.id);
+
+if (updateError) {
+  log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "update_plan", status: "error", message: "Failed to update plan", code: 500, duration_ms: Date.now() - startTime });
+  return new Response(JSON.stringify({ error: "Failed to save generated plan" }), {
+    status: 500,
+    headers: responseHeaders,
+  });
+}
+
+// Update lead stage
+await supabase
+  .from("leads")
+  .update({ stage: "plan_generated" })
+  .eq("id", leadId);
+
+log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "complete", status: "info", message: "Full output generated successfully", duration_ms: Date.now() - startTime });
+
+return new Response(
+  JSON.stringify({
+    success: true,
+    plan: {
+      id: plan.id,
+      preview_output: plan.preview_output, // Preserved from wizard CTA
+      full_output: fullOutput,              // Newly generated
+    },
+  }),
+  {
+    status: 200,
+    headers: responseHeaders,
+  }
+);
+```
+
+#### get-plan/index.ts Changes
+
+**Lines 131-136 (is_generated check) - Replace:**
+```typescript
+// Plan is considered "generated" for /plan page when full_output exists
+// (preview_output is generated separately during wizard CTA)
+const isGenerated = !!(
+  plan.full_output && plan.full_output.length > 100
+);
+```
+
+---
+
+### Summary
+
+This fix ensures:
+1. **verify-email** does NOT trigger AI regeneration (it only updates verification state and redirects) ✅
+2. **generate-plan** only generates `full_output` once, preserving `preview_output` ✅
+3. **Refresh/revisit stability**: Same outputs displayed every time ✅
+4. **Field consistency**: Each function reads/writes the same columns ✅
+
