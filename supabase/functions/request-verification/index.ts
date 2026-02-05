@@ -3,6 +3,29 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 
+// Response type definitions
+interface ErrorDetails {
+  provider_status?: number;
+  provider_error?: string;
+  retry_after?: number;
+  [key: string]: unknown;
+}
+
+interface ErrorResponseBody {
+  ok: false;
+  request_id: string;
+  code: string;
+  step: string;
+  error: string;
+  details?: ErrorDetails;
+}
+
+interface SuccessResponseBody {
+  ok: true;
+  request_id: string;
+  lead_id: string;
+}
+
  // Allowed origins for CORS
  const ALLOWED_ORIGINS = [
    "https://www.framerlaunch.com",
@@ -27,15 +50,62 @@ import { z } from "https://esm.sh/zod@3.22.4";
 interface LogEntry {
   fn: string;
   ts: string;
+  request_id?: string;
   lead_id?: string;
+  normalized_email?: string;
   step: string;
   status: "info" | "error";
   message: string;
   code?: number;
+  provider_message_id?: string;
+  provider_status?: number;
+  provider_error?: string;
+  token_hash_prefix?: string;
 }
 
 function log(entry: LogEntry): void {
   console.log(JSON.stringify(entry));
+}
+
+// Response helpers to guarantee consistent JSON shape
+function createResponseHeaders(corsHeaders: Record<string, string>, requestId: string): Record<string, string> {
+  return {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+    "x-request-id": requestId,
+  };
+}
+
+function jsonError(
+  requestId: string,
+  status: number,
+  { code, step, error, details }: { code: string; step: string; error: string; details?: ErrorDetails },
+  headers: Record<string, string>
+): Response {
+  const body: ErrorResponseBody = {
+    ok: false,
+    request_id: requestId,
+    code,
+    step,
+    error,
+  };
+  if (details) {
+    body.details = details;
+  }
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
+function jsonOk(
+  requestId: string,
+  { lead_id }: { lead_id: string },
+  headers: Record<string, string>
+): Response {
+  const body: SuccessResponseBody = {
+    ok: true,
+    request_id: requestId,
+    lead_id,
+  };
+  return new Response(JSON.stringify(body), { status: 200, headers });
 }
 
 // Rate limiting configuration
@@ -146,27 +216,30 @@ async function hashToken(token: string): Promise<string> {
 }
 
 serve(async (req: Request): Promise<Response> => {
-   const corsHeaders = getCorsHeaders(req);
-  const responseHeaders = {
-    ...corsHeaders,
-    "Content-Type": "application/json",
-  };
+  const corsHeaders = getCorsHeaders(req);
 
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
 
+  // Generate request_id for tracing
+  const request_id = crypto.randomUUID();
+  const responseHeaders = createResponseHeaders(corsHeaders, request_id);
+
   if (req.method !== "POST") {
-    return new Response(
-      JSON.stringify({ error: "Method not allowed", code: "METHOD_NOT_ALLOWED", step: "request" }),
-      { status: 405, headers: responseHeaders }
+    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, step: "request", status: "error", message: "Method not allowed", code: 405 });
+    return jsonError(
+      request_id,
+      405,
+      { code: "METHOD_NOT_ALLOWED", step: "request", error: "Method not allowed" },
+      responseHeaders
     );
   }
 
   try {
     const rawBody = await req.json();
-    
+
     // Initialize Supabase client with service role key
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -179,27 +252,23 @@ serve(async (req: Request): Promise<Response> => {
 
     // Validate RESEND_API_KEY
     if (!resendApiKey || resendApiKey.trim() === "") {
-      log({ fn: "request-verification", ts: new Date().toISOString(), step: "init_resend", status: "error", message: "Missing RESEND_API_KEY", code: 500 });
-      return new Response(
-        JSON.stringify({
-          error: "Email service not configured",
-          code: "MISSING_RESEND_KEY",
-          step: "init_resend"
-        }),
-        { status: 500, headers: responseHeaders }
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, step: "init_resend", status: "error", message: "Missing RESEND_API_KEY", code: 500 });
+      return jsonError(
+        request_id,
+        500,
+        { code: "MISSING_RESEND_KEY", step: "init_resend", error: "Email service not configured" },
+        responseHeaders
       );
     }
 
     // Validate APP_URL
     if (!appUrl || appUrl.trim() === "") {
-      log({ fn: "request-verification", ts: new Date().toISOString(), step: "init_config", status: "error", message: "Missing APP_URL", code: 500 });
-      return new Response(
-        JSON.stringify({
-          error: "Application URL not configured",
-          code: "MISSING_APP_URL",
-          step: "init_config"
-        }),
-        { status: 500, headers: responseHeaders }
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, step: "init_config", status: "error", message: "Missing APP_URL", code: 500 });
+      return jsonError(
+        request_id,
+        500,
+        { code: "MISSING_APP_URL", step: "init_config", error: "Application URL not configured" },
+        responseHeaders
       );
     }
 
@@ -207,14 +276,12 @@ serve(async (req: Request): Promise<Response> => {
     const fromEmail = rawFromEmail?.trim() || "";
     const isValidFromEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
     if (!isValidFromEmail) {
-      log({ fn: "request-verification", ts: new Date().toISOString(), step: "init_from_email", status: "error", message: "Missing or invalid RESEND_FROM_EMAIL", code: 500 });
-      return new Response(
-        JSON.stringify({
-          error: "Sender email not configured",
-          code: "MISSING_FROM_EMAIL",
-          step: "init_from_email"
-        }),
-        { status: 500, headers: responseHeaders }
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, step: "init_from_email", status: "error", message: "Missing or invalid RESEND_FROM_EMAIL", code: 500 });
+      return jsonError(
+        request_id,
+        500,
+        { code: "MISSING_FROM_EMAIL", step: "init_from_email", error: "Sender email not configured" },
+        responseHeaders
       );
     }
 
@@ -222,6 +289,7 @@ serve(async (req: Request): Promise<Response> => {
 
     let leadId: string;
     let email: string;
+    let normalizedEmail: string;
 
     // Check which flow: lead_id-based (new) or wizard_data-based (legacy)
     const leadIdParseResult = leadIdRequestSchema.safeParse(rawBody);
@@ -232,11 +300,13 @@ serve(async (req: Request): Promise<Response> => {
       // Just update email and send verification
       const body = leadIdParseResult.data;
       email = body.email.trim().toLowerCase();
+      normalizedEmail = email;
       leadId = body.lead_id;
 
-      log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "flow_detection", status: "info", message: "Using lead_id flow (new)" });
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "flow_detection", status: "info", message: "Using lead_id flow (new)" });
 
       // Check if email already exists in another lead
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "email_conflict_check", status: "info", message: "Checking for email conflicts" });
       const { data: existingLead } = await supabase
         .from("leads")
         .select("id")
@@ -245,25 +315,17 @@ serve(async (req: Request): Promise<Response> => {
         .maybeSingle();
 
       if (existingLead) {
-        log({
-          fn: "request-verification",
-          ts: new Date().toISOString(),
-          lead_id: leadId,
-          step: "email_conflict",
-          status: "error",
-          message: `Email already exists in lead ${existingLead.id}`,
-          code: 409
-        });
-        return new Response(
-          JSON.stringify({
-            error: "Email already exists",
-            code: "EMAIL_EXISTS"
-          }),
-          { status: 409, headers: responseHeaders }
+        log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "email_conflict", status: "error", message: `Email already exists in lead ${existingLead.id}`, code: 409 });
+        return jsonError(
+          request_id,
+          409,
+          { code: "EMAIL_EXISTS", step: "email_conflict", error: "This email is already associated with another plan" },
+          responseHeaders
         );
       }
 
       // Update existing lead with email
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "update_email", status: "info", message: "Updating lead with email" });
       const { error: updateLeadError } = await supabase
         .from("leads")
         .update({
@@ -273,10 +335,12 @@ serve(async (req: Request): Promise<Response> => {
         .eq("id", leadId);
 
       if (updateLeadError) {
-        log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "lead_update", status: "error", message: `Lead update failed: ${updateLeadError.message}`, code: 500 });
-        return new Response(
-          JSON.stringify({ error: "Failed to process request", code: "LEAD_UPDATE_FAILED", step: "lead_update" }),
-          { status: 500, headers: responseHeaders }
+        log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "lead_update", status: "error", message: `Lead update failed: ${updateLeadError.message}`, code: 500 });
+        return jsonError(
+          request_id,
+          500,
+          { code: "LEAD_UPDATE_FAILED", step: "lead_update", error: "Failed to update lead record" },
+          responseHeaders
         );
       }
 
@@ -284,8 +348,9 @@ serve(async (req: Request): Promise<Response> => {
       // LEGACY FLOW: Create lead, submission, plan from wizard_data
       const body = wizardDataParseResult.data;
       email = body.email.trim().toLowerCase();
+      normalizedEmail = email;
 
-      log({ fn: "request-verification", ts: new Date().toISOString(), step: "flow_detection", status: "info", message: "Using wizard_data flow (legacy)" });
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, normalized_email: normalizedEmail, step: "flow_detection", status: "info", message: "Using wizard_data flow (legacy)" });
 
       // 1. Upsert lead by email
       const { data: leadData, error: leadError } = await supabase
@@ -306,10 +371,12 @@ serve(async (req: Request): Promise<Response> => {
         .single();
 
       if (leadError) {
-        log({ fn: "request-verification", ts: new Date().toISOString(), step: "lead_upsert", status: "error", message: "Database operation failed", code: 500 });
-        return new Response(
-          JSON.stringify({ error: "Failed to process request", code: "LEAD_UPSERT_FAILED", step: "lead_upsert" }),
-          { status: 500, headers: responseHeaders }
+        log({ fn: "request-verification", ts: new Date().toISOString(), request_id, normalized_email: normalizedEmail, step: "lead_upsert", status: "error", message: `Database operation failed: ${leadError.message}`, code: 500 });
+        return jsonError(
+          request_id,
+          500,
+          { code: "LEAD_UPSERT_FAILED", step: "lead_upsert", error: "Failed to create or update lead" },
+          responseHeaders
         );
       }
 
@@ -326,10 +393,12 @@ serve(async (req: Request): Promise<Response> => {
         .single();
 
       if (submissionError) {
-        log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "submission_insert", status: "error", message: "Submission creation failed", code: 500 });
-        return new Response(
-          JSON.stringify({ error: "Failed to process request", code: "SUBMISSION_FAILED", step: "submission_insert" }),
-          { status: 500, headers: responseHeaders }
+        log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "submission_insert", status: "error", message: `Submission creation failed: ${submissionError.message}`, code: 500 });
+        return jsonError(
+          request_id,
+          500,
+          { code: "SUBMISSION_FAILED", step: "submission_insert", error: "Failed to save submission data" },
+          responseHeaders
         );
       }
 
@@ -347,24 +416,29 @@ serve(async (req: Request): Promise<Response> => {
         });
 
       if (planError) {
-        log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "plan_insert", status: "error", message: "Plan creation failed", code: 500 });
-        return new Response(
-          JSON.stringify({ error: "Failed to process request", code: "PLAN_FAILED", step: "plan_insert" }),
-          { status: 500, headers: responseHeaders }
+        log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "plan_insert", status: "error", message: `Plan creation failed: ${planError.message}`, code: 500 });
+        return jsonError(
+          request_id,
+          500,
+          { code: "PLAN_FAILED", step: "plan_insert", error: "Failed to create plan record" },
+          responseHeaders
         );
       }
 
     } else {
       // Neither schema matched
-      log({ fn: "request-verification", ts: new Date().toISOString(), step: "validation", status: "error", message: "Invalid request data", code: 400 });
-      return new Response(
-        JSON.stringify({ error: "Invalid request data", code: "VALIDATION_FAILED", step: "validation" }),
-        { status: 400, headers: responseHeaders }
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, step: "validation", status: "error", message: "Invalid request data - neither lead_id nor wizard_data schema matched", code: 400 });
+      return jsonError(
+        request_id,
+        400,
+        { code: "VALIDATION_FAILED", step: "validation", error: "Invalid request data" },
+        responseHeaders
       );
     }
 
     // Common flow: Generate token, update lead, send email
     // Check rate limit before sending email (3 emails per 60 minutes per lead)
+    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "rate_limit_check", status: "info", message: "Checking rate limit" });
     const rateLimit = await checkRateLimit(supabase, {
       action: "request_verification",
       leadId: leadId,
@@ -373,23 +447,12 @@ serve(async (req: Request): Promise<Response> => {
     });
 
     if (!rateLimit.allowed) {
-      log({
-        fn: "request-verification",
-        ts: new Date().toISOString(),
-        lead_id: leadId,
-        step: "rate_limit",
-        status: "error",
-        message: "Rate limit exceeded for verification emails",
-        code: 429
-      });
-      return new Response(
-        JSON.stringify({
-          error: "Rate limit exceeded. Please try again later.",
-          code: "RATE_LIMIT_EXCEEDED",
-          step: "rate_limit",
-          retry_after: 3600
-        }),
-        { status: 429, headers: responseHeaders }
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "rate_limit", status: "error", message: "Rate limit exceeded for verification emails", code: 429 });
+      return jsonError(
+        request_id,
+        429,
+        { code: "RATE_LIMIT_EXCEEDED", step: "rate_limit", error: "Too many verification requests. Please try again later.", details: { retry_after: 3600 } },
+        responseHeaders
       );
     }
 
@@ -397,6 +460,7 @@ serve(async (req: Request): Promise<Response> => {
     const tokenHash = await hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours
 
+    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "save_token", status: "info", message: "Storing verification token" });
     const { error: updateError } = await supabase
       .from("leads")
       .update({
@@ -407,24 +471,20 @@ serve(async (req: Request): Promise<Response> => {
       .eq("id", leadId);
 
     if (updateError) {
-      log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "token_store", status: "error", message: "Token storage failed", code: 500 });
-      return new Response(
-        JSON.stringify({ error: "Failed to process request", code: "TOKEN_STORE_FAILED", step: "token_store" }),
-        { status: 500, headers: responseHeaders }
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "token_store", status: "error", message: `Token storage failed: ${updateError.message}`, code: 500 });
+      return jsonError(
+        request_id,
+        500,
+        { code: "TOKEN_STORE_FAILED", step: "token_store", error: "Failed to store verification token" },
+        responseHeaders
       );
     }
 
     // Send verification email via Resend
     const verificationLink = `${supabaseUrl}/functions/v1/verify-email?token=${encodeURIComponent(rawToken)}`;
 
-    log({
-      fn: "request-verification",
-      ts: new Date().toISOString(),
-      lead_id: leadId,
-      step: "link_generated",
-      status: "info",
-      message: `Verification link: ${verificationLink}`
-    });
+    // Log token generation safely (no raw token or link)
+    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "link_generated", status: "info", message: "Verification link generated", token_hash_prefix: tokenHash.substring(0, 8) });
 
     const emailHtml = `
       <!DOCTYPE html>
@@ -453,7 +513,8 @@ serve(async (req: Request): Promise<Response> => {
       </html>
     `;
 
-    const { error: emailError } = await resend.emails.send({
+    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "send_email", status: "info", message: "Sending verification email via Resend" });
+    const { data: emailData, error: emailError } = await resend.emails.send({
       from: `FramerLaunch <${fromEmail}>`,
       to: [email],
       subject: "Your FramerLaunch plan is ready",
@@ -462,42 +523,30 @@ serve(async (req: Request): Promise<Response> => {
 
     if (emailError) {
       const errorDetails = emailError as { message?: string; statusCode?: number; name?: string };
-      log({
-        fn: "request-verification",
-        ts: new Date().toISOString(),
-        lead_id: leadId,
-        step: "email_send",
-        status: "error",
-        message: `Resend error: ${errorDetails.message || "Unknown error"}`,
-        code: errorDetails.statusCode || 500
-      });
-      return new Response(
-        JSON.stringify({
-          error: "Failed to send verification email",
-          code: "EMAIL_SEND_FAILED",
-          step: "send_email",
-          details: {
-            provider_status: errorDetails.statusCode,
-            provider_error: errorDetails.message || "Unknown error"
-          }
-        }),
-        { status: 500, headers: responseHeaders }
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "send_email", status: "error", message: `Resend error: ${errorDetails.message || "Unknown error"}`, code: errorDetails.statusCode || 500, provider_status: errorDetails.statusCode, provider_error: errorDetails.message });
+      return jsonError(
+        request_id,
+        500,
+        { code: "EMAIL_SEND_FAILED", step: "send_email", error: "Failed to send verification email", details: { provider_status: errorDetails.statusCode, provider_error: errorDetails.message || "Unknown error" } },
+        responseHeaders
       );
     }
 
-    log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "email_send", status: "info", message: `Email sent successfully to ${email}` });
+    // Log success with provider message ID
+    const providerMessageId = (emailData as { id?: string })?.id;
+    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "success", status: "info", message: "Verification email sent successfully", provider_message_id: providerMessageId });
 
     // Return success
-    return new Response(
-      JSON.stringify({ ok: true, lead_id: leadId }),
-      { status: 200, headers: responseHeaders }
-    );
+    return jsonOk(request_id, { lead_id: leadId }, responseHeaders);
 
   } catch (error) {
-    log({ fn: "request-verification", ts: new Date().toISOString(), step: "unhandled", status: "error", message: "Request processing failed", code: 500 });
-    return new Response(
-      JSON.stringify({ error: "Internal server error", code: "UNHANDLED_ERROR", step: "unhandled" }),
-      { status: 500, headers: responseHeaders }
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, step: "unhandled", status: "error", message: `Unhandled error: ${errorMessage}`, code: 500 });
+    return jsonError(
+      request_id,
+      500,
+      { code: "UNHANDLED_ERROR", step: "unhandled", error: "An unexpected error occurred" },
+      responseHeaders
     );
   }
 });

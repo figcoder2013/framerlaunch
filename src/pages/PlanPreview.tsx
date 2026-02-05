@@ -9,6 +9,8 @@ type SubmissionState = "idle" | "loading" | "success" | "error";
 
 // Type for structured error data from edge function
 interface ErrorData {
+  ok?: boolean;
+  request_id?: string;
   code?: string;
   step?: string;
   error?: string;
@@ -24,24 +26,91 @@ const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
     if (typeof error === 'object' && 'context' in error) {
       const ctx = (error as { context: unknown }).context;
       if (ctx instanceof Response) {
-        return await ctx.json();
+        const cloned = ctx.clone();
+        try {
+          return await cloned.json();
+        } catch {
+          // Try text parsing
+          const text = await ctx.text();
+          if (text.startsWith('{')) {
+            return JSON.parse(text);
+          }
+        }
       }
       // Strategy 2: context has json method
       if (ctx && typeof ctx === 'object' && 'json' in ctx && typeof (ctx as { json: unknown }).json === 'function') {
-        return await (ctx as { json: () => Promise<ErrorData> }).json();
+        try {
+          return await (ctx as { json: () => Promise<ErrorData> }).json();
+        } catch {
+          // Continue to next strategy
+        }
+      }
+      // Strategy 3: context has text method
+      if (ctx && typeof ctx === 'object' && 'text' in ctx && typeof (ctx as { text: unknown }).text === 'function') {
+        try {
+          const text = await (ctx as { text: () => Promise<string> }).text();
+          if (text.startsWith('{')) {
+            return JSON.parse(text);
+          }
+        } catch {
+          // Continue to next strategy
+        }
+      }
+      // Strategy 4: context has response property
+      if (ctx && typeof ctx === 'object' && 'response' in ctx) {
+        const resp = (ctx as { response: unknown }).response;
+        if (resp && typeof resp === 'object') {
+          if ('json' in resp && typeof (resp as { json: unknown }).json === 'function') {
+            try {
+              return await (resp as { json: () => Promise<ErrorData> }).json();
+            } catch {
+              // Continue
+            }
+          }
+          if ('text' in resp && typeof (resp as { text: unknown }).text === 'function') {
+            try {
+              const text = await (resp as { text: () => Promise<string> }).text();
+              if (text.startsWith('{')) {
+                return JSON.parse(text);
+              }
+            } catch {
+              // Continue
+            }
+          }
+        }
+      }
+      // Strategy 5: context has body as string
+      if (ctx && typeof ctx === 'object' && 'body' in ctx) {
+        const body = (ctx as { body: unknown }).body;
+        if (typeof body === 'string' && body.startsWith('{')) {
+          try {
+            return JSON.parse(body);
+          } catch {
+            // Continue
+          }
+        }
       }
     }
     
-    // Strategy 3: error is already an object with code/step
+    // Strategy 6: error is already an object with code/step/error
     if (typeof error === 'object' && ('code' in error || 'step' in error)) {
       return error as ErrorData;
     }
     
-    // Strategy 4: error has message that might be JSON
+    // Strategy 7: error has message that might be JSON
     if (typeof error === 'object' && 'message' in error) {
       const msg = (error as { message: string }).message;
       if (msg.startsWith('{')) {
         return JSON.parse(msg);
+      }
+      // Strategy 8: message contains JSON substring
+      const jsonMatch = msg.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try {
+          return JSON.parse(jsonMatch[0]);
+        } catch {
+          // Continue
+        }
       }
     }
   } catch {
@@ -81,6 +150,7 @@ const PlanPreview = () => {
   const [wizardData, setWizardData] = useState<Record<string, unknown> | null>(null);
   const [previewContent, setPreviewContent] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [debugError, setDebugError] = useState<ErrorData | null>(null);
 
   // Check for verify query param (redirected from failed email verification)
   const verifyError = searchParams.get("verify");
@@ -194,6 +264,7 @@ const PlanPreview = () => {
 
     setSubmissionState("loading");
     setErrorMessage("");
+    setDebugError(null);
 
     try {
       const { data, error } = await supabase.functions.invoke("request-verification", {
@@ -207,8 +278,15 @@ const PlanPreview = () => {
 
       if (error) {
         console.error("Edge function error:", error);
+        console.error("Full error object:", JSON.stringify(error, null, 2));
         
         const errorData = await extractErrorData(error);
+        console.log("Extracted error data:", errorData);
+        
+        // Store debug info for DEV panel
+        if (errorData) {
+          setDebugError(errorData);
+        }
         
         // Handle specific error codes
         if (errorData?.code === "EMAIL_EXISTS") {
@@ -219,17 +297,17 @@ const PlanPreview = () => {
           return;
         }
         
-        // Show structured error with step info for debugging
+        // Show structured error with step info and the actual error message
         if (errorData?.code && errorData?.step) {
-          setErrorMessage(
-            `Email failed at: ${errorData.step} (${errorData.code}). Please try again later.`
-          );
+          const detailMessage = errorData.error || "Unknown error";
+          setErrorMessage(`Email failed at: ${errorData.step} (${errorData.code}) — ${detailMessage}`);
           setSubmissionState("error");
           return;
         }
         
-        // Fallback to generic error
-        setErrorMessage("Failed to send verification email. Please try again.");
+        // Fallback to error string representation (never show "generic" if we have any info)
+        const fallbackMessage = String(error);
+        setErrorMessage(`Email verification failed: ${fallbackMessage}`);
         setSubmissionState("error");
         return;
       }
@@ -381,6 +459,21 @@ const PlanPreview = () => {
               {submissionState === "error" && errorMessage && (
                 <div className="mb-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
                   <p className="text-sm text-destructive">{errorMessage}</p>
+                </div>
+              )}
+              
+              {/* DEV-only debug panel */}
+              {import.meta.env.DEV && debugError && (
+                <div className="mb-4 p-3 bg-muted/50 border border-muted rounded-lg text-xs font-mono">
+                  <p className="font-semibold text-muted-foreground mb-2">Debug Info:</p>
+                  <div className="space-y-1 text-muted-foreground">
+                    {debugError.request_id && <p><span className="font-medium">request_id:</span> {debugError.request_id}</p>}
+                    {debugError.code && <p><span className="font-medium">code:</span> {debugError.code}</p>}
+                    {debugError.step && <p><span className="font-medium">step:</span> {debugError.step}</p>}
+                    {debugError.error && <p><span className="font-medium">error:</span> {debugError.error}</p>}
+                    {debugError.details?.provider_status && <p><span className="font-medium">provider_status:</span> {debugError.details.provider_status}</p>}
+                    {debugError.details?.provider_error && <p><span className="font-medium">provider_error:</span> {debugError.details.provider_error}</p>}
+                  </div>
                 </div>
               )}
 
