@@ -173,19 +173,25 @@ serve(async (req: Request): Promise<Response> => {
       const planAccessToken = generateToken();
       const planAccessTokenHash = await hashToken(planAccessToken);
 
-      // Store the hash in the plan
-      const { error: planUpdateError } = await supabase
+      // Store the hash in the plan (atomic update with verification)
+      const { data: updatedPlan, error: planUpdateError } = await supabase
         .from("plans")
         .update({ plan_access_token_hash: planAccessTokenHash })
-        .eq("id", plan.id);
+        .eq("id", plan.id)
+        .select("id, plan_access_token_hash")
+        .maybeSingle();
 
-      if (planUpdateError) {
-        log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_update", status: "error", message: "Failed to store plan access token", code: 500 });
-        // Still redirect, but without token - user will see access denied
+      if (planUpdateError || !updatedPlan) {
+        log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_update", status: "error", message: `Failed to store plan access token: ${planUpdateError?.message || "No row returned"}`, code: 500 });
+        // Redirect without token - user will see access denied
+        redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
+      } else if (updatedPlan.plan_access_token_hash !== planAccessTokenHash) {
+        log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_update", status: "error", message: "Plan access token hash mismatch after update", code: 500 });
         redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
       } else {
-        log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_minted", status: "info", message: "Plan access token minted successfully" });
-        redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}&token=${planAccessToken}`;
+        log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_minted", status: "info", message: `Plan access token minted for plan ${plan.id}` });
+        // Include plan ID in redirect URL for exact plan matching
+        redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}&plan=${encodeURIComponent(plan.id)}&token=${planAccessToken}`;
       }
     }
 
