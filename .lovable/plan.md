@@ -1,91 +1,151 @@
 
 
-## Revised Safe Testing Reset - Production-Safe Version
+## Fix: Email Verification Duplicate Email Handling
 
-### Current Database State
+### Problem Summary
 
-| Category | Count | Status |
-|----------|-------|--------|
-| Active Production Leads | 1 | Protected (`deleted_at IS NULL`) |
-| Soft-Deleted Test Leads | 2 | Will be reset (match safe criteria) |
-| Plans to Reset | 4 | All belong to soft-deleted test leads |
+When a user submits an email on `/preview` that already exists in the database (for any lead - active or soft-deleted), the `request-verification` edge function fails with a database constraint error:
 
----
-
-### Safety Verification
-
-| Lead ID | Email | Deleted At | Plans | Action |
-|---------|-------|------------|-------|--------|
-| `a796960c-...` | `zeljko.kolektiv@gmail.com` | NULL | 1 | PROTECTED |
-| `b7bbf764-...` | NULL | 2026-02-05 | 3 | RESET |
-| `11111111-...` | NULL | 2026-02-03 | 1 | RESET |
-
----
-
-### Approved Reset Operation
-
-Single SQL statement with strict criteria:
-
-```sql
-UPDATE plans
-SET
-  preview_output = NULL,
-  full_output = NULL,
-  updated_at = NOW()
-WHERE lead_id IN (
-  SELECT id
-  FROM leads
-  WHERE deleted_at IS NOT NULL
-    AND (email IS NULL OR email LIKE '%@placeholder.local')
-);
+```
+"duplicate key value violates unique constraint \"leads_email_key\""
 ```
 
-**Expected Result:** 4 rows affected
+The user sees a generic error message: "Failed to send verification email. Please try again."
 
 ---
 
-### Post-Reset Verification
+### Solution: Clean Rejection (Option B)
 
-After execution, run this query to confirm no active leads were affected:
+Before attempting to update the lead with the email, check if the email already exists in another lead record. If it does, return a `409 Conflict` with `EMAIL_EXISTS` code.
 
-```sql
-SELECT COUNT(*)
-FROM plans p
-JOIN leads l ON l.id = p.lead_id
-WHERE l.deleted_at IS NULL
-  AND (p.preview_output IS NULL OR p.full_output IS NULL);
+---
+
+### Files to Modify
+
+| File | Change |
+|------|--------|
+| `supabase/functions/request-verification/index.ts` | Add email uniqueness check before update |
+| `src/pages/PlanPreview.tsx` | Handle `EMAIL_EXISTS` error code |
+
+---
+
+### Backend Changes (`request-verification/index.ts`)
+
+**Location:** After email normalization (line 154), before updating lead (line 160)
+
+**Add this block:**
+
+```typescript
+// Check if email already exists in another lead
+const { data: existingLead } = await supabase
+  .from("leads")
+  .select("id")
+  .eq("email", email)
+  .neq("id", leadId)
+  .maybeSingle();
+
+if (existingLead) {
+  log({
+    fn: "request-verification",
+    ts: new Date().toISOString(),
+    lead_id: leadId,
+    step: "email_conflict",
+    status: "error",
+    message: `Email already exists in lead ${existingLead.id}`,
+    code: 409
+  });
+  return new Response(
+    JSON.stringify({
+      error: "Email already exists",
+      code: "EMAIL_EXISTS"
+    }),
+    { status: 409, headers: responseHeaders }
+  );
+}
 ```
 
-**Expected Result:** 0 rows (production lead unchanged)
+This check:
+- Queries for any lead with matching email (regardless of deleted_at status)
+- Excludes the current lead from the check (`neq("id", leadId)`)
+- Uses `maybeSingle()` to avoid errors when no match found
+- Returns structured error if conflict exists
 
 ---
 
-### Scope Guarantees
+### Frontend Changes (`PlanPreview.tsx`)
 
-| Requirement | Status |
-|-------------|--------|
-| Only soft-deleted leads affected | Enforced via `deleted_at IS NOT NULL` |
-| No active/in-progress leads touched | Verified - only 1 active lead, has real email |
-| No verified users impacted | Verified - production lead protected |
-| No hard deletes | Only UPDATE operations |
-| Audit logging | Skipped (as instructed) |
+**Location:** In the `handleSubmit` function, after receiving response (around line 171)
+
+**Update error handling to detect EMAIL_EXISTS:**
+
+```typescript
+// Check for specific error codes
+if (data?.code === "EMAIL_EXISTS") {
+  setErrorMessage(
+    "This email is already associated with an existing plan. Please check your inbox for a previous verification link, or use a different email."
+  );
+  setSubmissionState("error");
+  return;
+}
+
+if (data?.ok) {
+  // ... existing success handling
+}
+```
 
 ---
 
-### Deliverables
+### Flow After Fix
 
-After execution, I will provide:
-
-1. Executed SQL statement
-2. Number of affected rows
-3. Verification query result (must be 0)
-4. Confirmation that production lead is unchanged
+```text
+User enters email on /preview
+         │
+         ▼
+request-verification receives email + lead_id
+         │
+         ▼
+Check: Does email exist in another lead?
+         │
+    ┌────┴────┐
+    │         │
+   YES        NO
+    │         │
+    ▼         ▼
+Return 409    Update lead with email
+EMAIL_EXISTS  Generate token
+              Send verification email
+              Return success
+```
 
 ---
 
-### Technical Notes
+### Expected Behavior
 
-- This reset clears cached AI outputs only for soft-deleted test leads
-- When/if these leads are ever restored, they will regenerate content using the new Secrets-based prompts
-- The production lead with verified email remains completely untouched
+| Scenario | Result |
+|----------|--------|
+| New email not in DB | Normal verification flow |
+| Email exists in active lead | 409 + "Email already exists" message |
+| Email exists in soft-deleted lead | 409 + "Email already exists" message |
+| Same lead re-submitting | Update succeeds (self-match excluded) |
+
+---
+
+### Acceptance Criteria
+
+1. Submitting an already-used email returns `409` with `code: "EMAIL_EXISTS"`
+2. No lead data is modified on conflict
+3. User sees clear error message explaining the issue
+4. Verification flow works for genuinely new emails
+5. No lead merging, no email clearing, no cross-lead operations
+
+---
+
+### Testing Plan
+
+After implementation:
+
+1. **Test new email:** Submit a fresh email → should receive verification email
+2. **Test duplicate email:** Submit an email that exists → should see conflict message
+3. **Test soft-deleted duplicate:** Submit email that belongs to a soft-deleted lead → should see conflict message
+4. **Verify no data changes:** On conflict, confirm original lead's email remains NULL
 
