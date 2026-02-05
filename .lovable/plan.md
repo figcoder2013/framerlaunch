@@ -1,17 +1,14 @@
 
 
-## Revised Plan: Fix VERIFIED/UNVERIFIED Existing Email Flow
+## Fix Invalid Verification Links Caused by Token Overwrites
 
-### Overview
+### Problem
 
-After analysis, I identified that the `/plan` page is token-gated and requires a `plan_access_token` that's minted during email verification. For existing leads (both verified and unverified), the correct approach is to always offer "Resend verification link" since:
+Currently, when a user clicks "Unlock full plan" multiple times, a new token is generated and stored each time, overwriting the previous one. This invalidates any verification links that were already sent, causing user frustration.
 
-1. **Verified leads** still need a fresh `plan_access_token` to access their plan (the original token from their first verification is not stored for later retrieval)
-2. The `verify-email` flow already handles both cases correctly - it mints a fresh plan access token and redirects to `/plan?lead=...&token=...`
+### Solution
 
-The key changes are:
-- **Backend**: Return `existing_lead_id`, `existing_verified`, `existing_deleted` inside `details` (not top-level) using `jsonError()`
-- **Frontend**: Show different messaging based on verified status, but keep "Resend verification link" as primary CTA for both
+Before generating a new token, check if an active (non-expired) token already exists. If so, return a `VERIFICATION_ALREADY_SENT` error with a `retry_after` countdown instead of generating a new token.
 
 ---
 
@@ -19,233 +16,277 @@ The key changes are:
 
 | File | Action |
 |------|--------|
-| `supabase/functions/request-verification/index.ts` | **Modify** - Add verification metadata to EMAIL_EXISTS `details` |
-| `src/pages/PlanPreview.tsx` | **Modify** - Add verified-specific messaging while keeping resend as primary CTA |
+| `supabase/functions/request-verification/index.ts` | Add active token check before token generation |
+| `src/pages/PlanPreview.tsx` | Handle `VERIFICATION_ALREADY_SENT` with countdown UI |
 
 ---
 
-### 1. Backend: Update `request-verification` EMAIL_EXISTS Response
+### 1. Backend: request-verification/index.ts
 
-#### Current Issue
-The EMAIL_EXISTS response doesn't include verification status, and if we add fields they should be in `details` to maintain the standard response shape.
+#### A. Add Active Token Check (before token generation, around line 470)
 
-#### Updated Query (around line 304)
+Insert new logic between rate limit check and token generation:
 
 ```typescript
-// Check if email already exists in another lead
-const { data: existingLead } = await supabase
+// Check for existing active token BEFORE generating a new one
+log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "info", message: "Checking for existing active token" });
+
+const { data: leadWithToken, error: tokenCheckError } = await supabase
   .from("leads")
-  .select("id, verified, verified_at, deleted_at")
-  .eq("email", email)
-  .neq("id", leadId)
+  .select("id, email, verification_token_hash, token_expires_at, deleted_at")
+  .eq("id", leadId)
   .maybeSingle();
+
+if (tokenCheckError) {
+  log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "error", message: `Token check failed: ${tokenCheckError.message}`, code: 500 });
+  return jsonError(request_id, 500, { code: "TOKEN_CHECK_FAILED", step: "check_active_token", error: "Failed to check verification status" }, responseHeaders);
+}
+
+if (!leadWithToken) {
+  log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "error", message: "Lead not found", code: 404 });
+  return jsonError(request_id, 404, { code: "LEAD_NOT_FOUND", step: "check_active_token", error: "Plan not found" }, responseHeaders);
+}
+
+if (leadWithToken.deleted_at) {
+  log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "error", message: "Lead is deleted", code: 410 });
+  return jsonError(request_id, 410, { code: "LEAD_DELETED", step: "check_active_token", error: "This plan has been removed" }, responseHeaders);
+}
+
+// Check if token exists and is not expired
+if (leadWithToken.verification_token_hash && leadWithToken.token_expires_at) {
+  const tokenExpiresAt = new Date(leadWithToken.token_expires_at);
+  const now = new Date();
+  
+  if (tokenExpiresAt > now) {
+    // Active token exists - do NOT generate new one
+    const secondsUntilExpiry = Math.ceil((tokenExpiresAt.getTime() - now.getTime()) / 1000);
+    
+    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "active_token", status: "error", message: `Active token exists, expires in ${secondsUntilExpiry}s`, code: 429 });
+    
+    return jsonError(
+      request_id,
+      429,
+      { 
+        code: "VERIFICATION_ALREADY_SENT", 
+        step: "active_token", 
+        error: "A verification link was already sent. Please check your inbox.",
+        details: { retry_after: secondsUntilExpiry }
+      },
+      responseHeaders
+    );
+  }
+  // Token is expired - continue to generate new one
+  log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "active_token", status: "info", message: "Previous token expired, generating new one" });
+}
+
+// Continue with token generation...
 ```
 
-#### Updated Response Using jsonError() with details
+#### B. Update Token Storage with Atomic Verification (lines 476-493)
+
+Replace token storage with atomic update that verifies persistence:
 
 ```typescript
-if (existingLead) {
-  const isVerified = existingLead.verified === true || existingLead.verified_at !== null;
-  const isDeleted = existingLead.deleted_at !== null;
-  
-  log({ 
-    fn: "request-verification", 
-    ts: new Date().toISOString(), 
-    request_id, 
-    lead_id: leadId, 
-    normalized_email: normalizedEmail, 
-    step: "email_conflict", 
-    status: "error", 
-    message: `Email exists in lead ${existingLead.id}, verified: ${isVerified}, deleted: ${isDeleted}`, 
-    code: 409 
-  });
-  
+log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "save_token", status: "info", message: "Storing verification token (atomic)" });
+const { data: tokenUpdateResult, error: updateError } = await supabase
+  .from("leads")
+  .update({
+    verification_token_hash: tokenHash,
+    token_expires_at: expiresAt,
+    stage: "verification_sent",
+  })
+  .eq("id", leadId)
+  .is("deleted_at", null)
+  .select("id")
+  .maybeSingle();
+
+if (updateError || !tokenUpdateResult) {
+  log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "token_store", status: "error", message: `Token storage failed: ${updateError?.message || "No row returned"}`, code: 500 });
   return jsonError(
     request_id,
-    409,
-    { 
-      code: "EMAIL_EXISTS", 
-      step: "email_conflict", 
-      error: "This email is already associated with another plan",
-      details: {
-        existing_lead_id: existingLead.id,
-        existing_verified: isVerified,
-        existing_deleted: isDeleted,
-      }
-    },
+    500,
+    { code: "TOKEN_STORE_FAILED", step: "token_store", error: "Failed to store verification token" },
     responseHeaders
   );
 }
 ```
 
-This keeps the response shape consistent with all other error responses.
+#### C. Update Email Sending to Use normalizedEmail (line 531)
+
+Change:
+```typescript
+to: [email],
+```
+To:
+```typescript
+to: [normalizedEmail],
+```
 
 ---
 
-### 2. Frontend: Update PlanPreview.tsx for Verified/Unverified Messaging
+### 2. Frontend: PlanPreview.tsx
 
-#### Extended ErrorData Interface
+#### A. Add State for Countdown (after line 161)
 
 ```typescript
-interface ErrorData {
-  ok?: boolean;
-  request_id?: string;
-  code?: string;
-  step?: string;
-  error?: string;
-  details?: { 
-    provider_status?: number; 
-    provider_error?: string;
-    existing_lead_id?: string;      // NEW
-    existing_verified?: boolean;    // NEW
-    existing_deleted?: boolean;     // NEW
-    retry_after?: number;
-  };
-}
+const [retryAfterSeconds, setRetryAfterSeconds] = useState<number>(0);
 ```
 
-#### New State for Tracking Verified Status
+#### B. Add Countdown Timer Effect (after existing useEffects, around line 250)
 
 ```typescript
-const [existingLeadVerified, setExistingLeadVerified] = useState<boolean>(false);
+// Countdown timer for VERIFICATION_ALREADY_SENT
+useEffect(() => {
+  if (retryAfterSeconds <= 0) return;
+  
+  const timer = setInterval(() => {
+    setRetryAfterSeconds((prev) => {
+      if (prev <= 1) {
+        clearInterval(timer);
+        return 0;
+      }
+      return prev - 1;
+    });
+  }, 1000);
+  
+  return () => clearInterval(timer);
+}, [retryAfterSeconds]);
 ```
 
-#### Updated handleSubmit Error Handling
-
-When `EMAIL_EXISTS` is received, extract the verification status from `details`:
+#### C. Update SubmissionState Type (line 8)
 
 ```typescript
-if (errorData?.code === "EMAIL_EXISTS") {
-  // Track verification status for messaging
-  if (errorData.details?.existing_verified === true) {
-    setExistingLeadVerified(true);
-  } else {
-    setExistingLeadVerified(false);
-  }
-  setSubmissionState("email_exists");
+type SubmissionState = "idle" | "loading" | "success" | "error" | "email_exists" | "verification_pending";
+```
+
+#### D. Handle VERIFICATION_ALREADY_SENT in handleSubmit (after line 298, before EMAIL_EXISTS check)
+
+```typescript
+// Handle VERIFICATION_ALREADY_SENT - show countdown UI
+if (errorData?.code === "VERIFICATION_ALREADY_SENT") {
+  const retryAfter = errorData.details?.retry_after || 60;
+  setRetryAfterSeconds(retryAfter);
+  setSubmissionState("verification_pending");
   return;
 }
 ```
 
-#### Updated email_exists UI with Conditional Messaging
+#### E. Add verification_pending UI State (after email_exists state block, around line 548)
 
-Both verified and unverified leads get "Resend verification link" as primary CTA, but the messaging differs:
+Insert between `email_exists` block and the default/loading/error block:
 
 ```tsx
-{submissionState === "email_exists" && (
+) : submissionState === "verification_pending" ? (
+  // Verification Already Sent State
   <div className="text-center py-4">
-    <div className="w-12 h-12 bg-warning/20 rounded-full flex items-center justify-center mx-auto mb-4">
-      <Mail className="w-6 h-6 text-warning" />
+    <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+      <Mail className="w-6 h-6 text-primary" />
     </div>
+    <h3 className="text-lg font-semibold text-form-foreground mb-2">
+      Verification link already sent
+    </h3>
+    <p className="text-sm text-form-muted mb-6">
+      We already sent a verification link to your inbox. Please check your email (including spam folder).
+    </p>
     
-    {existingLeadVerified ? (
-      <>
-        <h3 className="text-lg font-semibold text-form-foreground mb-2">
-          This email already has a plan
-        </h3>
-        <p className="text-sm text-form-muted mb-6">
-          We'll send you a link to access your existing website plan.
+    {retryAfterSeconds > 0 ? (
+      <div className="space-y-3">
+        <Button 
+          disabled
+          className="w-full bg-muted text-muted-foreground cursor-not-allowed"
+        >
+          Resend available in {Math.floor(retryAfterSeconds / 60)}:{String(retryAfterSeconds % 60).padStart(2, '0')}
+        </Button>
+        <p className="text-xs text-form-muted">
+          Didn't receive it? Wait for the timer or check your spam folder.
         </p>
-      </>
+      </div>
     ) : (
-      <>
-        <h3 className="text-lg font-semibold text-form-foreground mb-2">
-          We found an existing plan for this email
-        </h3>
-        <p className="text-sm text-form-muted mb-6">
-          A verification link was previously sent. Would you like us to send a new one?
-        </p>
-      </>
+      <div className="space-y-3">
+        <Button 
+          onClick={() => {
+            setSubmissionState("idle");
+            setRetryAfterSeconds(0);
+          }}
+          className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+        >
+          Request new link
+        </Button>
+      </div>
     )}
     
-    {/* Same buttons for both cases */}
-    <div className="space-y-3">
-      <Button 
-        onClick={handleResendVerification}
-        className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-      >
-        {existingLeadVerified ? "Send access link" : "Resend verification link"}
-      </Button>
-      <Button 
-        variant="ghost"
-        onClick={() => {
-          setSubmissionState("idle");
-          setEmail("");
-          setErrorMessage("");
-          setDebugError(null);
-          setExistingLeadVerified(false);
-        }}
-        className="w-full text-form-muted hover:text-form-foreground"
-      >
-        Use a different email
-      </Button>
-    </div>
+    <Button 
+      variant="ghost"
+      onClick={() => {
+        setSubmissionState("idle");
+        setEmail("");
+        setRetryAfterSeconds(0);
+      }}
+      className="w-full mt-3 text-form-muted hover:text-form-foreground"
+    >
+      Use a different email
+    </Button>
   </div>
-)}
+) : (
 ```
 
 ---
 
-### Technical Flow Diagram
+### Technical Flow
 
 ```text
-User enters existing email
-         |
-         v
-request-verification returns 409 EMAIL_EXISTS
-with details: { existing_lead_id, existing_verified, existing_deleted }
-         |
-         v
-Frontend shows email_exists UI
-         |
-    +----+----+
-    |         |
-Verified   Unverified
-    |         |
-    v         v
-"This email already has a plan"   "We found an existing plan"
-"We'll send access link"          "Would you like a new one?"
-    |         |
-    +----+----+
-         |
-         v
-User clicks "Send access link" / "Resend verification link"
-         |
-         v
-resend-verification → sends email with verify-email link
-         |
-         v
-User clicks email link
-         |
-         v
-verify-email:
-  - Marks verified=true (idempotent)
-  - Mints fresh plan_access_token
-  - Redirects to /plan?lead=...&token=...
-         |
-         v
-User sees their plan (token-gated access satisfied)
+User clicks "Unlock full plan"
+    │
+    ▼
+request-verification:
+    │
+    ├── Rate limit check
+    │
+    ├── Load lead with token fields
+    │       ├── Not found → 404 LEAD_NOT_FOUND
+    │       └── Deleted → 410 LEAD_DELETED
+    │
+    ├── Check if token exists AND not expired:
+    │       │
+    │       └── Active token exists → 429 VERIFICATION_ALREADY_SENT
+    │               │                  (retry_after: seconds until expiry)
+    │               ▼
+    │           Frontend shows countdown UI
+    │           Button disabled until retry_after = 0
+    │
+    ├── No active token (null or expired):
+    │       │
+    │       ▼
+    │   Generate new token
+    │       │
+    │       ▼
+    │   Store token atomically (.is("deleted_at", null).select("id"))
+    │       │
+    │       └── No row returned → TOKEN_STORE_FAILED
+    │
+    └── Send email to [normalizedEmail]
 ```
 
 ---
 
-### Acceptance Criteria
+### Acceptance Tests
 
-| Requirement | Implementation |
-|-------------|----------------|
-| Response shape consistent | Using `jsonError()` with `existing_lead_id`/`existing_verified`/`existing_deleted` in `details` |
-| No direct `/plan` navigation without token | Always use resend → email → verify-email flow which mints fresh token |
-| Different messaging for verified | Verified: "This email already has a plan" / Unverified: "We found an existing plan" |
-| Primary CTA always resend | Both cases use "Resend/Send access link" button |
-| No AI calls | Neither flow triggers AI generation |
+| Test Case | Expected Result |
+|-----------|-----------------|
+| First email request | Token generated, email sent, success state |
+| Immediate second click | 429 VERIFICATION_ALREADY_SENT, countdown UI shown |
+| Wait for countdown to finish, click again | New token generated, new email sent |
+| Token expired, click again | New token generated, new email sent |
+| Check inbox with previous link | Link still valid (not overwritten) |
 
 ---
 
-### Testing After Implementation
+### Key Changes Summary
 
-1. **Unverified email**: Submit email of unverified lead → shows "We found an existing plan" with "Resend verification link"
-2. **Verified email**: Submit email of verified lead → shows "This email already has a plan" with "Send access link"
-3. **Resend flow**: Click resend → receive email → click link → redirected to `/plan` with valid token
-4. **Response shape**: Verify EMAIL_EXISTS response has `existing_lead_id`/`existing_verified` inside `details` object
-5. **Parse verification**: Frontend correctly extracts `details.existing_verified` from error response
+| Change | Implementation |
+|--------|----------------|
+| Check for active token | SELECT before UPDATE, return 429 if token exists and not expired |
+| Atomic token storage | `.is("deleted_at", null).select("id").maybeSingle()` |
+| Countdown UI | New `verification_pending` state with timer display |
+| Email uses normalizedEmail | `to: [normalizedEmail]` instead of `to: [email]` |
 
