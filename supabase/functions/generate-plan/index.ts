@@ -120,26 +120,14 @@ function formatWizardData(data: WizardData): string {
   return lines.join("\n");
 }
 
-const SYSTEM_PROMPT = `You are an expert website strategist and copywriter. You create detailed, actionable website plans based on business information provided by users.
+// Fallback prompts (used when secrets are not set)
+const FALLBACK_SYSTEM_PROMPT = `You are an expert website strategist and copywriter. You create detailed, actionable website plans based on business information provided by users.
 
 Your outputs should be in Markdown format with clear headings and sections.
 Use bold text for emphasis and bullet points for lists.
 Be specific and actionable, not generic.`;
 
-const PREVIEW_PROMPT_TEMPLATE = `Based on the following business information, create a PREVIEW of a website plan.
-This preview should show approximately 30-50% of the full plan content.
-
-Include these sections:
-1. **Summary** - Brief overview of the recommended approach
-2. **Recommended Structure** - Website type and key sections
-3. **Primary Goal & CTA** - Main conversion objective
-
-End with: "Unlock the full plan to see complete copy suggestions, SEO recommendations, and implementation roadmap."
-
-Business Information:
-{wizard_data}`;
-
-const FULL_PROMPT_TEMPLATE = `Based on the following business information, create a COMPLETE website plan.
+const FALLBACK_FULL_PROMPT_TEMPLATE = `Based on the following business information, create a COMPLETE website plan.
 
 Include ALL of these sections with detailed, actionable content:
 
@@ -178,6 +166,37 @@ Explain the two implementation paths:
 
 Business Information:
 {wizard_data}`;
+
+// Helper functions to get prompts with fallback + logging
+function getSystemPrompt(): string {
+  const envPrompt = Deno.env.get("AI_SYSTEM_PROMPT");
+  if (envPrompt && envPrompt.trim().length > 0) {
+    return envPrompt;
+  }
+  console.log(JSON.stringify({ 
+    fn: "generate-plan", 
+    ts: new Date().toISOString(), 
+    step: "prompt_fallback", 
+    status: "info", 
+    message: "AI_SYSTEM_PROMPT not set, using fallback" 
+  }));
+  return FALLBACK_SYSTEM_PROMPT;
+}
+
+function getFullPromptTemplate(): string {
+  const envPrompt = Deno.env.get("AI_PROMPT_OUTPUT_2");
+  if (envPrompt && envPrompt.trim().length > 0) {
+    return envPrompt;
+  }
+  console.log(JSON.stringify({ 
+    fn: "generate-plan", 
+    ts: new Date().toISOString(), 
+    step: "prompt_fallback", 
+    status: "info", 
+    message: "AI_PROMPT_OUTPUT_2 not set, using fallback" 
+  }));
+  return FALLBACK_FULL_PROMPT_TEMPLATE;
+}
 
 async function generateWithOpenAI(systemPrompt: string, userPrompt: string): Promise<string> {
   const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
@@ -373,8 +392,10 @@ serve(async (req: Request): Promise<Response> => {
     log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "generating_full", status: "info", message: "Starting OpenAI generation for full output only" });
 
     // Generate ONLY full output (preview was already generated during wizard CTA)
-    const fullPrompt = FULL_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
-    const fullOutput = await generateWithOpenAI(SYSTEM_PROMPT, fullPrompt);
+    const systemPrompt = getSystemPrompt();
+    const fullPromptTemplate = getFullPromptTemplate();
+    const fullPrompt = fullPromptTemplate.replace("{wizard_data}", formattedWizardData);
+    const fullOutput = await generateWithOpenAI(systemPrompt, fullPrompt);
 
     // Update plan with ONLY full_output (preserve existing preview_output)
     const { error: updateError } = await supabase
