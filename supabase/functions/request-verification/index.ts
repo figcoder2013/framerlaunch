@@ -468,22 +468,77 @@ serve(async (req: Request): Promise<Response> => {
       );
     }
 
+    // Check for existing active token BEFORE generating a new one
+    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "info", message: "Checking for existing active token" });
+
+    const { data: leadWithToken, error: tokenCheckError } = await supabase
+      .from("leads")
+      .select("id, email, verification_token_hash, token_expires_at, deleted_at")
+      .eq("id", leadId)
+      .maybeSingle();
+
+    if (tokenCheckError) {
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "error", message: `Token check failed: ${tokenCheckError.message}`, code: 500 });
+      return jsonError(request_id, 500, { code: "TOKEN_CHECK_FAILED", step: "check_active_token", error: "Failed to check verification status" }, responseHeaders);
+    }
+
+    if (!leadWithToken) {
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "error", message: "Lead not found", code: 404 });
+      return jsonError(request_id, 404, { code: "LEAD_NOT_FOUND", step: "check_active_token", error: "Plan not found" }, responseHeaders);
+    }
+
+    if (leadWithToken.deleted_at) {
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "error", message: "Lead is deleted", code: 410 });
+      return jsonError(request_id, 410, { code: "LEAD_DELETED", step: "check_active_token", error: "This plan has been removed" }, responseHeaders);
+    }
+
+    // Check if token exists and is not expired
+    if (leadWithToken.verification_token_hash && leadWithToken.token_expires_at) {
+      const tokenExpiresAt = new Date(leadWithToken.token_expires_at);
+      const now = new Date();
+      
+      if (tokenExpiresAt > now) {
+        // Active token exists - do NOT generate new one
+        const secondsUntilExpiry = Math.ceil((tokenExpiresAt.getTime() - now.getTime()) / 1000);
+        
+        log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "active_token", status: "error", message: `Active token exists, expires in ${secondsUntilExpiry}s`, code: 429 });
+        
+        return jsonError(
+          request_id,
+          429,
+          { 
+            code: "VERIFICATION_ALREADY_SENT", 
+            step: "active_token", 
+            error: "A verification link was already sent. Please check your inbox.",
+            details: { retry_after: secondsUntilExpiry }
+          },
+          responseHeaders
+        );
+      }
+      // Token is expired - continue to generate new one
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "active_token", status: "info", message: "Previous token expired, generating new one" });
+    }
+
+    // Generate new token
     const rawToken = generateToken();
     const tokenHash = await hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours
 
-    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "save_token", status: "info", message: "Storing verification token" });
-    const { error: updateError } = await supabase
+    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "save_token", status: "info", message: "Storing verification token (atomic)" });
+    const { data: tokenUpdateResult, error: updateError } = await supabase
       .from("leads")
       .update({
         verification_token_hash: tokenHash,
         token_expires_at: expiresAt,
         stage: "verification_sent",
       })
-      .eq("id", leadId);
+      .eq("id", leadId)
+      .is("deleted_at", null)
+      .select("id")
+      .maybeSingle();
 
-    if (updateError) {
-      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "token_store", status: "error", message: `Token storage failed: ${updateError.message}`, code: 500 });
+    if (updateError || !tokenUpdateResult) {
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "token_store", status: "error", message: `Token storage failed: ${updateError?.message || "No row returned"}`, code: 500 });
       return jsonError(
         request_id,
         500,
@@ -528,7 +583,7 @@ serve(async (req: Request): Promise<Response> => {
     log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "send_email", status: "info", message: "Sending verification email via Resend" });
     const { data: emailData, error: emailError } = await resend.emails.send({
       from: `FramerLaunch <${fromEmail}>`,
-      to: [email],
+      to: [normalizedEmail],
       subject: "Your FramerLaunch plan is ready",
       html: emailHtml,
     });

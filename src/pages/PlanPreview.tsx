@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Check, Loader2, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-type SubmissionState = "idle" | "loading" | "success" | "error" | "email_exists";
+type SubmissionState = "idle" | "loading" | "success" | "error" | "email_exists" | "verification_pending";
 
 // Type for structured error data from edge function
 interface ErrorData {
@@ -159,6 +159,7 @@ const PlanPreview = () => {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [debugError, setDebugError] = useState<ErrorData | null>(null);
   const [existingLeadVerified, setExistingLeadVerified] = useState<boolean>(false);
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState<number>(0);
 
   // Check for verify query param (redirected from failed email verification)
   const verifyError = searchParams.get("verify");
@@ -248,6 +249,23 @@ const PlanPreview = () => {
     };
   }, [leadIdFromUrl]);
 
+  // Countdown timer for VERIFICATION_ALREADY_SENT
+  useEffect(() => {
+    if (retryAfterSeconds <= 0) return;
+    
+    const timer = setInterval(() => {
+      setRetryAfterSeconds((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    
+    return () => clearInterval(timer);
+  }, [retryAfterSeconds]);
+
   const isValidEmail = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email.trim());
@@ -296,6 +314,14 @@ const PlanPreview = () => {
           setDebugError(errorData);
         }
         
+        // Handle VERIFICATION_ALREADY_SENT - show countdown UI
+        if (errorData?.code === "VERIFICATION_ALREADY_SENT") {
+          const retryAfter = errorData.details?.retry_after || 60;
+          setRetryAfterSeconds(retryAfter);
+          setSubmissionState("verification_pending");
+          return;
+        }
+
         // Handle EMAIL_EXISTS - show dedicated resend UI instead of error
         if (errorData?.code === "EMAIL_EXISTS") {
           // Track verification status for messaging
@@ -485,6 +511,57 @@ const PlanPreview = () => {
                 We've sent a secure link to <strong>{email}</strong>. Click it to unlock your full website plan.
               </p>
             </div>
+        ) : submissionState === "verification_pending" ? (
+          // Verification Already Sent State
+          <div className="text-center py-4">
+            <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Mail className="w-6 h-6 text-primary" />
+            </div>
+            <h3 className="text-lg font-semibold text-form-foreground mb-2">
+              Verification link already sent
+            </h3>
+            <p className="text-sm text-form-muted mb-6">
+              We already sent a verification link to your inbox. Please check your email (including spam folder).
+            </p>
+            
+            {retryAfterSeconds > 0 ? (
+              <div className="space-y-3">
+                <Button 
+                  disabled
+                  className="w-full bg-muted text-muted-foreground cursor-not-allowed"
+                >
+                  Resend available in {Math.floor(retryAfterSeconds / 60)}:{String(retryAfterSeconds % 60).padStart(2, '0')}
+                </Button>
+                <p className="text-xs text-form-muted">
+                  Didn't receive it? Wait for the timer or check your spam folder.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <Button 
+                  onClick={() => {
+                    setSubmissionState("idle");
+                    setRetryAfterSeconds(0);
+                  }}
+                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  Request new link
+                </Button>
+              </div>
+            )}
+            
+            <Button 
+              variant="ghost"
+              onClick={() => {
+                setSubmissionState("idle");
+                setEmail("");
+                setRetryAfterSeconds(0);
+              }}
+              className="w-full mt-3 text-form-muted hover:text-form-foreground"
+            >
+              Use a different email
+            </Button>
+          </div>
         ) : submissionState === "email_exists" ? (
           // Email Exists State - Resend Options
           <div className="text-center py-4">
