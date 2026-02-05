@@ -1,199 +1,131 @@
 
 
-## Fix: /plan Access Denied Despite Valid Email Verification Link
+## Fix: Verification Email Links Using Wrong Lead ID
 
-### Root Cause
+### Problem
 
-The bug occurs because:
-1. `verify-email` updates `plan_access_token_hash` on a specific plan (by `plan.id`)
-2. `get-plan` fetches the "latest plan" by `lead_id` with `order("created_at", { ascending: false })`
-3. If a new plan is created between verification and access, or if there are multiple plans, they may not match
-4. Additionally, `verify-email` doesn't verify the hash update succeeded before redirecting
+The verification email links are being generated for a different lead than the one shown in the `/preview` URL. This happens because:
 
-### Solution (Option B - Include plan ID in redirect)
+1. `handleSubmit` (line 283) uses: `leadIdFromUrl || localStorage.getItem("preview_lead_id")`
+2. If `leadIdFromUrl` is missing or the localStorage has a stale value from a previous session, the wrong lead ID gets sent to `request-verification`
+3. There's no sync logic on mount to enforce URL lead as the source of truth
 
-This is the more robust approach:
-1. **verify-email**: Include `plan` ID in redirect URL
-2. **get-plan**: Accept optional `plan` param to fetch that exact plan
-3. **get-plan**: Fall back to latest plan if no `plan` param (backwards compatibility)
-4. **verify-email**: Verify atomic update succeeded before redirecting
+### Solution
+
+1. **Hard stop if no URL lead** - The URL `lead` param is the single source of truth
+2. **Sync URL lead to localStorage on mount** - Overwrite any stale localStorage value
+3. **Clear session data if lead mismatch** - Prevent cross-session contamination
+4. **Always use URL lead in API calls** - Never fallback to localStorage for the lead ID
 
 ---
 
-### Files to Modify
+### File to Modify
 
 | File | Action |
 |------|--------|
-| `supabase/functions/verify-email/index.ts` | Add plan ID to redirect URL, verify update atomically |
-| `supabase/functions/get-plan/index.ts` | Accept `plan` param to fetch specific plan, add debug logging |
+| `src/pages/PlanPreview.tsx` | Enforce URL lead as source of truth, sync to localStorage on mount |
 
 ---
 
-### 1. Backend: verify-email/index.ts
+### Implementation
 
-#### A. Update redirect URL to include plan ID (line 188)
-
-**Current:**
-```typescript
-redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}&token=${planAccessToken}`;
-```
-
-**Updated:**
-```typescript
-redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}&plan=${encodeURIComponent(plan.id)}&token=${planAccessToken}`;
-```
-
-#### B. Make plan update atomic with verification (lines 176-180)
-
-**Current:**
-```typescript
-const { error: planUpdateError } = await supabase
-  .from("plans")
-  .update({ plan_access_token_hash: planAccessTokenHash })
-  .eq("id", plan.id);
-```
-
-**Updated:**
-```typescript
-const { data: updatedPlan, error: planUpdateError } = await supabase
-  .from("plans")
-  .update({ plan_access_token_hash: planAccessTokenHash })
-  .eq("id", plan.id)
-  .select("id, plan_access_token_hash")
-  .maybeSingle();
-
-if (planUpdateError || !updatedPlan) {
-  log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_update", status: "error", message: `Failed to store plan access token: ${planUpdateError?.message || "No row returned"}`, code: 500 });
-  redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
-} else if (updatedPlan.plan_access_token_hash !== planAccessTokenHash) {
-  log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_update", status: "error", message: "Plan access token hash mismatch after update", code: 500 });
-  redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
-} else {
-  log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_minted", status: "info", message: `Plan access token minted for plan ${plan.id}` });
-  redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}&plan=${encodeURIComponent(plan.id)}&token=${planAccessToken}`;
-}
-```
-
----
-
-### 2. Backend: get-plan/index.ts
-
-#### A. Extract plan param from URL (after line 77)
+#### A. Add Session Reset Helper (before component, around line 150)
 
 ```typescript
-const planId = url.searchParams.get("plan");
-```
-
-#### B. Add plan ID validation (after token validation, line 95)
-
-```typescript
-// Validate plan ID format if provided
-if (planId && !uuidRegex.test(planId)) {
-  log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "validate_plan", status: "error", message: "Invalid plan ID format", code: 400, duration_ms: Date.now() - startTime });
-  return new Response(JSON.stringify({ error: "Invalid plan ID format" }), {
-    status: 400,
-    headers: responseHeaders,
-  });
-}
-```
-
-#### C. Replace plan fetch logic (lines 138-153)
-
-**Current:**
-```typescript
-const { data: plan, error: planError } = await supabase
-  .from("plans")
-  .select("id, preview_output, full_output, plan_access_token_hash, created_at, updated_at")
-  .eq("lead_id", leadId)
-  .order("created_at", { ascending: false })
-  .limit(1)
-  .single();
-```
-
-**Updated (fetch by plan ID if provided, else latest):**
-```typescript
-let plan;
-let planError;
-
-if (planId) {
-  // Fetch specific plan by ID (ensures we get the exact plan the token was minted for)
-  const result = await supabase
-    .from("plans")
-    .select("id, preview_output, full_output, plan_access_token_hash, created_at, updated_at, lead_id")
-    .eq("id", planId)
-    .maybeSingle();
-  
-  plan = result.data;
-  planError = result.error;
-  
-  // Verify the plan belongs to the lead
-  if (plan && plan.lead_id !== leadId) {
-    log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: planId, step: "plan_ownership", status: "error", message: "Plan does not belong to lead", code: 403, duration_ms: Date.now() - startTime });
-    return new Response(JSON.stringify({ error: "Access denied. Plan does not belong to this lead." }), {
-      status: 403,
-      headers: responseHeaders,
-    });
+// Clear ALL session-related localStorage keys
+const resetSession = () => {
+  localStorage.removeItem("preview_lead_id");
+  localStorage.removeItem("wizard_data");
+  localStorage.removeItem("preview_submission_id");
+  localStorage.removeItem("preview_lead_email");
+  localStorage.removeItem("preview_email");
+  localStorage.removeItem("preview_plan_id");
+  localStorage.removeItem("verification_sent_at");
+  localStorage.removeItem("last_verify_request_id");
+  // Clear any plan_* keys
+  const keysToRemove: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith("plan_")) {
+      keysToRemove.push(key);
+    }
   }
-} else {
-  // Fallback: fetch latest plan for lead (backwards compatibility)
-  const result = await supabase
-    .from("plans")
-    .select("id, preview_output, full_output, plan_access_token_hash, created_at, updated_at")
-    .eq("lead_id", leadId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  keysToRemove.forEach(key => localStorage.removeItem(key));
+};
+```
+
+#### B. Add Mount Effect to Sync URL Lead to localStorage (after line 189)
+
+Insert new useEffect to enforce URL lead as source of truth:
+
+```typescript
+// CRITICAL: URL lead is source of truth - sync to localStorage on mount
+useEffect(() => {
+  if (!leadIdFromUrl) {
+    // No URL lead - this is an invalid state, but don't clear localStorage yet
+    // The UI will show "session expired" error when user tries to submit
+    return;
+  }
   
-  plan = result.data;
-  planError = result.error;
-}
+  const storedLeadId = localStorage.getItem("preview_lead_id");
+  
+  // If localStorage has a different lead, reset session and sync
+  if (storedLeadId && storedLeadId !== leadIdFromUrl) {
+    console.warn(`Lead mismatch: URL=${leadIdFromUrl}, localStorage=${storedLeadId}. Resetting session.`);
+    resetSession();
+  }
+  
+  // Always set localStorage to URL lead
+  localStorage.setItem("preview_lead_id", leadIdFromUrl);
+}, [leadIdFromUrl]);
+```
 
-if (planError) {
-  log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: planId || "latest", step: "fetch_plan", status: "error", message: `Plan fetch error: ${planError.message}`, code: 500, duration_ms: Date.now() - startTime });
-  return new Response(JSON.stringify({ error: "Failed to fetch plan" }), {
-    status: 500,
-    headers: responseHeaders,
-  });
-}
+#### C. Update handleSubmit to Use URL Lead Only (lines 282-289)
 
-if (!plan) {
-  log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: planId || "latest", step: "fetch_plan", status: "error", message: "Plan not found", code: 404, duration_ms: Date.now() - startTime });
-  return new Response(JSON.stringify({ error: "Plan not found" }), {
-    status: 404,
-    headers: responseHeaders,
-  });
+**Current:**
+```typescript
+// Get lead_id from URL or localStorage
+const leadId = leadIdFromUrl || localStorage.getItem("preview_lead_id");
+
+if (!leadId) {
+  setErrorMessage("Session expired. Please complete the wizard again.");
+  setSubmissionState("error");
+  return;
 }
 ```
 
-#### D. Add debug logging for token validation (before line 156)
-
+**Updated:**
 ```typescript
-// Debug: Log token validation details (safe - only hash prefixes, never raw token)
-const storedHashExists = !!plan.plan_access_token_hash;
-const storedHashPrefix = plan.plan_access_token_hash?.substring(0, 8) || "null";
-const providedHashPrefix = tokenHash.substring(0, 8);
+// CRITICAL: Use URL lead_id ONLY (never fallback to localStorage for API calls)
+if (!leadIdFromUrl) {
+  setErrorMessage("Session expired. Please complete the wizard again.");
+  setSubmissionState("error");
+  return;
+}
 
-log({ 
-  fn: "get-plan", 
-  ts: new Date().toISOString(), 
-  request_id: requestId, 
-  lead_id: leadId, 
-  plan_id: plan.id, 
-  step: "token_debug", 
-  status: "info", 
-  message: `Token check: stored_exists=${storedHashExists}, stored_prefix=${storedHashPrefix}, provided_prefix=${providedHashPrefix}, match=${plan.plan_access_token_hash === tokenHash}` 
-});
+const leadId = leadIdFromUrl;
 ```
 
-#### E. Enhance token mismatch error logging (line 157)
+#### D. Update Preview Polling to Prioritize URL Lead (lines 193-194)
+
+**Current:**
+```typescript
+// Try to get lead_id from URL first, then from localStorage
+const leadId = leadIdFromUrl || localStorage.getItem("preview_lead_id");
+```
+
+**Updated:**
+```typescript
+// CRITICAL: URL lead is source of truth - never use localStorage for polling
+const leadId = leadIdFromUrl;
+```
+
+Also update the early return to show an appropriate message:
 
 ```typescript
-if (plan.plan_access_token_hash !== tokenHash) {
-  log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "token_match", status: "error", message: `Token mismatch: stored_prefix=${storedHashPrefix}, provided_prefix=${providedHashPrefix}`, code: 403, duration_ms: Date.now() - startTime });
-  return new Response(JSON.stringify({ error: "Access denied. Invalid access token." }), {
-    status: 403,
-    headers: responseHeaders,
-  });
+if (!leadId) {
+  // No URL lead - stop polling
+  return;
 }
 ```
 
@@ -202,59 +134,48 @@ if (plan.plan_access_token_hash !== tokenHash) {
 ### Technical Flow After Fix
 
 ```text
-verify-email:
+User lands on /preview?lead=abc123
     │
-    ├── Find lead by verification_token_hash
+    ▼
+Mount effect runs:
     │
-    ├── Mark lead as verified
+    ├── leadIdFromUrl = "abc123" (from URL)
     │
-    ├── Fetch latest plan for lead
+    ├── storedLeadId = "xyz789" (stale from localStorage)
     │
-    ├── Generate plan access token, hash it
+    ├── Mismatch detected → resetSession() clears all old data
     │
-    ├── ATOMIC update plan with hash + verify returned
+    └── localStorage.setItem("preview_lead_id", "abc123")
+    
+    │
+    ▼
+User enters email, clicks "Unlock full plan"
+    │
+    ▼
+handleSubmit:
+    │
+    ├── Check: leadIdFromUrl exists? 
     │       │
-    │       └── Mismatch → Redirect without token
+    │       └── No → Show "Session expired" error (HARD STOP)
     │
-    └── Redirect to /plan?lead=<lead>&plan=<plan.id>&token=<raw_token>
-
-
-get-plan:
+    ├── Yes → Use leadIdFromUrl directly (NOT localStorage)
     │
-    ├── Extract lead, plan (optional), token from URL
-    │
-    ├── Validate lead exists and is verified
-    │
-    ├── If plan param provided:
-    │       │
-    │       ├── Fetch that exact plan by ID
-    │       │
-    │       └── Verify it belongs to the lead
-    │
-    ├── Else: Fetch latest plan for lead (fallback)
-    │
-    ├── Hash provided token with SHA-256
-    │
-    ├── Log token debug info (safe prefixes only)
-    │
-    ├── Compare hashed token === plan.plan_access_token_hash
-    │       │
-    │       └── Mismatch → 403 Access Denied
-    │
-    └── Return plan data
+    └── invoke("request-verification", { lead_id: leadIdFromUrl, ... })
+           │
+           ▼
+       Verification email contains correct lead ID
 ```
 
 ---
 
-### Key Fixes
+### Key Changes
 
 | Issue | Fix |
 |-------|-----|
-| Plan mismatch between verify-email and get-plan | Include `plan` ID in redirect URL |
-| get-plan fetches wrong plan | Accept `plan` param to fetch exact plan by ID |
-| Token update not verified | Use atomic `.select().maybeSingle()` to confirm update |
-| No debug info for token mismatch | Add safe logging with hash prefixes |
-| `.single()` vs `.maybeSingle()` | Use `.maybeSingle()` to avoid errors when no rows |
+| Stale localStorage lead used | Sync URL lead to localStorage on mount |
+| Lead mismatch not detected | Compare and reset session if different |
+| Fallback to localStorage for API | Remove fallback, use URL lead only |
+| No hard stop without URL lead | Return error immediately if no URL lead |
 
 ---
 
@@ -262,10 +183,8 @@ get-plan:
 
 | Test | Expected Result |
 |------|-----------------|
-| Click verification link from email | `/plan` loads successfully with plan content |
-| URL contains `?lead=...&plan=...&token=...` | Plan fetched by exact ID, token validated |
-| Token hash matches stored hash | Plan displayed |
-| Token hash mismatch | 403 Access Denied with debug log |
-| Plan ID doesn't belong to lead | 403 Access Denied |
-| Old links without `plan` param | Fall back to latest plan (backwards compatible) |
+| Open /preview?lead=abc123 with stale localStorage | Console shows "Lead mismatch", session reset, localStorage synced |
+| Submit email on /preview?lead=abc123 | request-verification called with lead_id=abc123 |
+| Open /preview without lead param | Preview shows, submit shows "Session expired" |
+| Email verification link contains correct lead | Link goes to /plan?lead=abc123&plan=...&token=... |
 
