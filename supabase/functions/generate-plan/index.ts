@@ -1,13 +1,25 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Vary": "Origin",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-  "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-};
+ // Allowed origins for CORS
+ const ALLOWED_ORIGINS = [
+   "https://www.framerlaunch.com",
+   "https://framerlaunch.com",
+   "https://framerlaunch.lovable.app",
+   Deno.env.get("FRONTEND_URL"),
+ ].filter(Boolean) as string[];
+ 
+ function getCorsHeaders(req: Request): Record<string, string> {
+   const origin = req.headers.get("origin") || "";
+   const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+   return {
+     "Access-Control-Allow-Origin": allowedOrigin,
+     "Vary": "Origin",
+     "Access-Control-Allow-Headers":
+       "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+   };
+ }
 
 interface LogEntry {
   fn: string;
@@ -235,6 +247,7 @@ serve(async (req: Request): Promise<Response> => {
   const startTime = Date.now();
   const requestId = crypto.randomUUID();
 
+   const corsHeaders = getCorsHeaders(req);
   const responseHeaders = {
     ...corsHeaders,
     "Content-Type": "application/json",
