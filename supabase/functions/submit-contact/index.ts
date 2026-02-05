@@ -3,6 +3,18 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 
+// HTML escape utility to prevent XSS in email templates
+function escapeHtml(text: string): string {
+  const htmlEntities: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#x27;',
+  };
+  return text.replace(/[&<>"']/g, (char) => htmlEntities[char] || char);
+}
+
  // Allowed origins for CORS
  const ALLOWED_ORIGINS = [
    "https://www.framerlaunch.com",
@@ -134,16 +146,21 @@ serve(async (req: Request): Promise<Response> => {
     if (adminEmail && resendApiKey && fromEmail) {
       const resend = new Resend(resendApiKey);
       
+      // Sanitize user-provided content to prevent XSS
+      const safeName = escapeHtml(name);
+      const safeEmail = escapeHtml(email);
+      const safeMessage = escapeHtml(message).replace(/\n/g, "<br>");
+      
       await resend.emails.send({
         from: `FramerLaunch <${fromEmail}>`,
         to: [adminEmail],
-        subject: `New Contact: ${name}`,
+        subject: `New Contact: ${safeName}`,
         html: `
           <h2>New Contact Form Submission</h2>
-          <p><strong>Name:</strong> ${name}</p>
-          <p><strong>Email:</strong> ${email}</p>
+          <p><strong>Name:</strong> ${safeName}</p>
+          <p><strong>Email:</strong> ${safeEmail}</p>
           <p><strong>Message:</strong></p>
-          <p>${message.replace(/\n/g, "<br>")}</p>
+          <p>${safeMessage}</p>
         `,
       });
     }
