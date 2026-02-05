@@ -84,13 +84,14 @@ function formatWizardData(data: WizardData): string {
   return lines.join("\n");
 }
 
-const SYSTEM_PROMPT = `You are an expert website strategist and copywriter. You create detailed, actionable website plans based on business information provided by users.
+// Fallback prompts (used when secrets are not set)
+const FALLBACK_SYSTEM_PROMPT = `You are an expert website strategist and copywriter. You create detailed, actionable website plans based on business information provided by users.
 
 Your outputs should be in Markdown format with clear headings and sections.
 Use bold text for emphasis and bullet points for lists.
 Be specific and actionable, not generic.`;
 
-const PREVIEW_PROMPT_TEMPLATE = `Based on the following business information, create a PREVIEW of a website plan.
+const FALLBACK_PREVIEW_PROMPT_TEMPLATE = `Based on the following business information, create a PREVIEW of a website plan.
 This preview should show approximately 30-50% of the full plan content.
 
 Include these sections:
@@ -102,6 +103,37 @@ End with: "Unlock the full plan to see complete copy suggestions, SEO recommenda
 
 Business Information:
 {wizard_data}`;
+
+// Helper functions to get prompts with fallback + logging
+function getSystemPrompt(): string {
+  const envPrompt = Deno.env.get("AI_SYSTEM_PROMPT");
+  if (envPrompt && envPrompt.trim().length > 0) {
+    return envPrompt;
+  }
+  console.log(JSON.stringify({ 
+    fn: "generate-preview", 
+    ts: new Date().toISOString(), 
+    step: "prompt_fallback", 
+    status: "info", 
+    message: "AI_SYSTEM_PROMPT not set, using fallback" 
+  }));
+  return FALLBACK_SYSTEM_PROMPT;
+}
+
+function getPreviewPromptTemplate(): string {
+  const envPrompt = Deno.env.get("AI_PROMPT_OUTPUT_1");
+  if (envPrompt && envPrompt.trim().length > 0) {
+    return envPrompt;
+  }
+  console.log(JSON.stringify({ 
+    fn: "generate-preview", 
+    ts: new Date().toISOString(), 
+    step: "prompt_fallback", 
+    status: "info", 
+    message: "AI_PROMPT_OUTPUT_1 not set, using fallback" 
+  }));
+  return FALLBACK_PREVIEW_PROMPT_TEMPLATE;
+}
 
 async function generateWithOpenAI(systemPrompt: string, userPrompt: string): Promise<string> {
   const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
@@ -320,9 +352,11 @@ serve(async (req: Request): Promise<Response> => {
     // 4. Generate preview output with OpenAI
     const wizardData = body.wizard_data as WizardData;
     const formattedWizardData = formatWizardData(wizardData);
-    const previewPrompt = PREVIEW_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
     
-    const previewOutput = await generateWithOpenAI(SYSTEM_PROMPT, previewPrompt);
+    const systemPrompt = getSystemPrompt();
+    const previewPromptTemplate = getPreviewPromptTemplate();
+    const previewPrompt = previewPromptTemplate.replace("{wizard_data}", formattedWizardData);
+    const previewOutput = await generateWithOpenAI(systemPrompt, previewPrompt);
 
     // 5. Update plan with generated preview_output
     const { error: finalUpdateError } = await supabase
