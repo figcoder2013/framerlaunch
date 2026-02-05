@@ -418,8 +418,11 @@ const PlanPreview = () => {
   };
 
   const handleResendVerification = async () => {
+    console.log("handleResendVerification START", { existingLeadId, email });
+    
     // Validate that we have an existing lead ID
     if (!existingLeadId) {
+      console.log("handleResendVerification ABORT - missing existingLeadId");
       setErrorMessage("Unable to resend: missing lead reference. Please try a different email or refresh the page.");
       setSubmissionState("error");
       return;
@@ -431,6 +434,8 @@ const PlanPreview = () => {
 
     try {
       const normalizedEmail = email.trim().toLowerCase();
+      
+      console.log("Invoking resend-verification", { lead_id: existingLeadId, email: normalizedEmail });
       
       const { data, error } = await supabase.functions.invoke("resend-verification", {
         body: { 
@@ -654,27 +659,41 @@ const PlanPreview = () => {
               </>
             )}
             
-            {/* DEV-only debug panel */}
-            {import.meta.env.DEV && debugError && (
+            {/* DEV-only debug panel - always show state info for debugging */}
+            {import.meta.env.DEV && (
               <div className="mb-4 p-3 bg-muted/50 border border-muted rounded-lg text-xs font-mono text-left">
-                <p className="font-semibold text-muted-foreground mb-2">Debug Info:</p>
+                <p className="font-semibold text-muted-foreground mb-2">Debug State:</p>
                 <div className="space-y-1 text-muted-foreground">
-                  {debugError.request_id && <p><span className="font-medium">request_id:</span> {debugError.request_id}</p>}
-                  {debugError.code && <p><span className="font-medium">code:</span> {debugError.code}</p>}
-                  {debugError.step && <p><span className="font-medium">step:</span> {debugError.step}</p>}
-                  {debugError.error && <p><span className="font-medium">error:</span> {debugError.error}</p>}
+                  <p><span className="font-medium">submissionState:</span> {submissionState}</p>
+                  <p><span className="font-medium">existingLeadId:</span> {existingLeadId || "(null)"}</p>
+                  <p><span className="font-medium">existingLeadVerified:</span> {String(existingLeadVerified)}</p>
+                  <p><span className="font-medium">email:</span> {email || "(empty)"}</p>
                 </div>
+                {debugError && (
+                  <div className="mt-2 pt-2 border-t border-muted space-y-1 text-muted-foreground">
+                    <p className="font-semibold">Error Details:</p>
+                    {debugError.request_id && <p><span className="font-medium">request_id:</span> {debugError.request_id}</p>}
+                    {debugError.code && <p><span className="font-medium">code:</span> {debugError.code}</p>}
+                    {debugError.step && <p><span className="font-medium">step:</span> {debugError.step}</p>}
+                    {debugError.error && <p><span className="font-medium">error:</span> {debugError.error}</p>}
+                  </div>
+                )}
               </div>
             )}
             
             <div className="space-y-3">
               <Button 
-                onClick={handleResendVerification}
+                type="button"
+                onClick={() => {
+                  console.log("EMAIL_EXISTS CTA clicked");
+                  handleResendVerification();
+                }}
                 className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {existingLeadVerified ? "Send access link" : "Resend verification link"}
               </Button>
               <Button 
+                type="button"
                 variant="ghost"
                 onClick={() => {
                   setSubmissionState("idle");
