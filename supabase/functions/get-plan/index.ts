@@ -74,6 +74,7 @@ serve(async (req: Request): Promise<Response> => {
   try {
     const url = new URL(req.url);
     const leadId = url.searchParams.get("lead");
+    const planId = url.searchParams.get("plan");
     const token = url.searchParams.get("token");
 
     // Validate lead UUID format
@@ -90,6 +91,15 @@ serve(async (req: Request): Promise<Response> => {
       log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "validate_token", status: "error", message: "Invalid or missing access token", code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Access denied. Please use the link from your verification email." }), {
         status: 403,
+        headers: responseHeaders,
+      });
+    }
+
+    // Validate plan ID format if provided
+    if (planId && !uuidRegex.test(planId)) {
+      log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "validate_plan", status: "error", message: "Invalid plan ID format", code: 400, duration_ms: Date.now() - startTime });
+      return new Response(JSON.stringify({ error: "Invalid plan ID format" }), {
+        status: 400,
         headers: responseHeaders,
       });
     }
@@ -135,26 +145,78 @@ serve(async (req: Request): Promise<Response> => {
     // Hash the provided token
     const tokenHash = await hashToken(token);
 
-    // Fetch latest plan for lead with matching token hash
-    const { data: plan, error: planError } = await supabase
-      .from("plans")
-      .select("id, preview_output, full_output, plan_access_token_hash, created_at, updated_at")
-      .eq("lead_id", leadId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .single();
+    // Fetch plan - by ID if provided, else latest for lead
+    let plan;
+    let planError;
 
-    if (planError || !plan) {
-      log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "fetch_plan", status: "error", message: "Plan not found", code: 404, duration_ms: Date.now() - startTime });
+    if (planId) {
+      // Fetch specific plan by ID (ensures we get the exact plan the token was minted for)
+      const result = await supabase
+        .from("plans")
+        .select("id, preview_output, full_output, plan_access_token_hash, created_at, updated_at, lead_id")
+        .eq("id", planId)
+        .maybeSingle();
+      
+      plan = result.data;
+      planError = result.error;
+      
+      // Verify the plan belongs to the lead
+      if (plan && plan.lead_id !== leadId) {
+        log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: planId, step: "plan_ownership", status: "error", message: "Plan does not belong to lead", code: 403, duration_ms: Date.now() - startTime });
+        return new Response(JSON.stringify({ error: "Access denied. Plan does not belong to this lead." }), {
+          status: 403,
+          headers: responseHeaders,
+        });
+      }
+    } else {
+      // Fallback: fetch latest plan for lead (backwards compatibility)
+      const result = await supabase
+        .from("plans")
+        .select("id, preview_output, full_output, plan_access_token_hash, created_at, updated_at")
+        .eq("lead_id", leadId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      
+      plan = result.data;
+      planError = result.error;
+    }
+
+    if (planError) {
+      log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: planId || "latest", step: "fetch_plan", status: "error", message: `Plan fetch error: ${planError.message}`, code: 500, duration_ms: Date.now() - startTime });
+      return new Response(JSON.stringify({ error: "Failed to fetch plan" }), {
+        status: 500,
+        headers: responseHeaders,
+      });
+    }
+
+    if (!plan) {
+      log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: planId || "latest", step: "fetch_plan", status: "error", message: "Plan not found", code: 404, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Plan not found" }), {
         status: 404,
         headers: responseHeaders,
       });
     }
 
+    // Debug: Log token validation details (safe - only hash prefixes, never raw token)
+    const storedHashExists = !!plan.plan_access_token_hash;
+    const storedHashPrefix = plan.plan_access_token_hash?.substring(0, 8) || "null";
+    const providedHashPrefix = tokenHash.substring(0, 8);
+
+    log({ 
+      fn: "get-plan", 
+      ts: new Date().toISOString(), 
+      request_id: requestId, 
+      lead_id: leadId, 
+      plan_id: plan.id, 
+      step: "token_debug", 
+      status: "info", 
+      message: `Token check: stored_exists=${storedHashExists}, stored_prefix=${storedHashPrefix}, provided_prefix=${providedHashPrefix}, match=${plan.plan_access_token_hash === tokenHash}` 
+    });
+
     // Validate token hash matches
     if (plan.plan_access_token_hash !== tokenHash) {
-      log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "token_match", status: "error", message: "Invalid access token", code: 403, duration_ms: Date.now() - startTime });
+      log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "token_match", status: "error", message: `Token mismatch: stored_prefix=${storedHashPrefix}, provided_prefix=${providedHashPrefix}`, code: 403, duration_ms: Date.now() - startTime });
       return new Response(JSON.stringify({ error: "Access denied. Invalid access token." }), {
         status: 403,
         headers: responseHeaders,
