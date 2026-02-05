@@ -107,7 +107,7 @@ serve(async (req: Request): Promise<Response> => {
 
   if (req.method !== "POST") {
     return new Response(
-      JSON.stringify({ error: "Method not allowed" }),
+      JSON.stringify({ error: "Method not allowed", code: "METHOD_NOT_ALLOWED", step: "request" }),
       { status: 405, headers: responseHeaders }
     );
   }
@@ -120,20 +120,48 @@ serve(async (req: Request): Promise<Response> => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Initialize Resend
+    // Validate required secrets
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const appUrl = Deno.env.get("APP_URL");
     const rawFromEmail = Deno.env.get("RESEND_FROM_EMAIL");
-    const fromEmail = rawFromEmail?.trim() || "hello@framerlaunch.com";
 
-    // Validate from email format (basic check)
-    const isValidFromEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
-    const sanitizedFromEmail = isValidFromEmail ? fromEmail : "hello@framerlaunch.com";
-
-    if (!resendApiKey || !appUrl) {
-      log({ fn: "request-verification", ts: new Date().toISOString(), step: "config", status: "error", message: "Missing required environment variables", code: 500 });
+    // Validate RESEND_API_KEY
+    if (!resendApiKey || resendApiKey.trim() === "") {
+      log({ fn: "request-verification", ts: new Date().toISOString(), step: "init_resend", status: "error", message: "Missing RESEND_API_KEY", code: 500 });
       return new Response(
-        JSON.stringify({ error: "Server configuration error" }),
+        JSON.stringify({
+          error: "Email service not configured",
+          code: "MISSING_RESEND_KEY",
+          step: "init_resend"
+        }),
+        { status: 500, headers: responseHeaders }
+      );
+    }
+
+    // Validate APP_URL
+    if (!appUrl || appUrl.trim() === "") {
+      log({ fn: "request-verification", ts: new Date().toISOString(), step: "init_config", status: "error", message: "Missing APP_URL", code: 500 });
+      return new Response(
+        JSON.stringify({
+          error: "Application URL not configured",
+          code: "MISSING_APP_URL",
+          step: "init_config"
+        }),
+        { status: 500, headers: responseHeaders }
+      );
+    }
+
+    // Validate RESEND_FROM_EMAIL - required, no fallback
+    const fromEmail = rawFromEmail?.trim() || "";
+    const isValidFromEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
+    if (!isValidFromEmail) {
+      log({ fn: "request-verification", ts: new Date().toISOString(), step: "init_from_email", status: "error", message: "Missing or invalid RESEND_FROM_EMAIL", code: 500 });
+      return new Response(
+        JSON.stringify({
+          error: "Sender email not configured",
+          code: "MISSING_FROM_EMAIL",
+          step: "init_from_email"
+        }),
         { status: 500, headers: responseHeaders }
       );
     }
@@ -195,7 +223,7 @@ serve(async (req: Request): Promise<Response> => {
       if (updateLeadError) {
         log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "lead_update", status: "error", message: `Lead update failed: ${updateLeadError.message}`, code: 500 });
         return new Response(
-          JSON.stringify({ error: "Failed to process request" }),
+          JSON.stringify({ error: "Failed to process request", code: "LEAD_UPDATE_FAILED", step: "lead_update" }),
           { status: 500, headers: responseHeaders }
         );
       }
@@ -228,7 +256,7 @@ serve(async (req: Request): Promise<Response> => {
       if (leadError) {
         log({ fn: "request-verification", ts: new Date().toISOString(), step: "lead_upsert", status: "error", message: "Database operation failed", code: 500 });
         return new Response(
-          JSON.stringify({ error: "Failed to process request" }),
+          JSON.stringify({ error: "Failed to process request", code: "LEAD_UPSERT_FAILED", step: "lead_upsert" }),
           { status: 500, headers: responseHeaders }
         );
       }
@@ -248,7 +276,7 @@ serve(async (req: Request): Promise<Response> => {
       if (submissionError) {
         log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "submission_insert", status: "error", message: "Submission creation failed", code: 500 });
         return new Response(
-          JSON.stringify({ error: "Failed to process request" }),
+          JSON.stringify({ error: "Failed to process request", code: "SUBMISSION_FAILED", step: "submission_insert" }),
           { status: 500, headers: responseHeaders }
         );
       }
@@ -269,7 +297,7 @@ serve(async (req: Request): Promise<Response> => {
       if (planError) {
         log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "plan_insert", status: "error", message: "Plan creation failed", code: 500 });
         return new Response(
-          JSON.stringify({ error: "Failed to process request" }),
+          JSON.stringify({ error: "Failed to process request", code: "PLAN_FAILED", step: "plan_insert" }),
           { status: 500, headers: responseHeaders }
         );
       }
@@ -278,7 +306,7 @@ serve(async (req: Request): Promise<Response> => {
       // Neither schema matched
       log({ fn: "request-verification", ts: new Date().toISOString(), step: "validation", status: "error", message: "Invalid request data", code: 400 });
       return new Response(
-        JSON.stringify({ error: "Invalid request data" }),
+        JSON.stringify({ error: "Invalid request data", code: "VALIDATION_FAILED", step: "validation" }),
         { status: 400, headers: responseHeaders }
       );
     }
@@ -300,7 +328,7 @@ serve(async (req: Request): Promise<Response> => {
     if (updateError) {
       log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "token_store", status: "error", message: "Token storage failed", code: 500 });
       return new Response(
-        JSON.stringify({ error: "Failed to process request" }),
+        JSON.stringify({ error: "Failed to process request", code: "TOKEN_STORE_FAILED", step: "token_store" }),
         { status: 500, headers: responseHeaders }
       );
     }
@@ -345,14 +373,14 @@ serve(async (req: Request): Promise<Response> => {
     `;
 
     const { error: emailError } = await resend.emails.send({
-      from: `FramerLaunch <${sanitizedFromEmail}>`,
+      from: `FramerLaunch <${fromEmail}>`,
       to: [email],
       subject: "Your FramerLaunch plan is ready",
       html: emailHtml,
     });
 
     if (emailError) {
-      const errorDetails = emailError as { message?: string; statusCode?: number };
+      const errorDetails = emailError as { message?: string; statusCode?: number; name?: string };
       log({
         fn: "request-verification",
         ts: new Date().toISOString(),
@@ -363,7 +391,15 @@ serve(async (req: Request): Promise<Response> => {
         code: errorDetails.statusCode || 500
       });
       return new Response(
-        JSON.stringify({ error: "Failed to send verification email" }),
+        JSON.stringify({
+          error: "Failed to send verification email",
+          code: "EMAIL_SEND_FAILED",
+          step: "send_email",
+          details: {
+            provider_status: errorDetails.statusCode,
+            provider_error: errorDetails.message || "Unknown error"
+          }
+        }),
         { status: 500, headers: responseHeaders }
       );
     }
@@ -379,7 +415,7 @@ serve(async (req: Request): Promise<Response> => {
   } catch (error) {
     log({ fn: "request-verification", ts: new Date().toISOString(), step: "unhandled", status: "error", message: "Request processing failed", code: 500 });
     return new Response(
-      JSON.stringify({ error: "Internal server error" }),
+      JSON.stringify({ error: "Internal server error", code: "UNHANDLED_ERROR", step: "unhandled" }),
       { status: 500, headers: responseHeaders }
     );
   }
