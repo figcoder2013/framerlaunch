@@ -14,7 +14,14 @@ interface ErrorData {
   code?: string;
   step?: string;
   error?: string;
-  details?: { provider_status?: number; provider_error?: string };
+  details?: { 
+    provider_status?: number; 
+    provider_error?: string;
+    existing_lead_id?: string;
+    existing_verified?: boolean;
+    existing_deleted?: boolean;
+    retry_after?: number;
+  };
 }
 
 // Extract structured error from various sources (robust FunctionsHttpError parsing)
@@ -151,6 +158,7 @@ const PlanPreview = () => {
   const [previewContent, setPreviewContent] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [debugError, setDebugError] = useState<ErrorData | null>(null);
+  const [existingLeadVerified, setExistingLeadVerified] = useState<boolean>(false);
 
   // Check for verify query param (redirected from failed email verification)
   const verifyError = searchParams.get("verify");
@@ -290,6 +298,12 @@ const PlanPreview = () => {
         
         // Handle EMAIL_EXISTS - show dedicated resend UI instead of error
         if (errorData?.code === "EMAIL_EXISTS") {
+          // Track verification status for messaging
+          if (errorData.details?.existing_verified === true) {
+            setExistingLeadVerified(true);
+          } else {
+            setExistingLeadVerified(false);
+          }
           setSubmissionState("email_exists");
           return;
         }
@@ -477,12 +491,26 @@ const PlanPreview = () => {
             <div className="w-12 h-12 bg-warning/20 rounded-full flex items-center justify-center mx-auto mb-4">
               <Mail className="w-6 h-6 text-warning" />
             </div>
-            <h3 className="text-lg font-semibold text-form-foreground mb-2">
-              We found an existing plan for this email
-            </h3>
-            <p className="text-sm text-form-muted mb-6">
-              A verification link was previously sent. Would you like us to send a new one?
-            </p>
+            
+            {existingLeadVerified ? (
+              <>
+                <h3 className="text-lg font-semibold text-form-foreground mb-2">
+                  This email already has a plan
+                </h3>
+                <p className="text-sm text-form-muted mb-6">
+                  We'll send you a link to access your existing website plan.
+                </p>
+              </>
+            ) : (
+              <>
+                <h3 className="text-lg font-semibold text-form-foreground mb-2">
+                  We found an existing plan for this email
+                </h3>
+                <p className="text-sm text-form-muted mb-6">
+                  A verification link was previously sent. Would you like us to send a new one?
+                </p>
+              </>
+            )}
             
             {/* DEV-only debug panel */}
             {import.meta.env.DEV && debugError && (
@@ -502,7 +530,7 @@ const PlanPreview = () => {
                 onClick={handleResendVerification}
                 className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
               >
-                Resend verification link
+                {existingLeadVerified ? "Send access link" : "Resend verification link"}
               </Button>
               <Button 
                 variant="ghost"
@@ -511,6 +539,7 @@ const PlanPreview = () => {
                   setEmail("");
                   setErrorMessage("");
                   setDebugError(null);
+                  setExistingLeadVerified(false);
                 }}
                 className="w-full text-form-muted hover:text-form-foreground"
               >

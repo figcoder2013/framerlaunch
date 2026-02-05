@@ -309,17 +309,29 @@ serve(async (req: Request): Promise<Response> => {
       log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "email_conflict_check", status: "info", message: "Checking for email conflicts" });
       const { data: existingLead } = await supabase
         .from("leads")
-        .select("id")
+        .select("id, verified, verified_at, deleted_at")
         .eq("email", email)
         .neq("id", leadId)
         .maybeSingle();
 
       if (existingLead) {
-        log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "email_conflict", status: "error", message: `Email already exists in lead ${existingLead.id}`, code: 409 });
+        const isVerified = existingLead.verified === true || existingLead.verified_at !== null;
+        const isDeleted = existingLead.deleted_at !== null;
+        
+        log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "email_conflict", status: "error", message: `Email exists in lead ${existingLead.id}, verified: ${isVerified}, deleted: ${isDeleted}`, code: 409 });
         return jsonError(
           request_id,
           409,
-          { code: "EMAIL_EXISTS", step: "email_conflict", error: "This email is already associated with another plan" },
+          { 
+            code: "EMAIL_EXISTS", 
+            step: "email_conflict", 
+            error: "This email is already associated with another plan",
+            details: {
+              existing_lead_id: existingLead.id,
+              existing_verified: isVerified,
+              existing_deleted: isDeleted,
+            }
+          },
           responseHeaders
         );
       }
