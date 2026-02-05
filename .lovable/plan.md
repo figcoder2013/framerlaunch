@@ -1,327 +1,215 @@
 
-
-## Fix: Email Verification Error Handling & Provider Diagnostics (Revised)
-
-### Changes from Original Plan
-
-| Requirement | Original | Revised |
-|-------------|----------|---------|
-| Sender email fallback | Fallback to `hello@framerlaunch.com` | **No fallback** - return `MISSING_FROM_EMAIL` error |
-| FunctionsHttpError parsing | Direct `error.context.json()` | **Robust parsing** with multiple fallback strategies |
+Goal: Stop the generic “Failed to send verification email” and instead surface the real backend failure (code/step/error/details) deterministically, for every failure path in `request-verification`, plus add request tracing and a temporary DEV-only debug panel on `/preview`.
 
 ---
 
-### Files to Modify
+## What I found in the current code
 
-| File | Changes |
-|------|---------|
-| `supabase/functions/request-verification/index.ts` | Add structured error responses, require `RESEND_FROM_EMAIL` secret |
-| `src/pages/PlanPreview.tsx` | Robust FunctionsHttpError parsing, display step-specific errors |
+### Backend (`supabase/functions/request-verification/index.ts`)
+- Many error responses already include `{ error, code, step }`, but:
+  - They do **not** consistently include `ok: false` and a consistent shape across *every* failure path (per your requirement).
+  - `EMAIL_EXISTS` returns `{ error, code }` **without** `step` and without `ok: false`.
+  - No `request_id` is generated, logged, or returned/attached to headers.
+  - There is a log line that includes the **full verification link including the raw token**:
+    - `step: "link_generated"` logs `Verification link: ...?token=...` (this must be removed; tokens should never be logged).
+  - Resend send result is only destructuring `{ error }`, so we are not logging provider message id on success.
 
----
-
-### Backend Changes (`request-verification/index.ts`)
-
-#### 1. Replace Current Config Validation (lines 123-139)
-
-**Current code:**
-```typescript
-const resendApiKey = Deno.env.get("RESEND_API_KEY");
-const appUrl = Deno.env.get("APP_URL");
-const rawFromEmail = Deno.env.get("RESEND_FROM_EMAIL");
-const fromEmail = rawFromEmail?.trim() || "hello@framerlaunch.com";
-
-// Validate from email format (basic check)
-const isValidFromEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
-const sanitizedFromEmail = isValidFromEmail ? fromEmail : "hello@framerlaunch.com";
-
-if (!resendApiKey || !appUrl) {
-  log({ fn: "request-verification", ts: new Date().toISOString(), step: "config", status: "error", message: "Missing required environment variables", code: 500 });
-  return new Response(
-    JSON.stringify({ error: "Server configuration error" }),
-    { status: 500, headers: responseHeaders }
-  );
-}
-```
-
-**Replace with:**
-```typescript
-const resendApiKey = Deno.env.get("RESEND_API_KEY");
-const appUrl = Deno.env.get("APP_URL");
-const rawFromEmail = Deno.env.get("RESEND_FROM_EMAIL");
-
-// Validate RESEND_API_KEY
-if (!resendApiKey || resendApiKey.trim() === "") {
-  log({ fn: "request-verification", ts: new Date().toISOString(), step: "init_resend", status: "error", message: "Missing RESEND_API_KEY", code: 500 });
-  return new Response(
-    JSON.stringify({
-      error: "Email service not configured",
-      code: "MISSING_RESEND_KEY",
-      step: "init_resend"
-    }),
-    { status: 500, headers: responseHeaders }
-  );
-}
-
-// Validate APP_URL
-if (!appUrl || appUrl.trim() === "") {
-  log({ fn: "request-verification", ts: new Date().toISOString(), step: "init_config", status: "error", message: "Missing APP_URL", code: 500 });
-  return new Response(
-    JSON.stringify({
-      error: "Application URL not configured",
-      code: "MISSING_APP_URL",
-      step: "init_config"
-    }),
-    { status: 500, headers: responseHeaders }
-  );
-}
-
-// Validate RESEND_FROM_EMAIL - required, no fallback
-const fromEmail = rawFromEmail?.trim() || "";
-const isValidFromEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
-if (!isValidFromEmail) {
-  log({ fn: "request-verification", ts: new Date().toISOString(), step: "init_from_email", status: "error", message: "Missing or invalid RESEND_FROM_EMAIL", code: 500 });
-  return new Response(
-    JSON.stringify({
-      error: "Sender email not configured",
-      code: "MISSING_FROM_EMAIL",
-      step: "init_from_email"
-    }),
-    { status: 500, headers: responseHeaders }
-  );
-}
-```
-
-#### 2. Update Email Send Error Response (lines 354-369)
-
-**Current code:**
-```typescript
-if (emailError) {
-  const errorDetails = emailError as { message?: string; statusCode?: number };
-  log({...});
-  return new Response(
-    JSON.stringify({ error: "Failed to send verification email" }),
-    { status: 500, headers: responseHeaders }
-  );
-}
-```
-
-**Replace with:**
-```typescript
-if (emailError) {
-  const errorDetails = emailError as { message?: string; statusCode?: number; name?: string };
-  log({
-    fn: "request-verification",
-    ts: new Date().toISOString(),
-    lead_id: leadId,
-    step: "send_email",
-    status: "error",
-    message: `Resend error: ${errorDetails.message || "Unknown error"}`,
-    code: errorDetails.statusCode || 500
-  });
-  return new Response(
-    JSON.stringify({
-      error: "Failed to send verification email",
-      code: "EMAIL_SEND_FAILED",
-      step: "send_email",
-      details: {
-        provider_status: errorDetails.statusCode,
-        provider_error: errorDetails.message || "Unknown error"
-      }
-    }),
-    { status: 500, headers: responseHeaders }
-  );
-}
-```
-
-#### 3. Update All Other Error Responses
-
-Add `code` and `step` fields to remaining error responses:
-
-| Location | Step | Code |
-|----------|------|------|
-| Lead update failed (line 195-201) | `lead_update` | `LEAD_UPDATE_FAILED` |
-| Legacy lead upsert failed (line 228-233) | `lead_upsert` | `LEAD_UPSERT_FAILED` |
-| Submission insert failed (line 248-253) | `submission_insert` | `SUBMISSION_FAILED` |
-| Plan insert failed (line 269-274) | `plan_insert` | `PLAN_FAILED` |
-| Token storage failed (line 300-305) | `token_store` | `TOKEN_STORE_FAILED` |
-| Validation failed (line 278-283) | `validation` | `VALIDATION_FAILED` |
+### Frontend (`src/pages/PlanPreview.tsx`)
+- There is already an `extractErrorData()` helper, but you’re still seeing the generic message, which implies:
+  - The invoke error body is not being parsed successfully (common because `FunctionsHttpError.context` varies by runtime), OR
+  - The backend isn’t returning the consistent JSON shape you require, OR
+  - The parsing is failing silently and we fall back to generic.
+- There is no DEV-only “raw debug panel” yet.
 
 ---
 
-### Frontend Changes (`PlanPreview.tsx`)
+## Implementation plan
 
-#### Replace Error Handling in handleSubmit (lines 163-196)
+### A) Backend: make all failures return a single deterministic JSON shape
 
-**Current code:**
-```typescript
-if (error) {
-  console.error("Edge function error:", error);
-  setErrorMessage("Failed to send verification email. Please try again.");
-  setSubmissionState("error");
-  return;
-}
+#### A1. Introduce a request_id and include it everywhere
+- At the very top of the request handler (immediately after method/CORS checks), generate:
+  - `const request_id = crypto.randomUUID();`
+- Add to every structured log entry:
+  - `request_id`
+- Add to every response:
+  - Response header: `x-request-id: <request_id>`
+  - JSON body: include `request_id` either as a top-level field or inside `details` (I will use top-level `request_id` so it’s easy to display in the UI debug panel).
 
-// Check for specific error codes
-if (data?.code === "EMAIL_EXISTS") {
-  setErrorMessage("...");
-  setSubmissionState("error");
-  return;
-}
-
-if (data?.ok) {
-  // success...
-} else {
-  setErrorMessage(data?.error || "Something went wrong. Please try again.");
-  setSubmissionState("error");
-}
-```
-
-**Replace with robust parsing:**
-```typescript
-// Define error data type
-interface ErrorData {
-  code?: string;
-  step?: string;
-  error?: string;
-  details?: { provider_status?: number; provider_error?: string };
-}
-
-// Extract structured error from various sources
-const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
-  if (!error) return null;
-  
-  try {
-    // Strategy 1: error.context is Response object (FunctionsHttpError)
-    if (typeof error === 'object' && 'context' in error) {
-      const ctx = (error as { context: unknown }).context;
-      if (ctx instanceof Response) {
-        return await ctx.json();
-      }
-      // Strategy 2: context has json method
-      if (ctx && typeof ctx === 'object' && 'json' in ctx && typeof (ctx as { json: unknown }).json === 'function') {
-        return await (ctx as { json: () => Promise<ErrorData> }).json();
-      }
-    }
-    
-    // Strategy 3: error is already an object with code/step
-    if (typeof error === 'object' && ('code' in error || 'step' in error)) {
-      return error as ErrorData;
-    }
-    
-    // Strategy 4: error has message that might be JSON
-    if (typeof error === 'object' && 'message' in error) {
-      const msg = (error as { message: string }).message;
-      if (msg.startsWith('{')) {
-        return JSON.parse(msg);
-      }
-    }
-  } catch {
-    // Parsing failed, return null
-  }
-  
-  return null;
-};
-
-// In handleSubmit, after the invoke call:
-if (error) {
-  console.error("Edge function error:", error);
-  
-  const errorData = await extractErrorData(error);
-  
-  // Handle specific error codes
-  if (errorData?.code === "EMAIL_EXISTS") {
-    setErrorMessage(
-      "This email is already associated with an existing plan. Please check your inbox for a previous verification link, or use a different email."
-    );
-    setSubmissionState("error");
-    return;
-  }
-  
-  // Show structured error with step info for debugging
-  if (errorData?.code && errorData?.step) {
-    setErrorMessage(
-      `Email failed at: ${errorData.step} (${errorData.code}). Please try again later.`
-    );
-    setSubmissionState("error");
-    return;
-  }
-  
-  // Fallback to generic error
-  setErrorMessage("Failed to send verification email. Please try again.");
-  setSubmissionState("error");
-  return;
-}
-
-// Success case - check for ok flag
-if (data?.ok) {
-  setSubmissionState("success");
-  localStorage.removeItem("wizard_data");
-  if (data.lead_id) {
-    localStorage.setItem("preview_lead_id", data.lead_id);
-  }
-} else {
-  // Unexpected response shape
-  setErrorMessage(data?.error || "Something went wrong. Please try again.");
-  setSubmissionState("error");
+#### A2. Add response helpers to guarantee consistency
+Create small internal helpers in the function (no external imports), e.g.:
+- `jsonError(status, { code, step, error, details? })` returns:
+```json
+{
+  "ok": false,
+  "request_id": "...",
+  "code": "…",
+  "step": "…",
+  "error": "…",
+  "details": { ... }
 }
 ```
-
----
-
-### Expected Error Responses After Fix
-
-| Scenario | HTTP Status | Error Code | Step |
-|----------|-------------|------------|------|
-| Missing `RESEND_API_KEY` | 500 | `MISSING_RESEND_KEY` | `init_resend` |
-| Missing `APP_URL` | 500 | `MISSING_APP_URL` | `init_config` |
-| Missing/invalid `RESEND_FROM_EMAIL` | 500 | `MISSING_FROM_EMAIL` | `init_from_email` |
-| Email already exists | 409 | `EMAIL_EXISTS` | `email_conflict` |
-| Resend API failure | 500 | `EMAIL_SEND_FAILED` | `send_email` |
-| Lead update failed | 500 | `LEAD_UPDATE_FAILED` | `lead_update` |
-| Token storage failed | 500 | `TOKEN_STORE_FAILED` | `token_store` |
-
----
-
-### Robust Error Parsing Strategies
-
-The frontend now tries multiple approaches to extract error data:
-
-```text
-Strategy 1: error.context is Response → await context.json()
-     ↓ (fail)
-Strategy 2: error.context has json() method → await context.json()
-     ↓ (fail)
-Strategy 3: error already has code/step properties → use directly
-     ↓ (fail)
-Strategy 4: error.message is JSON string → JSON.parse()
-     ↓ (fail)
-Return null → show generic error
+- `jsonOk({ lead_id })` returns:
+```json
+{ "ok": true, "request_id": "...", "lead_id": "..." }
 ```
+This ensures we never accidentally return “generic” bodies again.
 
-This handles:
-- Standard `FunctionsHttpError` with Response context
-- Alternative context shapes (Deno vs browser differences)
-- Direct error objects
-- Stringified JSON errors
+#### A3. Ensure every failure path uses `jsonError`
+Update all current early returns to match the exact required shape:
+- `METHOD_NOT_ALLOWED / request`
+- `VALIDATION_FAILED / validation`
+- `MISSING_RESEND_KEY / init_resend`
+- `MISSING_APP_URL / init_config`
+- `MISSING_FROM_EMAIL / init_from_email`
+- `EMAIL_EXISTS / email_conflict`
+- `RATE_LIMIT_EXCEEDED / rate_limit`
+- `LEAD_UPDATE_FAILED / lead_update`
+- `LEAD_UPSERT_FAILED / lead_upsert`
+- `SUBMISSION_FAILED / submission_insert`
+- `PLAN_FAILED / plan_insert`
+- `TOKEN_STORE_FAILED / token_store`
+- `EMAIL_SEND_FAILED / send_email`
+- `UNHANDLED_ERROR / unhandled`
+
+Important nuance:
+- Keep HTTP status codes meaningful:
+  - 400 for validation failures
+  - 405 method not allowed
+  - 409 for EMAIL_EXISTS
+  - 429 for RATE_LIMIT_EXCEEDED
+  - 500 for provider/config/db/unhandled issues
+
+#### A4. Add step-transition logs with request_id + lead_id + normalized_email
+- Add `normalized_email` to logs (not to responses unless needed).
+- Log explicit step transitions as `status: "info"`:
+  - `flow_detection`
+  - `email_conflict_check`
+  - `update_email` (only when applicable)
+  - `rate_limit_check`
+  - `save_token`
+  - `send_email`
+  - `success`
+- Log errors as `status: "error"` with:
+  - `request_id`, `lead_id` (if available), `normalized_email` (if available), `step`, `message`, `code` (numeric if present)
+
+#### A5. Fix token leakage in logs
+- Remove logging of the full verification URL/token.
+- Replace with a safe log, e.g.:
+  - `message: "Verification link generated"` and maybe include only:
+    - `token_hash_prefix` (first 8 chars of hash) OR
+    - `token_expires_at`
+  No raw token, no link containing token.
+
+#### A6. Improve Resend diagnostics + provider configuration visibility
+- Change Resend call destructuring:
+  - From: `const { error: emailError } = await resend.emails.send(...)`
+  - To: `const { data: emailData, error: emailError } = await resend.emails.send(...)`
+- On success:
+  - Log `provider_message_id: emailData?.id`
+- On failure:
+  - Return `EMAIL_SEND_FAILED / send_email` with `details`:
+    - `provider_status`
+    - `provider_error`
+  - Log the same provider details (safe).
+- Ensure FROM uses the required secret:
+  - `from: \`FramerLaunch <${fromEmail}>\``
+- If Resend rejects due to domain verification, we should now see it in:
+  - Returned JSON (`details.provider_error`)
+  - Logs (`message` + provider fields)
+
+Deliverable mapping:
+- “Provide exact backend JSON error returned on failure”: now guaranteed by helper.
+- “Provide Resend response/error captured in logs”: logs will include provider status/error; success will include provider message id.
 
 ---
 
-### Acceptance Criteria
+### B) Frontend: never show generic if backend supplied code/step/error (even on non-2xx)
 
-1. Missing `RESEND_FROM_EMAIL` secret returns `MISSING_FROM_EMAIL` (no fallback)
-2. All error responses include `code` and `step` fields
-3. Frontend correctly parses errors regardless of context shape
-4. `EMAIL_EXISTS` shows specific message
-5. Other errors show step-based debug message
-6. Successful flow unchanged
+#### B1. Make FunctionsHttpError body parsing more robust
+Upgrade `extractErrorData()` to try additional shapes beyond `error.context instanceof Response`:
+- If `error.context` exists:
+  - If it has `.json()` → call it
+  - Else if it has `.text()` → parse JSON from text
+  - Else if it has `.response`:
+    - If `.response.json()` / `.response.text()` exists → use it
+  - Else if it has `.body` as string → try JSON.parse
+- If `error` itself has `code/step/error` → use it
+- If `error.message` contains JSON substring → parse
+- Return the parsed object if it matches the expected shape.
+
+Additionally:
+- If parsing fails:
+  - Set UI message to include `String(error)` (and keep console.error with full object), instead of the same generic line.
+
+#### B2. Use the backend’s `error` string in the displayed message
+Current UI shows:
+- `Email failed at: step (code). Please try again later.`
+Change to:
+- `Email failed at: <step> (<code>) — <error>`
+This matches your required deliverable examples and ensures it’s never “generic” when structured data exists.
+
+#### B3. Add a temporary DEV-only raw debug panel on `/preview`
+- Add state `debugError: ErrorData | null` (extend type to include `request_id` and `details`).
+- On failure with parsed JSON:
+  - Set `debugError` with the full extracted object.
+- Render panel only when `import.meta.env.DEV` is true and `debugError` exists:
+  - Show:
+    - `request_id`
+    - `code`
+    - `step`
+    - `error`
+    - `details.provider_error` (if present)
+    - `details.provider_status` (if present)
+- Keep it small and unobtrusive under the main error message.
 
 ---
 
-### Testing After Implementation
+## C) Verification steps (end-to-end + logs)
 
-1. **Test missing secret**: Temporarily remove `RESEND_FROM_EMAIL` → should see "Email failed at: init_from_email (MISSING_FROM_EMAIL)"
-2. **Test duplicate email**: Submit existing email → should see "already associated" message
-3. **Test new email**: Submit fresh email → should receive verification email
-4. **Verify logs**: Check edge function logs for structured output with step transitions
+### C1. Confirm frontend shows specific message (not generic)
+Test on `/preview`:
+1) Submit email
+2) If failure occurs, you should see:
+   - `Email failed at: <step> (<code>) — <error>`
+   - DEV panel with raw fields
 
+### C2. Confirm backend returns deterministic JSON
+Using a direct call (or normal UI submit), verify:
+- HTTP response is non-2xx on failure
+- Body includes:
+  - `ok: false`
+  - `request_id`
+  - `code`
+  - `step`
+  - `error`
+  - `details` (when applicable)
+
+### C3. Confirm Resend provider details and one successful run
+- In backend function logs, look for:
+  - Step transitions with `request_id`
+  - On failure: `send_email` with `provider_status` + `provider_error`
+  - On success: `send_email` info log with `provider_message_id` (Resend message id)
+- When the provider configuration is correct (verified domain + correct FROM), confirm at least one run logs provider message id and UI transitions to success state.
+
+---
+
+## Files that will be changed (once you approve implementation)
+1) `supabase/functions/request-verification/index.ts`
+   - Add `request_id` tracing + consistent error helper responses
+   - Remove token/link logging
+   - Ensure every failure path returns `{ ok:false, request_id, code, step, error, details }`
+   - Log step transitions + normalized_email + provider diagnostics
+   - Log provider message id on success
+
+2) `src/pages/PlanPreview.tsx`
+   - Strengthen `extractErrorData()` to handle more `FunctionsHttpError` context shapes
+   - Show `Email failed at: step (code) — error`
+   - Add DEV-only raw debug panel (temporary)
+
+---
+
+## Notes / constraints honored
+- No sender fallback: `RESEND_FROM_EMAIL` remains required; invalid/missing returns `MISSING_FROM_EMAIL`.
+- No guessing: diagnostics will show exact step/code/error/details.
+- No sensitive leakage: do not log verification token or URL containing the token.
