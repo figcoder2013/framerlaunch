@@ -305,43 +305,17 @@ serve(async (req: Request): Promise<Response> => {
 
       log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "flow_detection", status: "info", message: "Using lead_id flow (new)" });
 
-      // Check if email already exists in another lead
-      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "email_conflict_check", status: "info", message: "Checking for email conflicts" });
-      const { data: existingLead } = await supabase
-        .from("leads")
-        .select("id, verified, verified_at, deleted_at")
-        .eq("email", email)
-        .neq("id", leadId)
-        .maybeSingle();
+      // NOTE: Intentionally NOT checking for email conflicts.
+      // Each lead owns its own email. Same email can exist on multiple leads.
+      // Verification is always generated for the provided lead_id.
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "email_conflict_check", status: "info", message: "Skipping email conflict check - lead owns its email" });
 
-      if (existingLead) {
-        const isVerified = existingLead.verified === true || existingLead.verified_at !== null;
-        const isDeleted = existingLead.deleted_at !== null;
-        
-        log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "email_conflict", status: "error", message: `Email exists in lead ${existingLead.id}, verified: ${isVerified}, deleted: ${isDeleted}`, code: 409 });
-        return jsonError(
-          request_id,
-          409,
-          { 
-            code: "EMAIL_EXISTS", 
-            step: "email_conflict", 
-            error: "This email is already associated with another plan",
-            details: {
-              existing_lead_id: existingLead.id,
-              existing_verified: isVerified,
-              existing_deleted: isDeleted,
-            }
-          },
-          responseHeaders
-        );
-      }
-
-      // Update existing lead with email
+      // Update existing lead with email (use normalizedEmail for consistency)
       log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "update_email", status: "info", message: "Updating lead with email" });
       const { error: updateLeadError } = await supabase
         .from("leads")
         .update({
-          email,
+          email: normalizedEmail,
           updated_at: new Date().toISOString(),
         })
         .eq("id", leadId);
@@ -369,7 +343,7 @@ serve(async (req: Request): Promise<Response> => {
         .from("leads")
         .upsert(
           {
-            email,
+            email: normalizedEmail,
             source: body.source || null,
             utm_source: body.utm_source || null,
             utm_medium: body.utm_medium || null,
