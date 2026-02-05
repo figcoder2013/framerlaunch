@@ -180,6 +180,7 @@ const PlanPreview = () => {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [debugError, setDebugError] = useState<ErrorData | null>(null);
   const [existingLeadVerified, setExistingLeadVerified] = useState<boolean>(false);
+  const [existingLeadId, setExistingLeadId] = useState<string | null>(null);
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number>(0);
 
   // Check for verify query param (redirected from failed email verification)
@@ -368,6 +369,10 @@ const PlanPreview = () => {
 
         // Handle EMAIL_EXISTS - show dedicated resend UI instead of error
         if (errorData?.code === "EMAIL_EXISTS") {
+          // Store existing lead info for resend flow
+          if (errorData.details?.existing_lead_id) {
+            setExistingLeadId(errorData.details.existing_lead_id);
+          }
           // Track verification status for messaging
           if (errorData.details?.existing_verified === true) {
             setExistingLeadVerified(true);
@@ -413,13 +418,27 @@ const PlanPreview = () => {
   };
 
   const handleResendVerification = async () => {
+    // Validate that we have an existing lead ID
+    if (!existingLeadId) {
+      setErrorMessage("Unable to resend: missing lead reference. Please try a different email or refresh the page.");
+      setSubmissionState("error");
+      return;
+    }
+
     setSubmissionState("loading");
     setErrorMessage("");
     setDebugError(null);
 
     try {
+      const normalizedEmail = email.trim().toLowerCase();
+      
       const { data, error } = await supabase.functions.invoke("resend-verification", {
-        body: { email: email.trim().toLowerCase() },
+        body: { 
+          lead_id: existingLeadId,
+          email: normalizedEmail,
+          source: "preview_page",
+          referrer: document.referrer || "",
+        },
       });
 
       if (error) {
@@ -432,10 +451,12 @@ const PlanPreview = () => {
 
         if (errorData?.code === "RATE_LIMIT_EXCEEDED") {
           setErrorMessage("Too many resend attempts. Please try again in an hour.");
+        } else if (errorData?.code === "LEAD_NOT_FOUND") {
+          setErrorMessage("No plan found for this email. Please try a different email.");
         } else if (errorData?.code && errorData?.step) {
           setErrorMessage(`Resend failed at: ${errorData.step} (${errorData.code}) — ${errorData.error}`);
         } else {
-          setErrorMessage("Failed to resend verification email. Please try again.");
+          setErrorMessage("Failed to resend access link. Please try again.");
         }
         setSubmissionState("error");
         return;
@@ -628,7 +649,7 @@ const PlanPreview = () => {
                   We found an existing plan for this email
                 </h3>
                 <p className="text-sm text-form-muted mb-6">
-                  A verification link was previously sent. Would you like us to send a new one?
+                  This email is linked to an existing website plan. Click below to receive an access link.
                 </p>
               </>
             )}
@@ -661,6 +682,7 @@ const PlanPreview = () => {
                   setErrorMessage("");
                   setDebugError(null);
                   setExistingLeadVerified(false);
+                  setExistingLeadId(null);
                 }}
                 className="w-full text-form-muted hover:text-form-foreground"
               >
