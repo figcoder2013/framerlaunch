@@ -1,143 +1,220 @@
 
 
-## BUGFIX: Stop AI Regeneration After Email Verification (Idempotent Full Plan)
+## Move AI Prompts to Secrets with Fallback
 
-### Root Cause Analysis
+### Overview
 
-After analyzing the codebase, I've identified the exact issue:
+Refactor the `generate-preview` and `generate-plan` edge functions to read AI prompts from Lovable Cloud Secrets instead of hardcoded strings. This allows prompt updates without code changes while maintaining reliability through fallback behavior.
 
-**The Problem:**
-When a user clicks the email verification link and lands on `/plan?lead=...&token=...`, the `FinalPlan.tsx` page:
-1. Fetches the plan via `get-plan`
-2. Checks `data.plan.is_generated` (which requires BOTH `preview_output` AND `full_output` to be > 100 chars)
-3. If `is_generated === false`, it calls `generate-plan` which regenerates BOTH outputs
+### Secrets to Create
 
-**Why Regeneration Happens:**
-- `generate-preview` only generates `preview_output` (Output 1)
-- `full_output` (Output 2) remains `NULL` or empty after wizard completion
-- When `get-plan` returns `is_generated: false` (because `full_output` is empty), the frontend triggers `generate-plan`
-- `generate-plan` regenerates BOTH preview AND full outputs (lines 377-383), overwriting the cached preview
-
-**Current `generate-plan` Idempotency Check (lines 331-338):**
-```typescript
-const isGenerated = !!(
-  plan.preview_output && plan.preview_output.length > 100 &&
-  plan.full_output && plan.full_output.length > 100
-);
-```
-This only returns cached data if BOTH outputs exist, but since `full_output` is initially NULL, it always regenerates.
-
----
-
-### Solution Architecture
-
-#### Strategy: Separate Idempotency for Preview and Full Outputs
-
-1. **Preview Output (Output 1)**: Generated during wizard CTA, already idempotent ✅
-2. **Full Output (Output 2)**: Must be generated ONCE on first `/plan` page load, then cached forever
-
-The fix ensures:
-- `generate-plan` ONLY generates `full_output` if missing (never regenerates `preview_output`)
-- Existing `preview_output` is always preserved
-- `full_output` is cached and reused on subsequent visits
+| Secret Name | Purpose | Current Hardcoded Location |
+|-------------|---------|---------------------------|
+| `AI_SYSTEM_PROMPT` | Master system message for all AI calls | `SYSTEM_PROMPT` const in both functions |
+| `AI_PROMPT_OUTPUT_1` | Template for Output 1 (Preview) | `PREVIEW_PROMPT_TEMPLATE` const |
+| `AI_PROMPT_OUTPUT_2` | Template for Output 2 (Full Plan) | `FULL_PROMPT_TEMPLATE` const |
 
 ---
 
 ### Implementation Tasks
 
-#### 1. Update `generate-plan` Edge Function
+#### 1. Add Secrets via Lovable Cloud
+
+Request the user to input three secrets with the current prompt values:
+
+**AI_SYSTEM_PROMPT:**
+```text
+You are an expert website strategist and copywriter. You create detailed, actionable website plans based on business information provided by users.
+
+Your outputs should be in Markdown format with clear headings and sections.
+Use bold text for emphasis and bullet points for lists.
+Be specific and actionable, not generic.
+```
+
+**AI_PROMPT_OUTPUT_1:**
+```text
+Based on the following business information, create a PREVIEW of a website plan.
+This preview should show approximately 30-50% of the full plan content.
+
+Include these sections:
+1. **Summary** - Brief overview of the recommended approach
+2. **Recommended Structure** - Website type and key sections
+3. **Primary Goal & CTA** - Main conversion objective
+
+End with: "Unlock the full plan to see complete copy suggestions, SEO recommendations, and implementation roadmap."
+
+Business Information:
+{wizard_data}
+```
+
+**AI_PROMPT_OUTPUT_2:**
+```text
+Based on the following business information, create a COMPLETE website plan.
+
+Include ALL of these sections with detailed, actionable content:
+
+## Summary
+Brief overview of the recommended approach and why it fits this business.
+
+## Website Type & Structure
+- Recommended type (landing page vs multi-page)
+- Detailed page/section breakdown
+- Navigation recommendations
+
+## Page Content Outline
+For each recommended section: purpose, key elements, messaging approach.
+
+## Copy Suggestions
+- Hero headline and subheadline examples
+- Primary CTA text options
+- Key value propositions to highlight
+
+## Conversion Optimization
+- Trust signals to include
+- Objection-handling strategies
+- Social proof recommendations
+
+## Recommended Features
+Based on their selections, explain how to implement each feature effectively.
+
+## SEO Quick Wins
+- Title tag and meta description suggestions
+- Key content themes to emphasize
+
+## Next Steps & Implementation
+Explain the two implementation paths:
+1. **Framer Template Customization** ($299) - Fast implementation using a template
+2. **Custom Framer Website** ($899) - Fully custom build from scratch
+
+Business Information:
+{wizard_data}
+```
+
+---
+
+#### 2. Update `generate-preview/index.ts`
+
+**File:** `supabase/functions/generate-preview/index.ts`
+
+**Changes:**
+
+1. Keep existing hardcoded prompts as `FALLBACK_*` constants
+2. Add helper function to get prompt with fallback
+3. Use `Deno.env.get()` to read secrets at runtime
+
+```typescript
+// Rename existing constants to FALLBACK_*
+const FALLBACK_SYSTEM_PROMPT = `You are an expert website strategist...`;
+const FALLBACK_PREVIEW_PROMPT_TEMPLATE = `Based on the following business information...`;
+
+// Helper to get prompts with fallback + logging
+function getSystemPrompt(): string {
+  const envPrompt = Deno.env.get("AI_SYSTEM_PROMPT");
+  if (envPrompt && envPrompt.trim().length > 0) {
+    return envPrompt;
+  }
+  console.log(JSON.stringify({ 
+    fn: "generate-preview", 
+    ts: new Date().toISOString(), 
+    step: "prompt_fallback", 
+    status: "info", 
+    message: "AI_SYSTEM_PROMPT not set, using fallback" 
+  }));
+  return FALLBACK_SYSTEM_PROMPT;
+}
+
+function getPreviewPromptTemplate(): string {
+  const envPrompt = Deno.env.get("AI_PROMPT_OUTPUT_1");
+  if (envPrompt && envPrompt.trim().length > 0) {
+    return envPrompt;
+  }
+  console.log(JSON.stringify({ 
+    fn: "generate-preview", 
+    ts: new Date().toISOString(), 
+    step: "prompt_fallback", 
+    status: "info", 
+    message: "AI_PROMPT_OUTPUT_1 not set, using fallback" 
+  }));
+  return FALLBACK_PREVIEW_PROMPT_TEMPLATE;
+}
+```
+
+4. Update AI call to use dynamic prompts:
+
+```typescript
+// In the handler, replace:
+// const previewPrompt = PREVIEW_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
+// const previewOutput = await generateWithOpenAI(SYSTEM_PROMPT, previewPrompt);
+
+// With:
+const systemPrompt = getSystemPrompt();
+const previewPromptTemplate = getPreviewPromptTemplate();
+const previewPrompt = previewPromptTemplate.replace("{wizard_data}", formattedWizardData);
+const previewOutput = await generateWithOpenAI(systemPrompt, previewPrompt);
+```
+
+---
+
+#### 3. Update `generate-plan/index.ts`
 
 **File:** `supabase/functions/generate-plan/index.ts`
 
 **Changes:**
 
-1. **Modify idempotency check** to only check `full_output`:
-   ```typescript
-   // Check if full_output already exists (idempotency for Output 2)
-   const fullOutputGenerated = !!(
-     plan.full_output && plan.full_output.length > 100
-   );
+1. Keep existing hardcoded prompts as `FALLBACK_*` constants
+2. Add helper function to get prompt with fallback
+3. Use `Deno.env.get()` to read secrets at runtime
 
-   if (fullOutputGenerated) {
-     log({ ... message: "Full plan already generated, returning existing" });
-     return Response({ ... });
-   }
-   ```
-
-2. **Only generate `full_output`** (not both outputs):
-   ```typescript
-   // Generate ONLY full output (preview was already generated in wizard CTA)
-   const fullPrompt = FULL_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
-   const fullOutput = await generateWithOpenAI(SYSTEM_PROMPT, fullPrompt);
-   
-   // Update plan with ONLY full_output (preserve preview_output)
-   const { error: updateError } = await supabase
-     .from("plans")
-     .update({
-       full_output: fullOutput,
-       updated_at: new Date().toISOString(),
-     })
-     .eq("id", plan.id);
-   ```
-
-3. **Return response** with preserved preview and new full output:
-   ```typescript
-   return Response({
-     success: true,
-     plan: {
-       id: plan.id,
-       preview_output: plan.preview_output, // Preserved from cache
-       full_output: fullOutput,              // Newly generated
-     },
-   });
-   ```
-
----
-
-#### 2. Update `get-plan` Edge Function
-
-**File:** `supabase/functions/get-plan/index.ts`
-
-**Changes:**
-
-Update `is_generated` logic to only check `full_output` for the `/plan` page context:
 ```typescript
-// Plan is considered "generated" for /plan page when full_output exists
-// (preview_output is a separate concern for /preview page)
-const isGenerated = !!(
-  plan.full_output && plan.full_output.length > 100
-);
-```
+// Rename existing constants to FALLBACK_*
+const FALLBACK_SYSTEM_PROMPT = `You are an expert website strategist...`;
+const FALLBACK_FULL_PROMPT_TEMPLATE = `Based on the following business information, create a COMPLETE...`;
 
----
+// Helper to get prompts with fallback + logging
+function getSystemPrompt(): string {
+  const envPrompt = Deno.env.get("AI_SYSTEM_PROMPT");
+  if (envPrompt && envPrompt.trim().length > 0) {
+    return envPrompt;
+  }
+  console.log(JSON.stringify({ 
+    fn: "generate-plan", 
+    ts: new Date().toISOString(), 
+    step: "prompt_fallback", 
+    status: "info", 
+    message: "AI_SYSTEM_PROMPT not set, using fallback" 
+  }));
+  return FALLBACK_SYSTEM_PROMPT;
+}
 
-#### 3. Frontend Already Correct
-
-The frontend (`FinalPlan.tsx`) logic at lines 77-110 is correct:
-```typescript
-if (!data.plan.is_generated) {
-  // Call generate-plan only if full output is missing
-  const genResponse = await fetch(...generate-plan...);
+function getFullPromptTemplate(): string {
+  const envPrompt = Deno.env.get("AI_PROMPT_OUTPUT_2");
+  if (envPrompt && envPrompt.trim().length > 0) {
+    return envPrompt;
+  }
+  console.log(JSON.stringify({ 
+    fn: "generate-plan", 
+    ts: new Date().toISOString(), 
+    step: "prompt_fallback", 
+    status: "info", 
+    message: "AI_PROMPT_OUTPUT_2 not set, using fallback" 
+  }));
+  return FALLBACK_FULL_PROMPT_TEMPLATE;
 }
 ```
 
-This only triggers generation when needed, and with the backend fix, it will:
-- Skip generation if `full_output` already exists
-- Only generate `full_output` (never overwrite `preview_output`)
+4. Update AI call to use dynamic prompts:
 
----
+```typescript
+// In the handler, replace:
+// const fullPrompt = FULL_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
+// const fullOutput = await generateWithOpenAI(SYSTEM_PROMPT, fullPrompt);
 
-### Verification Checklist
-
-After deployment:
-
-| Test | Expected Result |
-|------|-----------------|
-| Wizard completion | Only `preview_output` generated, `full_output` is NULL |
-| First `/plan` page visit | `full_output` generated ONCE |
-| Page refresh | Same `full_output` displayed (no regeneration) |
-| Verify email again | Same outputs (no regeneration) |
-| Check logs | No OpenAI calls on subsequent visits |
+// With:
+const systemPrompt = getSystemPrompt();
+const fullPromptTemplate = getFullPromptTemplate();
+const fullPrompt = fullPromptTemplate.replace("{wizard_data}", formattedWizardData);
+const fullOutput = await generateWithOpenAI(systemPrompt, fullPrompt);
+```
 
 ---
 
@@ -145,108 +222,32 @@ After deployment:
 
 | File | Change |
 |------|--------|
-| `supabase/functions/generate-plan/index.ts` | Only generate `full_output`, preserve `preview_output` |
-| `supabase/functions/get-plan/index.ts` | Update `is_generated` to check only `full_output` |
+| `supabase/functions/generate-preview/index.ts` | Add fallback constants + helper functions + use dynamic prompts |
+| `supabase/functions/generate-plan/index.ts` | Add fallback constants + helper functions + use dynamic prompts |
 
 ---
 
-### Technical Details
+### Verification
 
-#### generate-plan/index.ts Changes
+After implementation:
 
-**Lines 331-355 (idempotency check) - Replace:**
-```typescript
-// Check if full_output already generated (idempotency for Output 2)
-const fullOutputGenerated = !!(
-  plan.full_output && plan.full_output.length > 100
-);
-
-if (fullOutputGenerated) {
-  log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "already_generated", status: "info", message: "Full plan already generated, returning existing", duration_ms: Date.now() - startTime });
-  return new Response(
-    JSON.stringify({
-      success: true,
-      plan: {
-        id: plan.id,
-        preview_output: plan.preview_output,
-        full_output: plan.full_output,
-      },
-    }),
-    {
-      status: 200,
-      headers: responseHeaders,
-    }
-  );
-}
-```
-
-**Lines 375-401 (generation logic) - Replace:**
-```typescript
-log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "generating_full", status: "info", message: "Starting OpenAI generation for full output only" });
-
-// Generate ONLY full output (preview was generated during wizard CTA)
-const fullPrompt = FULL_PROMPT_TEMPLATE.replace("{wizard_data}", formattedWizardData);
-const fullOutput = await generateWithOpenAI(SYSTEM_PROMPT, fullPrompt);
-
-// Update plan with ONLY full_output (preserve existing preview_output)
-const { error: updateError } = await supabase
-  .from("plans")
-  .update({
-    full_output: fullOutput,
-    updated_at: new Date().toISOString(),
-  })
-  .eq("id", plan.id);
-
-if (updateError) {
-  log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "update_plan", status: "error", message: "Failed to update plan", code: 500, duration_ms: Date.now() - startTime });
-  return new Response(JSON.stringify({ error: "Failed to save generated plan" }), {
-    status: 500,
-    headers: responseHeaders,
-  });
-}
-
-// Update lead stage
-await supabase
-  .from("leads")
-  .update({ stage: "plan_generated" })
-  .eq("id", leadId);
-
-log({ fn: "generate-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "complete", status: "info", message: "Full output generated successfully", duration_ms: Date.now() - startTime });
-
-return new Response(
-  JSON.stringify({
-    success: true,
-    plan: {
-      id: plan.id,
-      preview_output: plan.preview_output, // Preserved from wizard CTA
-      full_output: fullOutput,              // Newly generated
-    },
-  }),
-  {
-    status: 200,
-    headers: responseHeaders,
-  }
-);
-```
-
-#### get-plan/index.ts Changes
-
-**Lines 131-136 (is_generated check) - Replace:**
-```typescript
-// Plan is considered "generated" for /plan page when full_output exists
-// (preview_output is generated separately during wizard CTA)
-const isGenerated = !!(
-  plan.full_output && plan.full_output.length > 100
-);
-```
+| Test | Expected Result |
+|------|-----------------|
+| Generate preview (secrets not set) | Works with fallback prompts, log shows "using fallback" |
+| Generate preview (secrets set) | Uses secrets, no fallback log |
+| Generate full plan (secrets not set) | Works with fallback prompts |
+| Generate full plan (secrets set) | Uses secrets |
+| Edit AI_SYSTEM_PROMPT in Lovable Cloud | Next generation uses new system prompt (no redeploy) |
+| Edit AI_PROMPT_OUTPUT_1 | Next preview generation uses new template |
+| Edit AI_PROMPT_OUTPUT_2 | Next full plan generation uses new template |
 
 ---
 
-### Summary
+### Important Notes
 
-This fix ensures:
-1. **verify-email** does NOT trigger AI regeneration (it only updates verification state and redirects) ✅
-2. **generate-plan** only generates `full_output` once, preserving `preview_output` ✅
-3. **Refresh/revisit stability**: Same outputs displayed every time ✅
-4. **Field consistency**: Each function reads/writes the same columns ✅
+1. **Placeholder `{wizard_data}`**: Templates must include this placeholder exactly as-is. The code performs `.replace("{wizard_data}", formattedWizardData)` on the template.
+
+2. **No business logic changes**: This refactoring only affects where prompts are sourced from. All idempotency checks, DB operations, and routing remain unchanged.
+
+3. **Runtime resolution**: Secrets are read via `Deno.env.get()` at request time, so changes take effect immediately without code redeployment.
 
