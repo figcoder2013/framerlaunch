@@ -1,5 +1,8 @@
 project_id = "pwhtcwhzoptcyipszbej"
 
+[functions.resend-verification]
+verify_jwt = false
+
 [functions.request-verification]
 verify_jwt = false
 

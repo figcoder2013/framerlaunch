@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Check, Loader2, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-type SubmissionState = "idle" | "loading" | "success" | "error";
+type SubmissionState = "idle" | "loading" | "success" | "error" | "email_exists";
 
 // Type for structured error data from edge function
 interface ErrorData {
@@ -288,12 +288,9 @@ const PlanPreview = () => {
           setDebugError(errorData);
         }
         
-        // Handle specific error codes
+        // Handle EMAIL_EXISTS - show dedicated resend UI instead of error
         if (errorData?.code === "EMAIL_EXISTS") {
-          setErrorMessage(
-            "This email is already associated with an existing plan. Please check your inbox for a previous verification link, or use a different email."
-          );
-          setSubmissionState("error");
+          setSubmissionState("email_exists");
           return;
         }
         
@@ -326,6 +323,48 @@ const PlanPreview = () => {
       }
     } catch (err) {
       console.error("Unexpected error:", err);
+      setErrorMessage("An unexpected error occurred. Please try again.");
+      setSubmissionState("error");
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setSubmissionState("loading");
+    setErrorMessage("");
+    setDebugError(null);
+
+    try {
+      const { data, error } = await supabase.functions.invoke("resend-verification", {
+        body: { email: email.trim().toLowerCase() },
+      });
+
+      if (error) {
+        console.error("Resend error:", error);
+        const errorData = await extractErrorData(error);
+        
+        if (errorData) {
+          setDebugError(errorData);
+        }
+
+        if (errorData?.code === "RATE_LIMIT_EXCEEDED") {
+          setErrorMessage("Too many resend attempts. Please try again in an hour.");
+        } else if (errorData?.code && errorData?.step) {
+          setErrorMessage(`Resend failed at: ${errorData.step} (${errorData.code}) — ${errorData.error}`);
+        } else {
+          setErrorMessage("Failed to resend verification email. Please try again.");
+        }
+        setSubmissionState("error");
+        return;
+      }
+
+      if (data?.ok) {
+        setSubmissionState("success");
+      } else {
+        setErrorMessage(data?.error || "Something went wrong. Please try again.");
+        setSubmissionState("error");
+      }
+    } catch (err) {
+      console.error("Unexpected resend error:", err);
       setErrorMessage("An unexpected error occurred. Please try again.");
       setSubmissionState("error");
     }
@@ -432,6 +471,53 @@ const PlanPreview = () => {
                 We've sent a secure link to <strong>{email}</strong>. Click it to unlock your full website plan.
               </p>
             </div>
+        ) : submissionState === "email_exists" ? (
+          // Email Exists State - Resend Options
+          <div className="text-center py-4">
+            <div className="w-12 h-12 bg-warning/20 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Mail className="w-6 h-6 text-warning" />
+            </div>
+            <h3 className="text-lg font-semibold text-form-foreground mb-2">
+              We found an existing plan for this email
+            </h3>
+            <p className="text-sm text-form-muted mb-6">
+              A verification link was previously sent. Would you like us to send a new one?
+            </p>
+            
+            {/* DEV-only debug panel */}
+            {import.meta.env.DEV && debugError && (
+              <div className="mb-4 p-3 bg-muted/50 border border-muted rounded-lg text-xs font-mono text-left">
+                <p className="font-semibold text-muted-foreground mb-2">Debug Info:</p>
+                <div className="space-y-1 text-muted-foreground">
+                  {debugError.request_id && <p><span className="font-medium">request_id:</span> {debugError.request_id}</p>}
+                  {debugError.code && <p><span className="font-medium">code:</span> {debugError.code}</p>}
+                  {debugError.step && <p><span className="font-medium">step:</span> {debugError.step}</p>}
+                  {debugError.error && <p><span className="font-medium">error:</span> {debugError.error}</p>}
+                </div>
+              </div>
+            )}
+            
+            <div className="space-y-3">
+              <Button 
+                onClick={handleResendVerification}
+                className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                Resend verification link
+              </Button>
+              <Button 
+                variant="ghost"
+                onClick={() => {
+                  setSubmissionState("idle");
+                  setEmail("");
+                  setErrorMessage("");
+                  setDebugError(null);
+                }}
+                className="w-full text-form-muted hover:text-form-foreground"
+              >
+                Use a different email
+              </Button>
+            </div>
+          </div>
           ) : (
             // Default / Loading / Error State
             <>
