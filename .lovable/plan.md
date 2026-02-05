@@ -1,14 +1,22 @@
 
 
-## Fix Invalid Verification Links Caused by Token Overwrites
+## Fix: /plan Access Denied Despite Valid Email Verification Link
 
-### Problem
+### Root Cause
 
-Currently, when a user clicks "Unlock full plan" multiple times, a new token is generated and stored each time, overwriting the previous one. This invalidates any verification links that were already sent, causing user frustration.
+The bug occurs because:
+1. `verify-email` updates `plan_access_token_hash` on a specific plan (by `plan.id`)
+2. `get-plan` fetches the "latest plan" by `lead_id` with `order("created_at", { ascending: false })`
+3. If a new plan is created between verification and access, or if there are multiple plans, they may not match
+4. Additionally, `verify-email` doesn't verify the hash update succeeded before redirecting
 
-### Solution
+### Solution (Option B - Include plan ID in redirect)
 
-Before generating a new token, check if an active (non-expired) token already exists. If so, return a `VERIFICATION_ALREADY_SENT` error with a `retry_after` countdown instead of generating a new token.
+This is the more robust approach:
+1. **verify-email**: Include `plan` ID in redirect URL
+2. **get-plan**: Accept optional `plan` param to fetch that exact plan
+3. **get-plan**: Fall back to latest plan if no `plan` param (backwards compatibility)
+4. **verify-email**: Verify atomic update succeeded before redirecting
 
 ---
 
@@ -16,277 +24,248 @@ Before generating a new token, check if an active (non-expired) token already ex
 
 | File | Action |
 |------|--------|
-| `supabase/functions/request-verification/index.ts` | Add active token check before token generation |
-| `src/pages/PlanPreview.tsx` | Handle `VERIFICATION_ALREADY_SENT` with countdown UI |
+| `supabase/functions/verify-email/index.ts` | Add plan ID to redirect URL, verify update atomically |
+| `supabase/functions/get-plan/index.ts` | Accept `plan` param to fetch specific plan, add debug logging |
 
 ---
 
-### 1. Backend: request-verification/index.ts
+### 1. Backend: verify-email/index.ts
 
-#### A. Add Active Token Check (before token generation, around line 470)
+#### A. Update redirect URL to include plan ID (line 188)
 
-Insert new logic between rate limit check and token generation:
-
+**Current:**
 ```typescript
-// Check for existing active token BEFORE generating a new one
-log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "info", message: "Checking for existing active token" });
+redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}&token=${planAccessToken}`;
+```
 
-const { data: leadWithToken, error: tokenCheckError } = await supabase
-  .from("leads")
-  .select("id, email, verification_token_hash, token_expires_at, deleted_at")
-  .eq("id", leadId)
+**Updated:**
+```typescript
+redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}&plan=${encodeURIComponent(plan.id)}&token=${planAccessToken}`;
+```
+
+#### B. Make plan update atomic with verification (lines 176-180)
+
+**Current:**
+```typescript
+const { error: planUpdateError } = await supabase
+  .from("plans")
+  .update({ plan_access_token_hash: planAccessTokenHash })
+  .eq("id", plan.id);
+```
+
+**Updated:**
+```typescript
+const { data: updatedPlan, error: planUpdateError } = await supabase
+  .from("plans")
+  .update({ plan_access_token_hash: planAccessTokenHash })
+  .eq("id", plan.id)
+  .select("id, plan_access_token_hash")
   .maybeSingle();
 
-if (tokenCheckError) {
-  log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "error", message: `Token check failed: ${tokenCheckError.message}`, code: 500 });
-  return jsonError(request_id, 500, { code: "TOKEN_CHECK_FAILED", step: "check_active_token", error: "Failed to check verification status" }, responseHeaders);
+if (planUpdateError || !updatedPlan) {
+  log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_update", status: "error", message: `Failed to store plan access token: ${planUpdateError?.message || "No row returned"}`, code: 500 });
+  redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
+} else if (updatedPlan.plan_access_token_hash !== planAccessTokenHash) {
+  log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_update", status: "error", message: "Plan access token hash mismatch after update", code: 500 });
+  redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
+} else {
+  log({ fn: "verify-email", ts: new Date().toISOString(), lead_id: lead.id, step: "plan_token_minted", status: "info", message: `Plan access token minted for plan ${plan.id}` });
+  redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}&plan=${encodeURIComponent(plan.id)}&token=${planAccessToken}`;
 }
-
-if (!leadWithToken) {
-  log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "error", message: "Lead not found", code: 404 });
-  return jsonError(request_id, 404, { code: "LEAD_NOT_FOUND", step: "check_active_token", error: "Plan not found" }, responseHeaders);
-}
-
-if (leadWithToken.deleted_at) {
-  log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "check_active_token", status: "error", message: "Lead is deleted", code: 410 });
-  return jsonError(request_id, 410, { code: "LEAD_DELETED", step: "check_active_token", error: "This plan has been removed" }, responseHeaders);
-}
-
-// Check if token exists and is not expired
-if (leadWithToken.verification_token_hash && leadWithToken.token_expires_at) {
-  const tokenExpiresAt = new Date(leadWithToken.token_expires_at);
-  const now = new Date();
-  
-  if (tokenExpiresAt > now) {
-    // Active token exists - do NOT generate new one
-    const secondsUntilExpiry = Math.ceil((tokenExpiresAt.getTime() - now.getTime()) / 1000);
-    
-    log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "active_token", status: "error", message: `Active token exists, expires in ${secondsUntilExpiry}s`, code: 429 });
-    
-    return jsonError(
-      request_id,
-      429,
-      { 
-        code: "VERIFICATION_ALREADY_SENT", 
-        step: "active_token", 
-        error: "A verification link was already sent. Please check your inbox.",
-        details: { retry_after: secondsUntilExpiry }
-      },
-      responseHeaders
-    );
-  }
-  // Token is expired - continue to generate new one
-  log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "active_token", status: "info", message: "Previous token expired, generating new one" });
-}
-
-// Continue with token generation...
-```
-
-#### B. Update Token Storage with Atomic Verification (lines 476-493)
-
-Replace token storage with atomic update that verifies persistence:
-
-```typescript
-log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "save_token", status: "info", message: "Storing verification token (atomic)" });
-const { data: tokenUpdateResult, error: updateError } = await supabase
-  .from("leads")
-  .update({
-    verification_token_hash: tokenHash,
-    token_expires_at: expiresAt,
-    stage: "verification_sent",
-  })
-  .eq("id", leadId)
-  .is("deleted_at", null)
-  .select("id")
-  .maybeSingle();
-
-if (updateError || !tokenUpdateResult) {
-  log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "token_store", status: "error", message: `Token storage failed: ${updateError?.message || "No row returned"}`, code: 500 });
-  return jsonError(
-    request_id,
-    500,
-    { code: "TOKEN_STORE_FAILED", step: "token_store", error: "Failed to store verification token" },
-    responseHeaders
-  );
-}
-```
-
-#### C. Update Email Sending to Use normalizedEmail (line 531)
-
-Change:
-```typescript
-to: [email],
-```
-To:
-```typescript
-to: [normalizedEmail],
 ```
 
 ---
 
-### 2. Frontend: PlanPreview.tsx
+### 2. Backend: get-plan/index.ts
 
-#### A. Add State for Countdown (after line 161)
+#### A. Extract plan param from URL (after line 77)
 
 ```typescript
-const [retryAfterSeconds, setRetryAfterSeconds] = useState<number>(0);
+const planId = url.searchParams.get("plan");
 ```
 
-#### B. Add Countdown Timer Effect (after existing useEffects, around line 250)
+#### B. Add plan ID validation (after token validation, line 95)
 
 ```typescript
-// Countdown timer for VERIFICATION_ALREADY_SENT
-useEffect(() => {
-  if (retryAfterSeconds <= 0) return;
+// Validate plan ID format if provided
+if (planId && !uuidRegex.test(planId)) {
+  log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, step: "validate_plan", status: "error", message: "Invalid plan ID format", code: 400, duration_ms: Date.now() - startTime });
+  return new Response(JSON.stringify({ error: "Invalid plan ID format" }), {
+    status: 400,
+    headers: responseHeaders,
+  });
+}
+```
+
+#### C. Replace plan fetch logic (lines 138-153)
+
+**Current:**
+```typescript
+const { data: plan, error: planError } = await supabase
+  .from("plans")
+  .select("id, preview_output, full_output, plan_access_token_hash, created_at, updated_at")
+  .eq("lead_id", leadId)
+  .order("created_at", { ascending: false })
+  .limit(1)
+  .single();
+```
+
+**Updated (fetch by plan ID if provided, else latest):**
+```typescript
+let plan;
+let planError;
+
+if (planId) {
+  // Fetch specific plan by ID (ensures we get the exact plan the token was minted for)
+  const result = await supabase
+    .from("plans")
+    .select("id, preview_output, full_output, plan_access_token_hash, created_at, updated_at, lead_id")
+    .eq("id", planId)
+    .maybeSingle();
   
-  const timer = setInterval(() => {
-    setRetryAfterSeconds((prev) => {
-      if (prev <= 1) {
-        clearInterval(timer);
-        return 0;
-      }
-      return prev - 1;
+  plan = result.data;
+  planError = result.error;
+  
+  // Verify the plan belongs to the lead
+  if (plan && plan.lead_id !== leadId) {
+    log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: planId, step: "plan_ownership", status: "error", message: "Plan does not belong to lead", code: 403, duration_ms: Date.now() - startTime });
+    return new Response(JSON.stringify({ error: "Access denied. Plan does not belong to this lead." }), {
+      status: 403,
+      headers: responseHeaders,
     });
-  }, 1000);
+  }
+} else {
+  // Fallback: fetch latest plan for lead (backwards compatibility)
+  const result = await supabase
+    .from("plans")
+    .select("id, preview_output, full_output, plan_access_token_hash, created_at, updated_at")
+    .eq("lead_id", leadId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
   
-  return () => clearInterval(timer);
-}, [retryAfterSeconds]);
-```
+  plan = result.data;
+  planError = result.error;
+}
 
-#### C. Update SubmissionState Type (line 8)
+if (planError) {
+  log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: planId || "latest", step: "fetch_plan", status: "error", message: `Plan fetch error: ${planError.message}`, code: 500, duration_ms: Date.now() - startTime });
+  return new Response(JSON.stringify({ error: "Failed to fetch plan" }), {
+    status: 500,
+    headers: responseHeaders,
+  });
+}
 
-```typescript
-type SubmissionState = "idle" | "loading" | "success" | "error" | "email_exists" | "verification_pending";
-```
-
-#### D. Handle VERIFICATION_ALREADY_SENT in handleSubmit (after line 298, before EMAIL_EXISTS check)
-
-```typescript
-// Handle VERIFICATION_ALREADY_SENT - show countdown UI
-if (errorData?.code === "VERIFICATION_ALREADY_SENT") {
-  const retryAfter = errorData.details?.retry_after || 60;
-  setRetryAfterSeconds(retryAfter);
-  setSubmissionState("verification_pending");
-  return;
+if (!plan) {
+  log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: planId || "latest", step: "fetch_plan", status: "error", message: "Plan not found", code: 404, duration_ms: Date.now() - startTime });
+  return new Response(JSON.stringify({ error: "Plan not found" }), {
+    status: 404,
+    headers: responseHeaders,
+  });
 }
 ```
 
-#### E. Add verification_pending UI State (after email_exists state block, around line 548)
+#### D. Add debug logging for token validation (before line 156)
 
-Insert between `email_exists` block and the default/loading/error block:
+```typescript
+// Debug: Log token validation details (safe - only hash prefixes, never raw token)
+const storedHashExists = !!plan.plan_access_token_hash;
+const storedHashPrefix = plan.plan_access_token_hash?.substring(0, 8) || "null";
+const providedHashPrefix = tokenHash.substring(0, 8);
 
-```tsx
-) : submissionState === "verification_pending" ? (
-  // Verification Already Sent State
-  <div className="text-center py-4">
-    <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-      <Mail className="w-6 h-6 text-primary" />
-    </div>
-    <h3 className="text-lg font-semibold text-form-foreground mb-2">
-      Verification link already sent
-    </h3>
-    <p className="text-sm text-form-muted mb-6">
-      We already sent a verification link to your inbox. Please check your email (including spam folder).
-    </p>
-    
-    {retryAfterSeconds > 0 ? (
-      <div className="space-y-3">
-        <Button 
-          disabled
-          className="w-full bg-muted text-muted-foreground cursor-not-allowed"
-        >
-          Resend available in {Math.floor(retryAfterSeconds / 60)}:{String(retryAfterSeconds % 60).padStart(2, '0')}
-        </Button>
-        <p className="text-xs text-form-muted">
-          Didn't receive it? Wait for the timer or check your spam folder.
-        </p>
-      </div>
-    ) : (
-      <div className="space-y-3">
-        <Button 
-          onClick={() => {
-            setSubmissionState("idle");
-            setRetryAfterSeconds(0);
-          }}
-          className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-        >
-          Request new link
-        </Button>
-      </div>
-    )}
-    
-    <Button 
-      variant="ghost"
-      onClick={() => {
-        setSubmissionState("idle");
-        setEmail("");
-        setRetryAfterSeconds(0);
-      }}
-      className="w-full mt-3 text-form-muted hover:text-form-foreground"
-    >
-      Use a different email
-    </Button>
-  </div>
-) : (
+log({ 
+  fn: "get-plan", 
+  ts: new Date().toISOString(), 
+  request_id: requestId, 
+  lead_id: leadId, 
+  plan_id: plan.id, 
+  step: "token_debug", 
+  status: "info", 
+  message: `Token check: stored_exists=${storedHashExists}, stored_prefix=${storedHashPrefix}, provided_prefix=${providedHashPrefix}, match=${plan.plan_access_token_hash === tokenHash}` 
+});
+```
+
+#### E. Enhance token mismatch error logging (line 157)
+
+```typescript
+if (plan.plan_access_token_hash !== tokenHash) {
+  log({ fn: "get-plan", ts: new Date().toISOString(), request_id: requestId, lead_id: leadId, plan_id: plan.id, step: "token_match", status: "error", message: `Token mismatch: stored_prefix=${storedHashPrefix}, provided_prefix=${providedHashPrefix}`, code: 403, duration_ms: Date.now() - startTime });
+  return new Response(JSON.stringify({ error: "Access denied. Invalid access token." }), {
+    status: 403,
+    headers: responseHeaders,
+  });
+}
 ```
 
 ---
 
-### Technical Flow
+### Technical Flow After Fix
 
 ```text
-User clicks "Unlock full plan"
+verify-email:
     │
-    ▼
-request-verification:
+    ├── Find lead by verification_token_hash
     │
-    ├── Rate limit check
+    ├── Mark lead as verified
     │
-    ├── Load lead with token fields
-    │       ├── Not found → 404 LEAD_NOT_FOUND
-    │       └── Deleted → 410 LEAD_DELETED
+    ├── Fetch latest plan for lead
     │
-    ├── Check if token exists AND not expired:
+    ├── Generate plan access token, hash it
+    │
+    ├── ATOMIC update plan with hash + verify returned
     │       │
-    │       └── Active token exists → 429 VERIFICATION_ALREADY_SENT
-    │               │                  (retry_after: seconds until expiry)
-    │               ▼
-    │           Frontend shows countdown UI
-    │           Button disabled until retry_after = 0
+    │       └── Mismatch → Redirect without token
     │
-    ├── No active token (null or expired):
-    │       │
-    │       ▼
-    │   Generate new token
-    │       │
-    │       ▼
-    │   Store token atomically (.is("deleted_at", null).select("id"))
-    │       │
-    │       └── No row returned → TOKEN_STORE_FAILED
+    └── Redirect to /plan?lead=<lead>&plan=<plan.id>&token=<raw_token>
+
+
+get-plan:
     │
-    └── Send email to [normalizedEmail]
+    ├── Extract lead, plan (optional), token from URL
+    │
+    ├── Validate lead exists and is verified
+    │
+    ├── If plan param provided:
+    │       │
+    │       ├── Fetch that exact plan by ID
+    │       │
+    │       └── Verify it belongs to the lead
+    │
+    ├── Else: Fetch latest plan for lead (fallback)
+    │
+    ├── Hash provided token with SHA-256
+    │
+    ├── Log token debug info (safe prefixes only)
+    │
+    ├── Compare hashed token === plan.plan_access_token_hash
+    │       │
+    │       └── Mismatch → 403 Access Denied
+    │
+    └── Return plan data
 ```
+
+---
+
+### Key Fixes
+
+| Issue | Fix |
+|-------|-----|
+| Plan mismatch between verify-email and get-plan | Include `plan` ID in redirect URL |
+| get-plan fetches wrong plan | Accept `plan` param to fetch exact plan by ID |
+| Token update not verified | Use atomic `.select().maybeSingle()` to confirm update |
+| No debug info for token mismatch | Add safe logging with hash prefixes |
+| `.single()` vs `.maybeSingle()` | Use `.maybeSingle()` to avoid errors when no rows |
 
 ---
 
 ### Acceptance Tests
 
-| Test Case | Expected Result |
-|-----------|-----------------|
-| First email request | Token generated, email sent, success state |
-| Immediate second click | 429 VERIFICATION_ALREADY_SENT, countdown UI shown |
-| Wait for countdown to finish, click again | New token generated, new email sent |
-| Token expired, click again | New token generated, new email sent |
-| Check inbox with previous link | Link still valid (not overwritten) |
-
----
-
-### Key Changes Summary
-
-| Change | Implementation |
-|--------|----------------|
-| Check for active token | SELECT before UPDATE, return 429 if token exists and not expired |
-| Atomic token storage | `.is("deleted_at", null).select("id").maybeSingle()` |
-| Countdown UI | New `verification_pending` state with timer display |
-| Email uses normalizedEmail | `to: [normalizedEmail]` instead of `to: [email]` |
+| Test | Expected Result |
+|------|-----------------|
+| Click verification link from email | `/plan` loads successfully with plan content |
+| URL contains `?lead=...&plan=...&token=...` | Plan fetched by exact ID, token validated |
+| Token hash matches stored hash | Plan displayed |
+| Token hash mismatch | 403 Access Denied with debug log |
+| Plan ID doesn't belong to lead | 403 Access Denied |
+| Old links without `plan` param | Fall back to latest plan (backwards compatible) |
 
