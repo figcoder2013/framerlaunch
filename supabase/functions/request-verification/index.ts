@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 
@@ -36,6 +36,58 @@ interface LogEntry {
 
 function log(entry: LogEntry): void {
   console.log(JSON.stringify(entry));
+}
+
+// Rate limiting configuration
+interface RateLimitConfig {
+  action: string;
+  leadId: string;
+  windowMinutes: number;
+  maxAttempts: number;
+}
+
+// Check rate limit for a given action
+async function checkRateLimit(
+  supabase: SupabaseClient,
+  config: RateLimitConfig
+): Promise<{ allowed: boolean; remaining: number }> {
+  const windowStart = new Date(
+    Date.now() - config.windowMinutes * 60 * 1000
+  ).toISOString();
+
+  // Count recent attempts
+  const { data: existing } = await supabase
+    .from("rate_limits")
+    .select("id, count")
+    .eq("lead_id", config.leadId)
+    .eq("action", config.action)
+    .gte("window_start", windowStart)
+    .order("window_start", { ascending: false })
+    .limit(1)
+    .single();
+
+  const currentCount = existing?.count || 0;
+
+  if (currentCount >= config.maxAttempts) {
+    return { allowed: false, remaining: 0 };
+  }
+
+  // Upsert counter
+  if (existing) {
+    await supabase
+      .from("rate_limits")
+      .update({ count: currentCount + 1 })
+      .eq("id", existing.id);
+  } else {
+    await supabase.from("rate_limits").insert({
+      lead_id: config.leadId,
+      action: config.action,
+      window_start: new Date().toISOString(),
+      count: 1,
+    });
+  }
+
+  return { allowed: true, remaining: config.maxAttempts - currentCount - 1 };
 }
 
 // Zod schema for wizard_data validation
@@ -312,6 +364,35 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     // Common flow: Generate token, update lead, send email
+    // Check rate limit before sending email (3 emails per 60 minutes per lead)
+    const rateLimit = await checkRateLimit(supabase, {
+      action: "request_verification",
+      leadId: leadId,
+      windowMinutes: 60,
+      maxAttempts: 3,
+    });
+
+    if (!rateLimit.allowed) {
+      log({
+        fn: "request-verification",
+        ts: new Date().toISOString(),
+        lead_id: leadId,
+        step: "rate_limit",
+        status: "error",
+        message: "Rate limit exceeded for verification emails",
+        code: 429
+      });
+      return new Response(
+        JSON.stringify({
+          error: "Rate limit exceeded. Please try again later.",
+          code: "RATE_LIMIT_EXCEEDED",
+          step: "rate_limit",
+          retry_after: 3600
+        }),
+        { status: 429, headers: responseHeaders }
+      );
+    }
+
     const rawToken = generateToken();
     const tokenHash = await hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours
