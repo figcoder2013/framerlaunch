@@ -168,6 +168,15 @@ const PlanPreview = () => {
         return;
       }
 
+      // Check for specific error codes
+      if (data?.code === "EMAIL_EXISTS") {
+        setErrorMessage(
+          "This email is already associated with an existing plan. Please check your inbox for a previous verification link, or use a different email."
+        );
+        setSubmissionState("error");
+        return;
+      }
+
       if (data?.ok) {
         setSubmissionState("success");
         // Clear wizard data from localStorage after successful submission
