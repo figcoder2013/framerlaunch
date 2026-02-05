@@ -127,6 +127,27 @@ const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   return null;
 };
 
+// Clear ALL session-related localStorage keys
+const resetSession = () => {
+  localStorage.removeItem("preview_lead_id");
+  localStorage.removeItem("wizard_data");
+  localStorage.removeItem("preview_submission_id");
+  localStorage.removeItem("preview_lead_email");
+  localStorage.removeItem("preview_email");
+  localStorage.removeItem("preview_plan_id");
+  localStorage.removeItem("verification_sent_at");
+  localStorage.removeItem("last_verify_request_id");
+  // Clear any plan_* keys
+  const keysToRemove: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith("plan_")) {
+      keysToRemove.push(key);
+    }
+  }
+  keysToRemove.forEach(key => localStorage.removeItem(key));
+};
+
 // Placeholder preview content for fallback
 const PLACEHOLDER_PREVIEW = `## Summary
 
@@ -188,12 +209,35 @@ const PlanPreview = () => {
     }
   }, []);
 
+  // CRITICAL: URL lead is source of truth - sync to localStorage on mount
+  useEffect(() => {
+    if (!leadIdFromUrl) {
+      // No URL lead - this is an invalid state, but don't clear localStorage yet
+      // The UI will show "session expired" error when user tries to submit
+      return;
+    }
+    
+    const storedLeadId = localStorage.getItem("preview_lead_id");
+    
+    // If localStorage has a different lead, reset session and sync
+    if (storedLeadId && storedLeadId !== leadIdFromUrl) {
+      console.warn(`Lead mismatch: URL=${leadIdFromUrl}, localStorage=${storedLeadId}. Resetting session.`);
+      resetSession();
+    }
+    
+    // Always set localStorage to URL lead
+    localStorage.setItem("preview_lead_id", leadIdFromUrl);
+  }, [leadIdFromUrl]);
+
   // Fetch preview content - poll until ready
   useEffect(() => {
-    // Try to get lead_id from URL first, then from localStorage
-    const leadId = leadIdFromUrl || localStorage.getItem("preview_lead_id");
+    // CRITICAL: URL lead is source of truth - never use localStorage for polling
+    const leadId = leadIdFromUrl;
     
-    if (!leadId) return;
+    if (!leadId) {
+      // No URL lead - stop polling
+      return;
+    }
 
     let pollCount = 0;
     const maxPolls = 15; // 30 seconds max (15 polls * 2 seconds)
@@ -279,14 +323,14 @@ const PlanPreview = () => {
       return;
     }
 
-    // Get lead_id from URL or localStorage
-    const leadId = leadIdFromUrl || localStorage.getItem("preview_lead_id");
-    
-    if (!leadId) {
+    // CRITICAL: Use URL lead_id ONLY (never fallback to localStorage for API calls)
+    if (!leadIdFromUrl) {
       setErrorMessage("Session expired. Please complete the wizard again.");
       setSubmissionState("error");
       return;
     }
+
+    const leadId = leadIdFromUrl;
 
     setSubmissionState("loading");
     setErrorMessage("");
