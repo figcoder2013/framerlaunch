@@ -7,6 +7,50 @@ import { supabase } from "@/integrations/supabase/client";
 
 type SubmissionState = "idle" | "loading" | "success" | "error";
 
+// Type for structured error data from edge function
+interface ErrorData {
+  code?: string;
+  step?: string;
+  error?: string;
+  details?: { provider_status?: number; provider_error?: string };
+}
+
+// Extract structured error from various sources (robust FunctionsHttpError parsing)
+const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
+  if (!error) return null;
+  
+  try {
+    // Strategy 1: error.context is Response object (FunctionsHttpError)
+    if (typeof error === 'object' && 'context' in error) {
+      const ctx = (error as { context: unknown }).context;
+      if (ctx instanceof Response) {
+        return await ctx.json();
+      }
+      // Strategy 2: context has json method
+      if (ctx && typeof ctx === 'object' && 'json' in ctx && typeof (ctx as { json: unknown }).json === 'function') {
+        return await (ctx as { json: () => Promise<ErrorData> }).json();
+      }
+    }
+    
+    // Strategy 3: error is already an object with code/step
+    if (typeof error === 'object' && ('code' in error || 'step' in error)) {
+      return error as ErrorData;
+    }
+    
+    // Strategy 4: error has message that might be JSON
+    if (typeof error === 'object' && 'message' in error) {
+      const msg = (error as { message: string }).message;
+      if (msg.startsWith('{')) {
+        return JSON.parse(msg);
+      }
+    }
+  } catch {
+    // Parsing failed, return null
+  }
+  
+  return null;
+};
+
 // Placeholder preview content for fallback
 const PLACEHOLDER_PREVIEW = `## Summary
 
@@ -163,16 +207,29 @@ const PlanPreview = () => {
 
       if (error) {
         console.error("Edge function error:", error);
+        
+        const errorData = await extractErrorData(error);
+        
+        // Handle specific error codes
+        if (errorData?.code === "EMAIL_EXISTS") {
+          setErrorMessage(
+            "This email is already associated with an existing plan. Please check your inbox for a previous verification link, or use a different email."
+          );
+          setSubmissionState("error");
+          return;
+        }
+        
+        // Show structured error with step info for debugging
+        if (errorData?.code && errorData?.step) {
+          setErrorMessage(
+            `Email failed at: ${errorData.step} (${errorData.code}). Please try again later.`
+          );
+          setSubmissionState("error");
+          return;
+        }
+        
+        // Fallback to generic error
         setErrorMessage("Failed to send verification email. Please try again.");
-        setSubmissionState("error");
-        return;
-      }
-
-      // Check for specific error codes
-      if (data?.code === "EMAIL_EXISTS") {
-        setErrorMessage(
-          "This email is already associated with an existing plan. Please check your inbox for a previous verification link, or use a different email."
-        );
         setSubmissionState("error");
         return;
       }
