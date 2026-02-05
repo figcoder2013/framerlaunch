@@ -1,21 +1,16 @@
 
 
-## Fix: Verification Email Links Using Wrong Lead ID
+## Fix: request-verification Email Conflict Removal
 
 ### Problem
 
-The verification email links are being generated for a different lead than the one shown in the `/preview` URL. This happens because:
-
-1. `handleSubmit` (line 283) uses: `leadIdFromUrl || localStorage.getItem("preview_lead_id")`
-2. If `leadIdFromUrl` is missing or the localStorage has a stale value from a previous session, the wrong lead ID gets sent to `request-verification`
-3. There's no sync logic on mount to enforce URL lead as the source of truth
+The `request-verification` edge function blocks the current lead if the email exists on another lead (returning `409 EMAIL_EXISTS`). Additionally, raw `email` is used instead of `normalizedEmail` in database operations.
 
 ### Solution
 
-1. **Hard stop if no URL lead** - The URL `lead` param is the single source of truth
-2. **Sync URL lead to localStorage on mount** - Overwrite any stale localStorage value
-3. **Clear session data if lead mismatch** - Prevent cross-session contamination
-4. **Always use URL lead in API calls** - Never fallback to localStorage for the lead ID
+1. Remove the EMAIL_EXISTS check entirely
+2. Use `normalizedEmail` consistently in all database operations
+3. Always generate verification for the provided `lead_id`
 
 ---
 
@@ -23,159 +18,81 @@ The verification email links are being generated for a different lead than the o
 
 | File | Action |
 |------|--------|
-| `src/pages/PlanPreview.tsx` | Enforce URL lead as source of truth, sync to localStorage on mount |
+| `supabase/functions/request-verification/index.ts` | Remove EMAIL_EXISTS check, use normalizedEmail |
 
 ---
 
 ### Implementation
 
-#### A. Add Session Reset Helper (before component, around line 150)
+#### A. Replace Email Conflict Check Block (lines 308-357)
+
+**Remove lines 308-337** (the email conflict check) and **fix line 344** to use `normalizedEmail`:
 
 ```typescript
-// Clear ALL session-related localStorage keys
-const resetSession = () => {
-  localStorage.removeItem("preview_lead_id");
-  localStorage.removeItem("wizard_data");
-  localStorage.removeItem("preview_submission_id");
-  localStorage.removeItem("preview_lead_email");
-  localStorage.removeItem("preview_email");
-  localStorage.removeItem("preview_plan_id");
-  localStorage.removeItem("verification_sent_at");
-  localStorage.removeItem("last_verify_request_id");
-  // Clear any plan_* keys
-  const keysToRemove: string[] = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key && key.startsWith("plan_")) {
-      keysToRemove.push(key);
-    }
-  }
-  keysToRemove.forEach(key => localStorage.removeItem(key));
-};
+      // NOTE: Intentionally NOT checking for email conflicts.
+      // Each lead owns its own email. Same email can exist on multiple leads.
+      // Verification is always generated for the provided lead_id.
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "email_conflict_check", status: "info", message: "Skipping email conflict check - lead owns its email" });
+
+      // Update existing lead with email (use normalizedEmail for consistency)
+      log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "update_email", status: "info", message: "Updating lead with email" });
+      const { error: updateLeadError } = await supabase
+        .from("leads")
+        .update({
+          email: normalizedEmail,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", leadId);
+
+      if (updateLeadError) {
+        log({ fn: "request-verification", ts: new Date().toISOString(), request_id, lead_id: leadId, normalized_email: normalizedEmail, step: "lead_update", status: "error", message: `Lead update failed: ${updateLeadError.message}`, code: 500 });
+        return jsonError(
+          request_id,
+          500,
+          { code: "LEAD_UPDATE_FAILED", step: "lead_update", error: "Failed to update lead record" },
+          responseHeaders
+        );
+      }
 ```
 
-#### B. Add Mount Effect to Sync URL Lead to localStorage (after line 189)
+#### B. Fix Legacy Flow (line 372)
 
-Insert new useEffect to enforce URL lead as source of truth:
-
-```typescript
-// CRITICAL: URL lead is source of truth - sync to localStorage on mount
-useEffect(() => {
-  if (!leadIdFromUrl) {
-    // No URL lead - this is an invalid state, but don't clear localStorage yet
-    // The UI will show "session expired" error when user tries to submit
-    return;
-  }
-  
-  const storedLeadId = localStorage.getItem("preview_lead_id");
-  
-  // If localStorage has a different lead, reset session and sync
-  if (storedLeadId && storedLeadId !== leadIdFromUrl) {
-    console.warn(`Lead mismatch: URL=${leadIdFromUrl}, localStorage=${storedLeadId}. Resetting session.`);
-    resetSession();
-  }
-  
-  // Always set localStorage to URL lead
-  localStorage.setItem("preview_lead_id", leadIdFromUrl);
-}, [leadIdFromUrl]);
-```
-
-#### C. Update handleSubmit to Use URL Lead Only (lines 282-289)
-
-**Current:**
-```typescript
-// Get lead_id from URL or localStorage
-const leadId = leadIdFromUrl || localStorage.getItem("preview_lead_id");
-
-if (!leadId) {
-  setErrorMessage("Session expired. Please complete the wizard again.");
-  setSubmissionState("error");
-  return;
-}
-```
-
-**Updated:**
-```typescript
-// CRITICAL: Use URL lead_id ONLY (never fallback to localStorage for API calls)
-if (!leadIdFromUrl) {
-  setErrorMessage("Session expired. Please complete the wizard again.");
-  setSubmissionState("error");
-  return;
-}
-
-const leadId = leadIdFromUrl;
-```
-
-#### D. Update Preview Polling to Prioritize URL Lead (lines 193-194)
-
-**Current:**
-```typescript
-// Try to get lead_id from URL first, then from localStorage
-const leadId = leadIdFromUrl || localStorage.getItem("preview_lead_id");
-```
-
-**Updated:**
-```typescript
-// CRITICAL: URL lead is source of truth - never use localStorage for polling
-const leadId = leadIdFromUrl;
-```
-
-Also update the early return to show an appropriate message:
+Change `email` to `normalizedEmail`:
 
 ```typescript
-if (!leadId) {
-  // No URL lead - stop polling
-  return;
-}
+        .upsert(
+          {
+            email: normalizedEmail,
+            source: body.source || null,
+            utm_source: body.utm_source || null,
+            utm_medium: body.utm_medium || null,
+            utm_campaign: body.utm_campaign || null,
+            referrer: body.referrer || null,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "email" }
+        )
 ```
 
 ---
 
-### Technical Flow After Fix
+### Verification
 
-```text
-User lands on /preview?lead=abc123
-    │
-    ▼
-Mount effect runs:
-    │
-    ├── leadIdFromUrl = "abc123" (from URL)
-    │
-    ├── storedLeadId = "xyz789" (stale from localStorage)
-    │
-    ├── Mismatch detected → resetSession() clears all old data
-    │
-    └── localStorage.setItem("preview_lead_id", "abc123")
-    
-    │
-    ▼
-User enters email, clicks "Unlock full plan"
-    │
-    ▼
-handleSubmit:
-    │
-    ├── Check: leadIdFromUrl exists? 
-    │       │
-    │       └── No → Show "Session expired" error (HARD STOP)
-    │
-    ├── Yes → Use leadIdFromUrl directly (NOT localStorage)
-    │
-    └── invoke("request-verification", { lead_id: leadIdFromUrl, ... })
-           │
-           ▼
-       Verification email contains correct lead ID
+Resend send already uses `normalizedEmail` correctly at line 586:
+```typescript
+to: [normalizedEmail],
 ```
 
 ---
 
-### Key Changes
+### Key Changes Summary
 
-| Issue | Fix |
-|-------|-----|
-| Stale localStorage lead used | Sync URL lead to localStorage on mount |
-| Lead mismatch not detected | Compare and reset session if different |
-| Fallback to localStorage for API | Remove fallback, use URL lead only |
-| No hard stop without URL lead | Return error immediately if no URL lead |
+| Location | Issue | Fix |
+|----------|-------|-----|
+| Lines 308-337 | EMAIL_EXISTS blocks current lead | Remove entire block |
+| Line 344 | Uses raw `email` | Change to `normalizedEmail` |
+| Line 372 | Uses raw `email` | Change to `normalizedEmail` |
+| Line 586 | Resend `to` field | Already correct (`normalizedEmail`) |
 
 ---
 
@@ -183,8 +100,8 @@ handleSubmit:
 
 | Test | Expected Result |
 |------|-----------------|
-| Open /preview?lead=abc123 with stale localStorage | Console shows "Lead mismatch", session reset, localStorage synced |
-| Submit email on /preview?lead=abc123 | request-verification called with lead_id=abc123 |
-| Open /preview without lead param | Preview shows, submit shows "Session expired" |
-| Email verification link contains correct lead | Link goes to /plan?lead=abc123&plan=...&token=... |
+| Submit email that exists on old lead | Verification sent for current lead, not blocked |
+| Verification link in email | Opens /plan with current lead_id |
+| Email stored in leads table | Trimmed and lowercased |
+| Full flow test | Complete wizard, submit email, click verification link, see plan |
 
