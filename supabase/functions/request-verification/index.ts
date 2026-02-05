@@ -156,6 +156,33 @@ serve(async (req: Request): Promise<Response> => {
 
       log({ fn: "request-verification", ts: new Date().toISOString(), lead_id: leadId, step: "flow_detection", status: "info", message: "Using lead_id flow (new)" });
 
+      // Check if email already exists in another lead
+      const { data: existingLead } = await supabase
+        .from("leads")
+        .select("id")
+        .eq("email", email)
+        .neq("id", leadId)
+        .maybeSingle();
+
+      if (existingLead) {
+        log({
+          fn: "request-verification",
+          ts: new Date().toISOString(),
+          lead_id: leadId,
+          step: "email_conflict",
+          status: "error",
+          message: `Email already exists in lead ${existingLead.id}`,
+          code: 409
+        });
+        return new Response(
+          JSON.stringify({
+            error: "Email already exists",
+            code: "EMAIL_EXISTS"
+          }),
+          { status: 409, headers: responseHeaders }
+        );
+      }
+
       // Update existing lead with email
       const { error: updateLeadError } = await supabase
         .from("leads")
