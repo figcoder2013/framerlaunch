@@ -14,12 +14,17 @@ interface Message {
   content: string;
 }
 
+const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
+
 const FinalPlan = () => {
   const [searchParams] = useSearchParams();
   const leadId = searchParams.get("lead");
   const planToken = searchParams.get("token");
+  const planId = searchParams.get("plan"); // optional, but useful if you include it in redirect
   const { toast } = useToast();
-  
+
+  const baseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || FALLBACK_SUPABASE_URL;
+
   const [messages, setMessages] = useState<Message[]>([]);
   const [userMessage, setUserMessage] = useState("");
   const [hasReplied, setHasReplied] = useState(false);
@@ -31,6 +36,14 @@ const FinalPlan = () => {
   const [planError, setPlanError] = useState<string | null>(null);
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+
+  const buildGetPlanUrl = (lead: string, token: string) => {
+    const params = new URLSearchParams();
+    params.set("lead", lead);
+    params.set("token", token);
+    if (planId) params.set("plan", planId);
+    return `${baseUrl}/functions/v1/get-plan?${params.toString()}`;
+  };
 
   // Load plan on mount
   useEffect(() => {
@@ -48,10 +61,8 @@ const FinalPlan = () => {
       }
 
       try {
-        // 1. Fetch existing plan
-        const response = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan?lead=${leadId}&token=${planToken}`
-        );
+        // 1) Fetch existing plan
+        const response = await fetch(buildGetPlanUrl(leadId, planToken));
 
         if (response.status === 403) {
           setPlanError("Access denied. Please use the link from your verification email.");
@@ -73,18 +84,15 @@ const FinalPlan = () => {
 
         let data = await response.json();
 
-        // 2. Check if plan needs generation
-        if (!data.plan.is_generated) {
+        // 2) If plan exists but not generated, generate it
+        if (data?.plan && data.plan.is_generated === false) {
           setGeneratingPlan(true);
-          
-          const genResponse = await fetch(
-            `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ lead_id: leadId, token: planToken }),
-            }
-          );
+
+          const genResponse = await fetch(`${baseUrl}/functions/v1/generate-plan`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lead_id: leadId, token: planToken, plan_id: planId || undefined }),
+          });
 
           if (!genResponse.ok) {
             setPlanError("Failed to generate plan. Please try again.");
@@ -93,34 +101,29 @@ const FinalPlan = () => {
             return;
           }
 
-          // Re-fetch with generated content
-          const refreshResponse = await fetch(
-            `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan?lead=${leadId}&token=${planToken}`
-          );
-          
+          const refreshResponse = await fetch(buildGetPlanUrl(leadId, planToken));
           if (!refreshResponse.ok) {
             setPlanError("Failed to load generated plan. Please try again.");
             setPlanLoading(false);
             setGeneratingPlan(false);
             return;
           }
-          
+
           data = await refreshResponse.json();
           setGeneratingPlan(false);
         }
 
-        // 3. Build message history from stored data
+        // 3) Build message history
         const initialMessages: Message[] = [];
-        
-        if (data.plan.full_output) {
+
+        if (data?.plan?.full_output) {
           initialMessages.push({ role: "assistant", content: data.plan.full_output });
         }
 
-        // 4. If refinement exists, add to history
-        if (data.refinement) {
+        if (data?.refinement) {
           initialMessages.push(
             { role: "user", content: data.refinement.user_input },
-            { role: "assistant", content: data.refinement.ai_output }
+            { role: "assistant", content: data.refinement.ai_output },
           );
           setHasReplied(true);
         }
@@ -135,7 +138,7 @@ const FinalPlan = () => {
     };
 
     loadPlan();
-  }, [leadId, planToken]);
+  }, [leadId, planToken, planId, baseUrl]);
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -149,27 +152,21 @@ const FinalPlan = () => {
 
     setIsSubmittingRefinement(true);
 
-    // Add user message optimistically
     const trimmedMessage = userMessage.trim();
-    setMessages((prev) => [
-      ...prev,
-      { role: "user", content: trimmedMessage },
-    ]);
+    setMessages((prev) => [...prev, { role: "user", content: trimmedMessage }]);
     setUserMessage("");
 
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/submit-refinement`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            lead_id: leadId,
-            token: planToken,
-            message: trimmedMessage,
-          }),
-        }
-      );
+      const response = await fetch(`${baseUrl}/functions/v1/submit-refinement`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lead_id: leadId,
+          token: planToken,
+          plan_id: planId || undefined,
+          message: trimmedMessage,
+        }),
+      });
 
       if (response.status === 409) {
         toast({
@@ -188,26 +185,16 @@ const FinalPlan = () => {
           description: "Please use the link from your verification email.",
           variant: "destructive",
         });
-        // Remove optimistically added message
         setMessages((prev) => prev.slice(0, -1));
         setIsSubmittingRefinement(false);
         return;
       }
 
-      if (!response.ok) {
-        throw new Error("Failed to submit refinement");
-      }
+      if (!response.ok) throw new Error("Failed to submit refinement");
 
       const data = await response.json();
-
-      // Add AI response
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: data.ai_output },
-      ]);
-
+      setMessages((prev) => [...prev, { role: "assistant", content: data.ai_output }]);
       setHasReplied(true);
-
     } catch (error) {
       console.error("Error submitting refinement:", error);
       toast({
@@ -215,7 +202,6 @@ const FinalPlan = () => {
         description: "Please try again.",
         variant: "destructive",
       });
-      // Remove optimistically added user message
       setMessages((prev) => prev.slice(0, -1));
     } finally {
       setIsSubmittingRefinement(false);
@@ -227,7 +213,6 @@ const FinalPlan = () => {
     setIsSubmittingContact(true);
 
     try {
-      // Step 1: Submit contact
       const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
         body: {
           ...formData,
@@ -239,14 +224,12 @@ const FinalPlan = () => {
 
       const contactId = submitData?.contact_id;
 
-      // Step 2: Send notification email
       if (contactId) {
         const { data: notifyData, error: notifyError } = await supabase.functions.invoke("notify-contact", {
           body: { contact_id: contactId },
         });
 
         if (notifyError || !notifyData?.ok) {
-          // Contact saved but notification failed
           toast({
             title: "Message saved",
             description: "We couldn't send the notification email. Please try again.",
@@ -257,9 +240,8 @@ const FinalPlan = () => {
         }
       }
 
-      // Full success
       setFormSubmitted(true);
-    } catch (error) {
+    } catch {
       toast({
         title: "Failed to send message",
         description: "Please try again later.",
@@ -277,10 +259,8 @@ const FinalPlan = () => {
     }
   };
 
-  // Render markdown-style content
   const renderMessageContent = (content: string) => {
     return content.split("\n").map((line, i) => {
-      // Bold headers like **Title**
       if (line.startsWith("**") && line.endsWith("**")) {
         return (
           <p key={i} className="font-semibold mt-3 mb-1 first:mt-0">
@@ -288,7 +268,6 @@ const FinalPlan = () => {
           </p>
         );
       }
-      // H2 headers like ## Title
       if (line.startsWith("## ")) {
         return (
           <h2 key={i} className="font-bold text-lg mt-4 mb-2 first:mt-0">
@@ -296,7 +275,6 @@ const FinalPlan = () => {
           </h2>
         );
       }
-      // H3 headers like ### Title
       if (line.startsWith("### ")) {
         return (
           <h3 key={i} className="font-semibold mt-3 mb-1">
@@ -304,7 +282,6 @@ const FinalPlan = () => {
           </h3>
         );
       }
-      // Bullet points
       if (line.startsWith("- ")) {
         return (
           <p key={i} className="ml-4 text-form-muted">
@@ -312,18 +289,16 @@ const FinalPlan = () => {
           </p>
         );
       }
-      // Numbered lists with bold titles
       if (line.match(/^\d+\.\s\*\*/)) {
-        const content = line.replace(/^\d+\.\s\*\*/, "").replace(/\*\*.*/, "");
+        const title = line.replace(/^\d+\.\s\*\*/, "").replace(/\*\*.*/, "");
         const description = line.match(/\*\* — (.+)/)?.[1] || line.match(/\*\* - (.+)/)?.[1] || "";
         return (
           <p key={i} className="ml-4">
-            <span className="font-medium">{content}</span>
+            <span className="font-medium">{title}</span>
             {description && <span className="text-form-muted"> — {description}</span>}
           </p>
         );
       }
-      // Regular numbered lists
       if (line.match(/^\d+\.\s/)) {
         return (
           <p key={i} className="ml-4">
@@ -331,7 +306,6 @@ const FinalPlan = () => {
           </p>
         );
       }
-      // Inline bold text
       if (line.includes("**")) {
         const parts = line.split(/(\*\*[^*]+\*\*)/g);
         return (
@@ -349,7 +323,6 @@ const FinalPlan = () => {
     });
   };
 
-  // Loading state
   if (planLoading || generatingPlan) {
     return (
       <div className="min-h-screen bg-form-surface flex items-center justify-center">
@@ -358,15 +331,12 @@ const FinalPlan = () => {
           <p className="text-form-foreground">
             {generatingPlan ? "Generating your website plan..." : "Loading your plan..."}
           </p>
-          {generatingPlan && (
-            <p className="text-form-muted text-sm mt-2">This may take a moment</p>
-          )}
+          {generatingPlan && <p className="text-form-muted text-sm mt-2">This may take a moment</p>}
         </div>
       </div>
     );
   }
 
-  // Error state
   if (planError) {
     return (
       <div className="min-h-screen bg-form-surface flex items-center justify-center">
@@ -385,26 +355,15 @@ const FinalPlan = () => {
 
   return (
     <div className="min-h-screen bg-form-surface overflow-y-auto">
-      {/* Section 1: Plan Conversation (70vh) */}
       <section className="h-[70vh] flex flex-col px-4 md:px-8 lg:px-16">
-        {/* Header */}
         <div className="pt-6 pb-4">
           <p className="text-primary text-sm font-medium mb-2">FramerLaunch</p>
-          <h2 className="text-2xl md:text-3xl font-bold text-form-foreground">
-            Your website plan is ready
-          </h2>
+          <h2 className="text-2xl md:text-3xl font-bold text-form-foreground">Your website plan is ready</h2>
         </div>
 
-        {/* Chat Area */}
-        <div
-          ref={chatContainerRef}
-          className="flex-1 overflow-y-auto space-y-4 pb-4"
-        >
+        <div ref={chatContainerRef} className="flex-1 overflow-y-auto space-y-4 pb-4">
           {messages.map((message, index) => (
-            <div
-              key={index}
-              className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-            >
+            <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
                 className={`max-w-[85%] md:max-w-[75%] rounded-2xl px-4 py-3 ${
                   message.role === "user"
@@ -413,9 +372,7 @@ const FinalPlan = () => {
                 }`}
               >
                 <div
-                  className={`text-sm md:text-base whitespace-pre-wrap ${
-                    message.role === "user" ? "" : "text-form-foreground"
-                  }`}
+                  className={`text-sm md:text-base whitespace-pre-wrap ${message.role === "user" ? "" : "text-form-foreground"}`}
                 >
                   {renderMessageContent(message.content)}
                 </div>
@@ -431,7 +388,6 @@ const FinalPlan = () => {
           )}
         </div>
 
-        {/* Sticky Input */}
         <div className="py-4 border-t border-form-border bg-form-surface">
           <div className="relative">
             <Textarea
@@ -450,44 +406,32 @@ const FinalPlan = () => {
               disabled={!userMessage.trim() || hasReplied || isSubmittingRefinement}
               className="absolute right-2 bottom-2 h-8 w-8 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
-              {isSubmittingRefinement ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <ArrowUp className="h-4 w-4" />
-              )}
+              {isSubmittingRefinement ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
             </Button>
           </div>
         </div>
       </section>
 
-      {/* Section 2: Offers */}
       <section className="min-h-[30vh] px-4 md:px-8 lg:px-16 py-12 bg-form-surface">
-        {/* Initially Visible */}
         <div className="max-w-4xl mx-auto">
-          <h3 className="text-2xl md:text-3xl font-bold text-form-foreground mb-3">
-            How this plan can be implemented
-          </h3>
+          <h3 className="text-2xl md:text-3xl font-bold text-form-foreground mb-3">How this plan can be implemented</h3>
           <p className="text-form-muted text-lg mb-8">
             There are two ways to move forward, depending on your goals, timeline, and budget.
           </p>
 
-          {/* Revealed on Scroll */}
           <h4 className="text-lg font-medium text-form-foreground mb-8">
             Some projects need refinement, others need a fresh start. Both options below follow your plan.
           </h4>
 
-          {/* Offer Cards */}
           <div className="grid md:grid-cols-2 gap-6 mb-8">
-            {/* Card 1: Template Customization */}
             <Card className="bg-white border-form-border shadow-md">
               <CardHeader>
-                <CardTitle className="text-xl text-form-foreground">
-                  Framer Template Customization
-                </CardTitle>
+                <CardTitle className="text-xl text-form-foreground">Framer Template Customization</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-form-muted text-sm">
-                  A fast and efficient way to implement your plan using a Framer template. We customize structure, content, and visuals to align with your goals — with targeted improvements where they matter most.
+                  A fast and efficient way to implement your plan using a Framer template. We customize structure,
+                  content, and visuals to align with your goals — with targeted improvements where they matter most.
                 </p>
                 <ul className="space-y-2">
                   {[
@@ -502,22 +446,18 @@ const FinalPlan = () => {
                     </li>
                   ))}
                 </ul>
-                <p className="text-lg font-semibold text-form-foreground pt-2">
-                  Starting from $299
-                </p>
+                <p className="text-lg font-semibold text-form-foreground pt-2">Starting from $299</p>
               </CardContent>
             </Card>
 
-            {/* Card 2: Custom Website */}
             <Card className="bg-white border-form-border shadow-md">
               <CardHeader>
-                <CardTitle className="text-xl text-form-foreground">
-                  Custom Framer Website
-                </CardTitle>
+                <CardTitle className="text-xl text-form-foreground">Custom Framer Website</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-form-muted text-sm">
-                  A fully custom Framer website built from the ground up, based on your plan. Designed for clarity, conversions, and long-term growth — without template constraints.
+                  A fully custom Framer website built from the ground up, based on your plan. Designed for clarity,
+                  conversions, and long-term growth — without template constraints.
                 </p>
                 <ul className="space-y-2">
                   {[
@@ -532,24 +472,20 @@ const FinalPlan = () => {
                     </li>
                   ))}
                 </ul>
-                <p className="text-lg font-semibold text-form-foreground pt-2">
-                  Starting from $899
-                </p>
+                <p className="text-lg font-semibold text-form-foreground pt-2">Starting from $899</p>
               </CardContent>
             </Card>
           </div>
 
-          {/* Note */}
           <p className="text-form-muted text-sm mb-12 text-center">
             Paid Framer templates (if required) are not included in the service price and are purchased separately.
           </p>
 
-          {/* Transition Text */}
           <p className="text-form-foreground text-center mb-8">
-            Not sure which option is right for you? Get in touch and we'll help you choose the best way to implement your website plan.
+            Not sure which option is right for you? Get in touch and we'll help you choose the best way to implement
+            your website plan.
           </p>
 
-          {/* Contact Form */}
           <div className="max-w-xl mx-auto mb-12">
             {!formSubmitted ? (
               <form onSubmit={handleFormSubmit} className="space-y-4">
@@ -600,16 +536,17 @@ const FinalPlan = () => {
               <div className="text-center py-8 px-4 bg-white rounded-lg border border-form-border">
                 <Check className="h-8 w-8 text-primary mx-auto mb-3" />
                 <p className="text-form-foreground">
-                  Thanks for reaching out. I'll review your website plan and get back to you with a clear proposal and a more precise estimate.
+                  Thanks for reaching out. I'll review your website plan and get back to you with a clear proposal and a
+                  more precise estimate.
                 </p>
               </div>
             )}
           </div>
 
-          {/* Disclaimer */}
           <Separator className="mb-6" />
           <p className="text-form-muted text-xs text-center pb-8">
-            FramerLaunch is an independent platform and is not affiliated with, endorsed by, or officially connected to Framer or its partners.
+            FramerLaunch is an independent platform and is not affiliated with, endorsed by, or officially connected to
+            Framer or its partners.
           </p>
         </div>
       </section>
