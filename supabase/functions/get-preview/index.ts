@@ -12,8 +12,9 @@ const ALLOWED_ORIGINS = [
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
 
-  // If origin matches allowlist, echo it; otherwise fallback to first allowlisted origin
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
+  // If request has an Origin and it's explicitly allowed, echo it back.
+  // Otherwise, fallback to the first allowed origin (safe default).
+  const allowedOrigin = (origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]) || "*";
 
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
@@ -27,6 +28,7 @@ function getCorsHeaders(req: Request): Record<string, string> {
 interface LogEntry {
   fn: string;
   ts: string;
+  request_id?: string;
   lead_id?: string;
   step: string;
   status: "info" | "error";
@@ -43,16 +45,16 @@ const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 
 serve(async (req: Request): Promise<Response> => {
   const startTime = Date.now();
+  const requestId = crypto.randomUUID();
 
-  const cors = getCorsHeaders(req);
-  const responseHeaders: Record<string, string> = {
-    ...cors,
+  const corsHeaders = getCorsHeaders(req);
+  const responseHeaders = {
+    ...corsHeaders,
     "Content-Type": "application/json",
   };
 
-  // Handle CORS preflight correctly
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: cors });
+    return new Response(null, { status: 204, headers: corsHeaders });
   }
 
   if (req.method !== "GET") {
@@ -71,6 +73,7 @@ serve(async (req: Request): Promise<Response> => {
       log({
         fn: "get-preview",
         ts: new Date().toISOString(),
+        request_id: requestId,
         step: "validate_lead",
         status: "error",
         message: "Invalid lead ID format",
@@ -85,43 +88,46 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     // Initialize Supabase client with service role
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+    if (!supabaseUrl || !supabaseServiceKey) {
+      log({
+        fn: "get-preview",
+        ts: new Date().toISOString(),
+        request_id: requestId,
+        lead_id: leadId,
+        step: "env",
+        status: "error",
+        message: "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY",
+        code: 500,
+        duration_ms: Date.now() - startTime,
+      });
+
+      return new Response(JSON.stringify({ error: "Server misconfigured" }), {
+        status: 500,
+        headers: responseHeaders,
+      });
+    }
+
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Fetch lead (ensure it exists and isn't deleted)
+    // Fetch lead (exists + deleted check)
     const { data: lead, error: leadError } = await supabase
       .from("leads")
       .select("id, deleted_at, verified")
       .eq("id", leadId)
       .maybeSingle();
 
-    if (leadError) {
+    if (leadError || !lead) {
       log({
         fn: "get-preview",
         ts: new Date().toISOString(),
+        request_id: requestId,
         lead_id: leadId,
         step: "fetch_lead",
         status: "error",
-        message: `Lead fetch error: ${leadError.message}`,
-        code: 500,
-        duration_ms: Date.now() - startTime,
-      });
-
-      return new Response(JSON.stringify({ error: "Failed to fetch lead" }), {
-        status: 500,
-        headers: responseHeaders,
-      });
-    }
-
-    if (!lead) {
-      log({
-        fn: "get-preview",
-        ts: new Date().toISOString(),
-        lead_id: leadId,
-        step: "fetch_lead",
-        status: "error",
-        message: "Lead not found",
+        message: `Lead not found${leadError?.message ? `: ${leadError.message}` : ""}`,
         code: 404,
         duration_ms: Date.now() - startTime,
       });
@@ -132,11 +138,11 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Block access for deleted leads
-    if ((lead as any).deleted_at) {
+    if (lead.deleted_at) {
       log({
         fn: "get-preview",
         ts: new Date().toISOString(),
+        request_id: requestId,
         lead_id: leadId,
         step: "deleted_check",
         status: "error",
@@ -151,7 +157,7 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Fetch latest plan for lead - return preview only
+    // Fetch latest plan (preview only)
     const { data: plan, error: planError } = await supabase
       .from("plans")
       .select("id, preview_output, created_at")
@@ -164,6 +170,7 @@ serve(async (req: Request): Promise<Response> => {
       log({
         fn: "get-preview",
         ts: new Date().toISOString(),
+        request_id: requestId,
         lead_id: leadId,
         step: "fetch_plan",
         status: "error",
@@ -179,10 +186,10 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     if (!plan) {
-      // No plan yet - return null preview
       log({
         fn: "get-preview",
         ts: new Date().toISOString(),
+        request_id: requestId,
         lead_id: leadId,
         step: "fetch_plan",
         status: "info",
@@ -196,13 +203,12 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Check if preview is ready (has enough content)
-    const previewText = (plan as any).preview_output || "";
-    const hasPreview = typeof previewText === "string" && previewText.length > 100;
+    const hasPreview = !!(plan.preview_output && plan.preview_output.length > 100);
 
     log({
       fn: "get-preview",
       ts: new Date().toISOString(),
+      request_id: requestId,
       lead_id: leadId,
       step: "complete",
       status: "info",
@@ -210,22 +216,18 @@ serve(async (req: Request): Promise<Response> => {
       duration_ms: Date.now() - startTime,
     });
 
-    return new Response(
-      JSON.stringify({
-        preview_output: hasPreview ? previewText : null,
-      }),
-      {
-        status: 200,
-        headers: responseHeaders,
-      },
-    );
+    return new Response(JSON.stringify({ preview_output: hasPreview ? plan.preview_output : null }), {
+      status: 200,
+      headers: responseHeaders,
+    });
   } catch (error) {
     log({
       fn: "get-preview",
       ts: new Date().toISOString(),
+      request_id: requestId,
       step: "unhandled",
       status: "error",
-      message: error instanceof Error ? error.message : String(error),
+      message: String(error),
       code: 500,
       duration_ms: Date.now() - startTime,
     });
