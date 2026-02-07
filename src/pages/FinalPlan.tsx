@@ -17,8 +17,8 @@ interface Message {
 const FinalPlan = () => {
   const [searchParams] = useSearchParams();
   const leadId = searchParams.get("lead");
+  const planId = searchParams.get("plan"); // ✅ NEW: plan id from email redirect
   const planToken = searchParams.get("token");
-  const planId = searchParams.get("plan"); // ✅ NEW
   const { toast } = useToast();
 
   const [messages, setMessages] = useState<Message[]>([]);
@@ -32,6 +32,17 @@ const FinalPlan = () => {
   const [planError, setPlanError] = useState<string | null>(null);
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+
+  // Helper to build get-plan URL safely (supports both old and new backend)
+  const buildGetPlanUrl = (lead: string, token: string, plan?: string | null) => {
+    const base = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan`;
+    const params = new URLSearchParams();
+    params.set("lead", lead);
+    params.set("token", token);
+    // ✅ include plan if present
+    if (plan) params.set("plan", plan);
+    return `${base}?${params.toString()}`;
+  };
 
   // Load plan on mount
   useEffect(() => {
@@ -49,12 +60,8 @@ const FinalPlan = () => {
       }
 
       try {
-        // ✅ NEW: include plan param when present
-        const planQuery = planId ? `&plan=${planId}` : "";
-        const getPlanUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan?lead=${leadId}${planQuery}&token=${planToken}`;
-
-        // 1. Fetch existing plan
-        const response = await fetch(getPlanUrl);
+        // 1) Fetch existing plan (✅ now includes plan param if present)
+        const response = await fetch(buildGetPlanUrl(leadId, planToken, planId));
 
         if (response.status === 403) {
           setPlanError("Access denied. Please use the link from your verification email.");
@@ -76,15 +83,19 @@ const FinalPlan = () => {
 
         let data = await response.json();
 
-        // 2. Check if plan needs generation
-        if (!data.plan.is_generated) {
+        // 2) Check if plan needs generation
+        if (!data?.plan?.is_generated) {
           setGeneratingPlan(true);
 
-          const genResponse = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan-v2`, {
+          const genResponse = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            // ✅ NEW: pass plan_id for precision
-            body: JSON.stringify({ lead_id: leadId, token: planToken, plan_id: planId || undefined }),
+            body: JSON.stringify({
+              lead_id: leadId,
+              token: planToken,
+              // ✅ safe extra context (backend can ignore if unused)
+              plan_id: planId || undefined,
+            }),
           });
 
           if (!genResponse.ok) {
@@ -94,8 +105,8 @@ const FinalPlan = () => {
             return;
           }
 
-          // Re-fetch with generated content (✅ use same getPlanUrl)
-          const refreshResponse = await fetch(getPlanUrl);
+          // Re-fetch with generated content (✅ now includes plan param if present)
+          const refreshResponse = await fetch(buildGetPlanUrl(leadId, planToken, planId));
 
           if (!refreshResponse.ok) {
             setPlanError("Failed to load generated plan. Please try again.");
@@ -108,15 +119,15 @@ const FinalPlan = () => {
           setGeneratingPlan(false);
         }
 
-        // 3. Build message history from stored data
+        // 3) Build message history from stored data
         const initialMessages: Message[] = [];
 
-        if (data.plan.full_output) {
+        if (data?.plan?.full_output) {
           initialMessages.push({ role: "assistant", content: data.plan.full_output });
         }
 
-        // 4. If refinement exists, add to history
-        if (data.refinement) {
+        // 4) If refinement exists, add to history
+        if (data?.refinement) {
           initialMessages.push(
             { role: "user", content: data.refinement.user_input },
             { role: "assistant", content: data.refinement.ai_output },
@@ -134,7 +145,7 @@ const FinalPlan = () => {
     };
 
     loadPlan();
-  }, [leadId, planToken, planId]);
+  }, [leadId, planId, planToken]);
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -161,6 +172,8 @@ const FinalPlan = () => {
           lead_id: leadId,
           token: planToken,
           message: trimmedMessage,
+          // ✅ safe extra context (backend can ignore if unused)
+          plan_id: planId || undefined,
         }),
       });
 
@@ -195,7 +208,6 @@ const FinalPlan = () => {
 
       // Add AI response
       setMessages((prev) => [...prev, { role: "assistant", content: data.ai_output }]);
-
       setHasReplied(true);
     } catch (error) {
       console.error("Error submitting refinement:", error);
@@ -235,7 +247,6 @@ const FinalPlan = () => {
         });
 
         if (notifyError || !notifyData?.ok) {
-          // Contact saved but notification failed
           toast({
             title: "Message saved",
             description: "We couldn't send the notification email. Please try again.",
@@ -246,7 +257,6 @@ const FinalPlan = () => {
         }
       }
 
-      // Full success
       setFormSubmitted(true);
     } catch (error) {
       toast({
