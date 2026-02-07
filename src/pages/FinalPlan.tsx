@@ -14,16 +14,12 @@ interface Message {
   content: string;
 }
 
-const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
-
 const FinalPlan = () => {
   const [searchParams] = useSearchParams();
   const leadId = searchParams.get("lead");
   const planToken = searchParams.get("token");
-  const planId = searchParams.get("plan"); // optional, but useful if you include it in redirect
+  const planId = searchParams.get("plan"); // ✅ NEW
   const { toast } = useToast();
-
-  const baseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || FALLBACK_SUPABASE_URL;
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [userMessage, setUserMessage] = useState("");
@@ -36,14 +32,6 @@ const FinalPlan = () => {
   const [planError, setPlanError] = useState<string | null>(null);
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const chatContainerRef = useRef<HTMLDivElement>(null);
-
-  const buildGetPlanUrl = (lead: string, token: string) => {
-    const params = new URLSearchParams();
-    params.set("lead", lead);
-    params.set("token", token);
-    if (planId) params.set("plan", planId);
-    return `${baseUrl}/functions/v1/get-plan?${params.toString()}`;
-  };
 
   // Load plan on mount
   useEffect(() => {
@@ -61,8 +49,12 @@ const FinalPlan = () => {
       }
 
       try {
-        // 1) Fetch existing plan
-        const response = await fetch(buildGetPlanUrl(leadId, planToken));
+        // ✅ NEW: include plan param when present
+        const planQuery = planId ? `&plan=${planId}` : "";
+        const getPlanUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan?lead=${leadId}${planQuery}&token=${planToken}`;
+
+        // 1. Fetch existing plan
+        const response = await fetch(getPlanUrl);
 
         if (response.status === 403) {
           setPlanError("Access denied. Please use the link from your verification email.");
@@ -84,13 +76,14 @@ const FinalPlan = () => {
 
         let data = await response.json();
 
-        // 2) If plan exists but not generated, generate it
-        if (data?.plan && data.plan.is_generated === false) {
+        // 2. Check if plan needs generation
+        if (!data.plan.is_generated) {
           setGeneratingPlan(true);
 
-          const genResponse = await fetch(`${baseUrl}/functions/v1/generate-plan-v2`, {
+          const genResponse = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan-v2`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            // ✅ NEW: pass plan_id for precision
             body: JSON.stringify({ lead_id: leadId, token: planToken, plan_id: planId || undefined }),
           });
 
@@ -101,7 +94,9 @@ const FinalPlan = () => {
             return;
           }
 
-          const refreshResponse = await fetch(buildGetPlanUrl(leadId, planToken));
+          // Re-fetch with generated content (✅ use same getPlanUrl)
+          const refreshResponse = await fetch(getPlanUrl);
+
           if (!refreshResponse.ok) {
             setPlanError("Failed to load generated plan. Please try again.");
             setPlanLoading(false);
@@ -113,14 +108,15 @@ const FinalPlan = () => {
           setGeneratingPlan(false);
         }
 
-        // 3) Build message history
+        // 3. Build message history from stored data
         const initialMessages: Message[] = [];
 
-        if (data?.plan?.full_output) {
+        if (data.plan.full_output) {
           initialMessages.push({ role: "assistant", content: data.plan.full_output });
         }
 
-        if (data?.refinement) {
+        // 4. If refinement exists, add to history
+        if (data.refinement) {
           initialMessages.push(
             { role: "user", content: data.refinement.user_input },
             { role: "assistant", content: data.refinement.ai_output },
@@ -138,7 +134,7 @@ const FinalPlan = () => {
     };
 
     loadPlan();
-  }, [leadId, planToken, planId, baseUrl]);
+  }, [leadId, planToken, planId]);
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -152,18 +148,18 @@ const FinalPlan = () => {
 
     setIsSubmittingRefinement(true);
 
+    // Add user message optimistically
     const trimmedMessage = userMessage.trim();
     setMessages((prev) => [...prev, { role: "user", content: trimmedMessage }]);
     setUserMessage("");
 
     try {
-      const response = await fetch(`${baseUrl}/functions/v1/submit-refinement`, {
+      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/submit-refinement`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lead_id: leadId,
           token: planToken,
-          plan_id: planId || undefined,
           message: trimmedMessage,
         }),
       });
@@ -185,15 +181,21 @@ const FinalPlan = () => {
           description: "Please use the link from your verification email.",
           variant: "destructive",
         });
+        // Remove optimistically added message
         setMessages((prev) => prev.slice(0, -1));
         setIsSubmittingRefinement(false);
         return;
       }
 
-      if (!response.ok) throw new Error("Failed to submit refinement");
+      if (!response.ok) {
+        throw new Error("Failed to submit refinement");
+      }
 
       const data = await response.json();
+
+      // Add AI response
       setMessages((prev) => [...prev, { role: "assistant", content: data.ai_output }]);
+
       setHasReplied(true);
     } catch (error) {
       console.error("Error submitting refinement:", error);
@@ -202,6 +204,7 @@ const FinalPlan = () => {
         description: "Please try again.",
         variant: "destructive",
       });
+      // Remove optimistically added user message
       setMessages((prev) => prev.slice(0, -1));
     } finally {
       setIsSubmittingRefinement(false);
@@ -213,6 +216,7 @@ const FinalPlan = () => {
     setIsSubmittingContact(true);
 
     try {
+      // Step 1: Submit contact
       const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
         body: {
           ...formData,
@@ -224,12 +228,14 @@ const FinalPlan = () => {
 
       const contactId = submitData?.contact_id;
 
+      // Step 2: Send notification email
       if (contactId) {
         const { data: notifyData, error: notifyError } = await supabase.functions.invoke("notify-contact", {
           body: { contact_id: contactId },
         });
 
         if (notifyError || !notifyData?.ok) {
+          // Contact saved but notification failed
           toast({
             title: "Message saved",
             description: "We couldn't send the notification email. Please try again.",
@@ -240,8 +246,9 @@ const FinalPlan = () => {
         }
       }
 
+      // Full success
       setFormSubmitted(true);
-    } catch {
+    } catch (error) {
       toast({
         title: "Failed to send message",
         description: "Please try again later.",
@@ -259,6 +266,7 @@ const FinalPlan = () => {
     }
   };
 
+  // Render markdown-style content
   const renderMessageContent = (content: string) => {
     return content.split("\n").map((line, i) => {
       if (line.startsWith("**") && line.endsWith("**")) {
@@ -290,11 +298,11 @@ const FinalPlan = () => {
         );
       }
       if (line.match(/^\d+\.\s\*\*/)) {
-        const title = line.replace(/^\d+\.\s\*\*/, "").replace(/\*\*.*/, "");
+        const content = line.replace(/^\d+\.\s\*\*/, "").replace(/\*\*.*/, "");
         const description = line.match(/\*\* — (.+)/)?.[1] || line.match(/\*\* - (.+)/)?.[1] || "";
         return (
           <p key={i} className="ml-4">
-            <span className="font-medium">{title}</span>
+            <span className="font-medium">{content}</span>
             {description && <span className="text-form-muted"> — {description}</span>}
           </p>
         );
@@ -323,6 +331,7 @@ const FinalPlan = () => {
     });
   };
 
+  // Loading state
   if (planLoading || generatingPlan) {
     return (
       <div className="min-h-screen bg-form-surface flex items-center justify-center">
@@ -337,6 +346,7 @@ const FinalPlan = () => {
     );
   }
 
+  // Error state
   if (planError) {
     return (
       <div className="min-h-screen bg-form-surface flex items-center justify-center">
@@ -355,12 +365,15 @@ const FinalPlan = () => {
 
   return (
     <div className="min-h-screen bg-form-surface overflow-y-auto">
+      {/* Section 1: Plan Conversation (70vh) */}
       <section className="h-[70vh] flex flex-col px-4 md:px-8 lg:px-16">
+        {/* Header */}
         <div className="pt-6 pb-4">
           <p className="text-primary text-sm font-medium mb-2">FramerLaunch</p>
           <h2 className="text-2xl md:text-3xl font-bold text-form-foreground">Your website plan is ready</h2>
         </div>
 
+        {/* Chat Area */}
         <div ref={chatContainerRef} className="flex-1 overflow-y-auto space-y-4 pb-4">
           {messages.map((message, index) => (
             <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
@@ -372,7 +385,9 @@ const FinalPlan = () => {
                 }`}
               >
                 <div
-                  className={`text-sm md:text-base whitespace-pre-wrap ${message.role === "user" ? "" : "text-form-foreground"}`}
+                  className={`text-sm md:text-base whitespace-pre-wrap ${
+                    message.role === "user" ? "" : "text-form-foreground"
+                  }`}
                 >
                   {renderMessageContent(message.content)}
                 </div>
@@ -388,6 +403,7 @@ const FinalPlan = () => {
           )}
         </div>
 
+        {/* Sticky Input */}
         <div className="py-4 border-t border-form-border bg-form-surface">
           <div className="relative">
             <Textarea
@@ -412,6 +428,7 @@ const FinalPlan = () => {
         </div>
       </section>
 
+      {/* Section 2: Offers */}
       <section className="min-h-[30vh] px-4 md:px-8 lg:px-16 py-12 bg-form-surface">
         <div className="max-w-4xl mx-auto">
           <h3 className="text-2xl md:text-3xl font-bold text-form-foreground mb-3">How this plan can be implemented</h3>
