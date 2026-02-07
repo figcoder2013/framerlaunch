@@ -1,135 +1,119 @@
 
 
-## Add Visible Debug UI for EMAIL_EXISTS State
+## Fix Edge Function Routing - V2 Migration (Safe Deploy)
 
 ### Objective
 
-Add a visible debug panel showing `existingLeadId` and `submissionState` in the EMAIL_EXISTS UI, so we can confirm state is set correctly even on mobile where console access is limited.
+Create new edge functions with `-v2` suffix to work around Lovable Cloud routing 404 issues. Keep old functions and config entries during this deploy for safe rollback.
 
 ---
 
-### File to Modify
+### Summary of Changes
 
-| File | Action |
-|------|--------|
-| `src/pages/PlanPreview.tsx` | Add debug state display, add type="button", add console logs |
-
----
-
-### Implementation
-
-#### A. Expand Debug Panel to Show State Variables (lines 657-668)
-
-Update the existing debug panel to always show key state values (not just when debugError exists):
-
-```typescript
-{/* DEV-only debug panel - always show state info for debugging */}
-{import.meta.env.DEV && (
-  <div className="mb-4 p-3 bg-muted/50 border border-muted rounded-lg text-xs font-mono text-left">
-    <p className="font-semibold text-muted-foreground mb-2">Debug State:</p>
-    <div className="space-y-1 text-muted-foreground">
-      <p><span className="font-medium">submissionState:</span> {submissionState}</p>
-      <p><span className="font-medium">existingLeadId:</span> {existingLeadId || "(null)"}</p>
-      <p><span className="font-medium">existingLeadVerified:</span> {String(existingLeadVerified)}</p>
-      <p><span className="font-medium">email:</span> {email || "(empty)"}</p>
-    </div>
-    {debugError && (
-      <div className="mt-2 pt-2 border-t border-muted space-y-1 text-muted-foreground">
-        <p className="font-semibold">Error Details:</p>
-        {debugError.request_id && <p><span className="font-medium">request_id:</span> {debugError.request_id}</p>}
-        {debugError.code && <p><span className="font-medium">code:</span> {debugError.code}</p>}
-        {debugError.step && <p><span className="font-medium">step:</span> {debugError.step}</p>}
-        {debugError.error && <p><span className="font-medium">error:</span> {debugError.error}</p>}
-      </div>
-    )}
-  </div>
-)}
-```
-
-#### B. Update Button with type="button" and Inline Logging (lines 671-676)
-
-```typescript
-<Button 
-  type="button"
-  onClick={() => {
-    console.log("EMAIL_EXISTS CTA clicked");
-    handleResendVerification();
-  }}
-  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
->
-  {existingLeadVerified ? "Send access link" : "Resend verification link"}
-</Button>
-```
-
-#### C. Add type="button" to Secondary Button (lines 677-690)
-
-```typescript
-<Button 
-  type="button"
-  variant="ghost"
-  onClick={() => {
-    setSubmissionState("idle");
-    setEmail("");
-    setErrorMessage("");
-    setDebugError(null);
-    setExistingLeadVerified(false);
-    setExistingLeadId(null);
-  }}
-  className="w-full text-form-muted hover:text-form-foreground"
->
-  Use a different email
-</Button>
-```
-
-#### D. Add Console Logging to handleResendVerification (around line 418)
-
-At the start of the function:
-
-```typescript
-const handleResendVerification = async () => {
-  console.log("handleResendVerification START", { existingLeadId, email });
-  
-  // Validate that we have an existing lead ID
-  if (!existingLeadId) {
-    console.log("handleResendVerification ABORT - missing existingLeadId");
-    setErrorMessage("Unable to resend: missing lead reference. Please try a different email or refresh the page.");
-    setSubmissionState("error");
-    return;
-  }
-  // ... rest
-```
-
-Before the invoke call:
-
-```typescript
-console.log("Invoking resend-verification", { lead_id: existingLeadId, email: normalizedEmail });
-
-const { data, error } = await supabase.functions.invoke("resend-verification", {
-```
+| Step | Action | Files |
+|------|--------|-------|
+| 1 | Create get-preview-v2 function | `supabase/functions/get-preview-v2/index.ts` |
+| 2 | Create generate-plan-v2 function | `supabase/functions/generate-plan-v2/index.ts` |
+| 3 | ADD new entries to config.toml (keep old) | `supabase/config.toml` |
+| 4 | Update PlanPreview.tsx (ONLY get-preview) | `src/pages/PlanPreview.tsx` |
+| 5 | Update FinalPlan.tsx (ONLY generate-plan) | `src/pages/FinalPlan.tsx` |
 
 ---
 
-### Expected Visible Debug Output
+### What We Are NOT Doing
 
-When in EMAIL_EXISTS state, the debug panel will show:
-
-```
-Debug State:
-submissionState: email_exists
-existingLeadId: a796...
-existingLeadVerified: true
-email: user@example.com
-```
+- NOT deleting old folders (`get-preview/`, `generate-plan/`)
+- NOT removing old config entries
+- NOT changing `generate-plan` calls in PlanPreview.tsx
+- NOT changing `get-plan` calls anywhere
 
 ---
 
-### Verification Steps
+### Implementation Details
 
-| Step | Expected Result |
-|------|-----------------|
-| 1. Navigate to /preview with a new lead | See email form |
-| 2. Enter email that exists on another lead | Shows EMAIL_EXISTS UI with debug panel |
-| 3. Verify debug panel shows existingLeadId | Should show the UUID, not "(null)" |
-| 4. Click "Send access link" button | Console logs appear + edge function called |
-| 5. Check edge function logs | Shows `fn: resend-verification` entry |
+#### Step 1: Create get-preview-v2/index.ts
+
+Copy exact contents from `supabase/functions/get-preview/index.ts` to new folder `supabase/functions/get-preview-v2/index.ts`.
+
+Update log `fn:` field to `"get-preview-v2"` for clarity in debugging.
+
+#### Step 2: Create generate-plan-v2/index.ts
+
+Copy exact contents from `supabase/functions/generate-plan/index.ts` to new folder `supabase/functions/generate-plan-v2/index.ts`.
+
+Update log `fn:` field to `"generate-plan-v2"` for clarity in debugging.
+
+#### Step 3: Update supabase/config.toml
+
+ADD new entries at the end (keep ALL existing entries):
+
+```toml
+[functions.get-preview-v2]
+verify_jwt = false
+
+[functions.generate-plan-v2]
+verify_jwt = false
+```
+
+Final config.toml will have:
+- `[functions.get-preview]` (keep)
+- `[functions.generate-plan]` (keep)
+- `[functions.get-preview-v2]` (new)
+- `[functions.generate-plan-v2]` (new)
+
+#### Step 4: Update PlanPreview.tsx
+
+ONLY change line 234:
+
+| Before | After |
+|--------|-------|
+| `/functions/v1/get-preview?lead=${leadId}` | `/functions/v1/get-preview-v2?lead=${leadId}` |
+
+Do NOT touch line 198 (`generate-plan` call stays as-is in PlanPreview.tsx).
+
+#### Step 5: Update FinalPlan.tsx
+
+ONLY change line 91:
+
+| Before | After |
+|--------|-------|
+| `/functions/v1/generate-plan` | `/functions/v1/generate-plan-v2` |
+
+Do NOT touch `get-plan` calls.
+
+---
+
+### Files Changed Summary
+
+**Created:**
+- `supabase/functions/get-preview-v2/index.ts`
+- `supabase/functions/generate-plan-v2/index.ts`
+
+**Modified:**
+- `supabase/config.toml` (add 2 new entries)
+- `src/pages/PlanPreview.tsx` (line 234 only)
+- `src/pages/FinalPlan.tsx` (line 91 only)
+
+**NOT Deleted:**
+- `supabase/functions/get-preview/` (kept)
+- `supabase/functions/generate-plan/` (kept)
+
+---
+
+### Acceptance Criteria (Before Cleanup)
+
+| Check | Expected Result |
+|-------|-----------------|
+| Browser: `/functions/v1/get-preview-v2` | Returns 405 (Method Not Allowed), NOT 404 |
+| Browser: `/functions/v1/generate-plan-v2` | Returns 405 (Method Not Allowed), NOT 404 |
+| DevTools on /preview page | Network shows `get-preview-v2` requests returning 200 |
+| /final-plan page | `generate-plan-v2` is called successfully |
+
+---
+
+### Next Steps (After Verification)
+
+Once we confirm v2 endpoints work (405/200, not 404), we will:
+1. Delete old folders: `get-preview/`, `generate-plan/`
+2. Remove old config entries from config.toml
 
