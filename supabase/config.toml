@@ -47,3 +47,9 @@ verify_jwt = false
 
 [functions.generate-preview]
 verify_jwt = false
+
+[functions.get-preview-v2]
+verify_jwt = false
+
+[functions.generate-plan-v2]
+verify_jwt = false

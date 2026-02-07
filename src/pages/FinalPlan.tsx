@@ -88,7 +88,7 @@ const FinalPlan = () => {
         if (data?.plan && data.plan.is_generated === false) {
           setGeneratingPlan(true);
 
-          const genResponse = await fetch(`${baseUrl}/functions/v1/generate-plan`, {
+          const genResponse = await fetch(`${baseUrl}/functions/v1/generate-plan-v2`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ lead_id: leadId, token: planToken, plan_id: planId || undefined }),

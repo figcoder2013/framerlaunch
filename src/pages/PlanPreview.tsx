@@ -231,7 +231,7 @@ const PlanPreview = () => {
       if (cancelled) return;
 
       try {
-        const response = await fetch(`${supabaseBaseUrl}/functions/v1/get-preview?lead=${leadId}`, {
+        const response = await fetch(`${supabaseBaseUrl}/functions/v1/get-preview-v2?lead=${leadId}`, {
           method: "GET",
         });
 
