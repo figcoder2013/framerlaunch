@@ -1,7 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-// Allowed origins for CORS
 const ALLOWED_ORIGINS = [
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
@@ -21,7 +20,6 @@ function getCorsHeaders(req: Request): Record<string, string> {
   };
 }
 
-// Structured logging helper
 interface LogEntry {
   fn: string;
   ts: string;
@@ -42,7 +40,6 @@ function log(entry: LogEntry): void {
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const tokenRegex = /^[0-9a-f]{64}$/i;
 
-// Hash token with SHA-256
 async function hashToken(token: string): Promise<string> {
   const encoder = new TextEncoder();
   const data = encoder.encode(token);
@@ -51,7 +48,6 @@ async function hashToken(token: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Generate a new random token (32 bytes = 64 hex chars)
 function generateToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return Array.from(bytes)
@@ -59,19 +55,14 @@ function generateToken(): string {
     .join("");
 }
 
-// Helper for error redirects - always redirect to frontend instead of showing HTML
 function errorRedirect(frontendUrl: string, reason: "invalid" | "expired"): Response {
   const redirectUrl = `${frontendUrl}/preview?verify=${reason}`;
   return new Response(null, {
     status: 302,
-    headers: {
-      Location: redirectUrl,
-      "Cache-Control": "no-store",
-    },
+    headers: { Location: redirectUrl, "Cache-Control": "no-store" },
   });
 }
 
-// Fallback URL if FRONTEND_URL is not configured
 const FALLBACK_URL = "https://www.framerlaunch.com";
 
 serve(async (req: Request): Promise<Response> => {
@@ -79,7 +70,6 @@ serve(async (req: Request): Promise<Response> => {
   const requestId = crypto.randomUUID();
   const corsHeaders = getCorsHeaders(req);
 
-  // Handle CORS preflight
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
@@ -91,7 +81,6 @@ serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  // Resolve frontend URL for redirects (FRONTEND_URL takes priority, then APP_URL, then fallback)
   const frontendUrl = (Deno.env.get("FRONTEND_URL") || Deno.env.get("APP_URL") || FALLBACK_URL).trim();
 
   try {
@@ -114,12 +103,10 @@ serve(async (req: Request): Promise<Response> => {
 
     const tokenHash = await hashToken(token);
 
-    // Initialize Supabase client with service role key
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Find lead by token hash
     const { data: lead, error: leadError } = await supabase
       .from("leads")
       .select("id, token_expires_at, verified, deleted_at")
@@ -154,7 +141,6 @@ serve(async (req: Request): Promise<Response> => {
       return errorRedirect(frontendUrl, "invalid");
     }
 
-    // Expiry check (only if token_expires_at exists)
     if (lead.token_expires_at) {
       const now = new Date();
       const expiresAt = new Date(lead.token_expires_at);
@@ -174,25 +160,17 @@ serve(async (req: Request): Promise<Response> => {
       }
     }
 
-    // ✅ IMPORTANT FIX:
-    // If lead is "soft deleted" (deleted_at != null), restore it during verification.
-    // This directly fixes get-plan returning: {"error":"Plan not available"}
     const leadPatch: Record<string, unknown> = {
       verified: true,
       verified_at: new Date().toISOString(),
       stage: "verified",
-      // keep security: clear token hash so it cannot be re-used
       verification_token_hash: null,
-      // clear expiry too (optional but stabilizes state)
       token_expires_at: null,
     };
 
-    if (lead.deleted_at) {
-      leadPatch.deleted_at = null;
-    }
+    if (lead.deleted_at) leadPatch.deleted_at = null;
 
     const { error: updateError } = await supabase.from("leads").update(leadPatch).eq("id", lead.id);
-
     if (updateError) {
       log({
         fn: "verify-email",
@@ -208,16 +186,16 @@ serve(async (req: Request): Promise<Response> => {
       return errorRedirect(frontendUrl, "invalid");
     }
 
-    // Fetch latest plan for this lead (must exist for /plan to work smoothly)
+    // ✅ More stable "latest plan" selection: updated_at desc, then created_at desc
     const { data: plan, error: planError } = await supabase
       .from("plans")
       .select("id")
       .eq("lead_id", lead.id)
+      .order("updated_at", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    // If no plan, redirect without token (frontend will show appropriate state)
     if (planError || !plan) {
       log({
         fn: "verify-email",
@@ -229,18 +207,12 @@ serve(async (req: Request): Promise<Response> => {
         message: "No plan found; redirecting without token",
         duration_ms: Date.now() - startTime,
       });
-
-      const redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
       return new Response(null, {
         status: 302,
-        headers: {
-          Location: redirectUrl,
-          "Cache-Control": "no-store",
-        },
+        headers: { Location: `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`, "Cache-Control": "no-store" },
       });
     }
 
-    // Mint plan access token and store hash on this plan
     const planAccessToken = generateToken();
     const planAccessTokenHash = await hashToken(planAccessToken);
 
@@ -264,18 +236,12 @@ serve(async (req: Request): Promise<Response> => {
         code: 500,
         duration_ms: Date.now() - startTime,
       });
-
-      const redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
       return new Response(null, {
         status: 302,
-        headers: {
-          Location: redirectUrl,
-          "Cache-Control": "no-store",
-        },
+        headers: { Location: `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`, "Cache-Control": "no-store" },
       });
     }
 
-    // Safety check
     if (updatedPlan.plan_access_token_hash !== planAccessTokenHash) {
       log({
         fn: "verify-email",
@@ -289,21 +255,13 @@ serve(async (req: Request): Promise<Response> => {
         code: 500,
         duration_ms: Date.now() - startTime,
       });
-
-      const redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`;
       return new Response(null, {
         status: 302,
-        headers: {
-          Location: redirectUrl,
-          "Cache-Control": "no-store",
-        },
+        headers: { Location: `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}`, "Cache-Control": "no-store" },
       });
     }
 
-    const redirectUrl =
-      `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}` +
-      `&plan=${encodeURIComponent(plan.id)}` +
-      `&token=${planAccessToken}`;
+    const redirectUrl = `${frontendUrl}/plan?lead=${encodeURIComponent(lead.id)}&plan=${encodeURIComponent(plan.id)}&token=${planAccessToken}`;
 
     log({
       fn: "verify-email",
@@ -317,13 +275,7 @@ serve(async (req: Request): Promise<Response> => {
       duration_ms: Date.now() - startTime,
     });
 
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: redirectUrl,
-        "Cache-Control": "no-store",
-      },
-    });
+    return new Response(null, { status: 302, headers: { Location: redirectUrl, "Cache-Control": "no-store" } });
   } catch (error) {
     log({
       fn: "verify-email",
