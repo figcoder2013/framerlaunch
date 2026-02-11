@@ -3,7 +3,6 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 
-// Response type definitions
 interface ErrorDetails {
   provider_status?: number;
   provider_error?: string;
@@ -26,7 +25,6 @@ interface SuccessResponseBody {
   lead_id: string;
 }
 
-// Allowed origins for CORS
 const ALLOWED_ORIGINS = [
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
@@ -67,11 +65,7 @@ function log(entry: LogEntry): void {
 }
 
 function createResponseHeaders(corsHeaders: Record<string, string>, requestId: string): Record<string, string> {
-  return {
-    ...corsHeaders,
-    "Content-Type": "application/json",
-    "x-request-id": requestId,
-  };
+  return { ...corsHeaders, "Content-Type": "application/json", "x-request-id": requestId };
 }
 
 function jsonError(
@@ -111,10 +105,9 @@ async function checkRateLimit(
     .gte("window_start", windowStart)
     .order("window_start", { ascending: false })
     .limit(1)
-    .single();
+    .maybeSingle();
 
   const currentCount = existing?.count || 0;
-
   if (currentCount >= config.maxAttempts) return { allowed: false, remaining: 0 };
 
   if (existing) {
@@ -134,11 +127,16 @@ async function checkRateLimit(
   return { allowed: true, remaining: config.maxAttempts - currentCount - 1 };
 }
 
-// NEW: allow either (email only) or (lead_id + email)
-const requestSchema = z.object({
-  email: z.string().email().max(255),
-  lead_id: z.string().uuid().optional(),
-});
+const requestSchema = z
+  .object({
+    // preferred
+    lead_id: z.string().uuid().optional(),
+    // fallback legacy
+    email: z.string().email().max(255).optional(),
+  })
+  .refine((v) => !!v.lead_id || !!v.email, {
+    message: "Either lead_id or email is required",
+  });
 
 function generateToken(): string {
   const tokenBytes = new Uint8Array(32);
@@ -159,9 +157,7 @@ async function hashToken(token: string): Promise<string> {
 serve(async (req: Request): Promise<Response> => {
   const corsHeaders = getCorsHeaders(req);
 
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
 
   const request_id = crypto.randomUUID();
   const responseHeaders = createResponseHeaders(corsHeaders, request_id);
@@ -177,18 +173,15 @@ serve(async (req: Request): Promise<Response> => {
 
   try {
     const rawBody = await req.json();
-
-    const parseResult = requestSchema.safeParse(rawBody);
-    if (!parseResult.success) {
+    const parsed = requestSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return jsonError(
         request_id,
         400,
-        { code: "VALIDATION_FAILED", step: "validation", error: "Invalid request" },
+        { code: "VALIDATION_FAILED", step: "validation", error: "Invalid request data" },
         responseHeaders,
       );
     }
-
-    const normalizedEmail = parseResult.data.email.trim().toLowerCase();
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -227,87 +220,75 @@ serve(async (req: Request): Promise<Response> => {
 
     const resend = new Resend(resendApiKey);
 
-    // NEW: prefer lead_id if provided (correct "case")
-    let leadId: string | undefined = parseResult.data.lead_id;
+    let leadId: string | null = parsed.data.lead_id ?? null;
+    let normalizedEmail: string | null = parsed.data.email ? parsed.data.email.trim().toLowerCase() : null;
 
+    // Preferred: resend for the specific lead
     if (leadId) {
-      const { data: lead, error: leadErr } = await supabase
+      const { data: leadRow, error } = await supabase
         .from("leads")
         .select("id, email, deleted_at")
         .eq("id", leadId)
         .maybeSingle();
 
-      if (leadErr || !lead) {
+      if (error || !leadRow)
         return jsonError(
           request_id,
           404,
-          { code: "LEAD_NOT_FOUND", step: "lead_lookup", error: "Lead not found" },
+          { code: "LEAD_NOT_FOUND", step: "lookup", error: "Lead not found" },
+          responseHeaders,
+        );
+      if (leadRow.deleted_at)
+        return jsonError(
+          request_id,
+          410,
+          { code: "LEAD_DELETED", step: "lookup", error: "Lead deleted" },
+          responseHeaders,
+        );
+
+      if (!normalizedEmail) normalizedEmail = (leadRow.email || "").trim().toLowerCase();
+      if (!normalizedEmail) {
+        return jsonError(
+          request_id,
+          400,
+          { code: "EMAIL_REQUIRED", step: "lookup", error: "Lead has no email; provide email" },
           responseHeaders,
         );
       }
-      if (lead.deleted_at) {
-        await supabase
-          .from("leads")
-          .update({ deleted_at: null, updated_at: new Date().toISOString() })
-          .eq("id", leadId);
-      }
-      // Ensure email is correct on the lead (best-effort)
-      if (lead.email !== normalizedEmail) {
-        await supabase
-          .from("leads")
-          .update({ email: normalizedEmail, updated_at: new Date().toISOString() })
-          .eq("id", leadId);
-      }
     } else {
-      // Backward compatibility: lookup by email
+      // Fallback legacy: choose the newest non-deleted lead for that email
+      const email = normalizedEmail!;
       const { data: lead, error: lookupError } = await supabase
         .from("leads")
         .select("id, deleted_at")
-        .eq("email", normalizedEmail)
-        .order("updated_at", { ascending: false })
+        .eq("email", email)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
 
-      if (lookupError) {
+      if (lookupError)
         return jsonError(
           request_id,
           500,
           { code: "LOOKUP_FAILED", step: "lookup", error: "Failed to look up email" },
           responseHeaders,
         );
-      }
-      if (!lead) {
+      if (!lead)
         return jsonError(
           request_id,
           404,
-          { code: "LEAD_NOT_FOUND", step: "lookup", error: "No lead found for this email" },
+          { code: "LEAD_NOT_FOUND", step: "lookup", error: "No active lead found for this email" },
           responseHeaders,
         );
-      }
 
       leadId = lead.id;
-
-      if (lead.deleted_at) {
-        await supabase
-          .from("leads")
-          .update({ deleted_at: null, updated_at: new Date().toISOString() })
-          .eq("id", leadId);
-      }
     }
 
-    if (!leadId) {
-      return jsonError(
-        request_id,
-        500,
-        { code: "STATE_ERROR", step: "state", error: "Missing lead_id" },
-        responseHeaders,
-      );
-    }
-
-    // Rate limit
+    // Rate limit (3 per 60 min per lead)
     const rateLimit = await checkRateLimit(supabase, {
       action: "resend_verification",
-      leadId,
+      leadId: leadId!,
       windowMinutes: 60,
       maxAttempts: 3,
     });
@@ -338,7 +319,8 @@ serve(async (req: Request): Promise<Response> => {
         stage: "verification_sent",
         updated_at: new Date().toISOString(),
       })
-      .eq("id", leadId);
+      .eq("id", leadId!)
+      .is("deleted_at", null);
 
     if (updateError) {
       return jsonError(
@@ -354,17 +336,25 @@ serve(async (req: Request): Promise<Response> => {
     const emailHtml = `
       <!DOCTYPE html>
       <html>
-        <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
         <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 40px 20px; background-color: #f5f5f5;">
           <div style="max-width: 480px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
-            <h1 style="font-size: 24px; font-weight: 600; color: #1a1a1a; margin: 0 0 16px 0;">Your website plan is ready</h1>
+            <h1 style="font-size: 24px; font-weight: 600; color: #1a1a1a; margin: 0 0 16px 0;">
+              Your website plan is ready
+            </h1>
             <p style="font-size: 16px; color: #4a4a4a; line-height: 1.6; margin: 0 0 24px 0;">
               Click the button below to unlock your full personalized website plan.
             </p>
-            <a href="${verificationLink}" style="display: inline-block; padding: 14px 28px; background-color: #000000; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 500; font-size: 16px;">
+            <a href="${verificationLink}"
+               style="display: inline-block; padding: 14px 28px; background-color: #000000; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 500; font-size: 16px;">
               View My Plan
             </a>
-            <p style="font-size: 14px; color: #888888; line-height: 1.5; margin: 24px 0 0 0;">This link expires in 24 hours.</p>
+            <p style="font-size: 14px; color: #888888; line-height: 1.5; margin: 24px 0 0 0;">
+              This link expires in 24 hours.
+            </p>
           </div>
         </body>
       </html>
@@ -372,7 +362,7 @@ serve(async (req: Request): Promise<Response> => {
 
     const { data: emailData, error: emailError } = await resend.emails.send({
       from: `FramerLaunch <${fromEmail}>`,
-      to: [normalizedEmail],
+      to: [normalizedEmail!],
       subject: "Your FramerLaunch plan is ready",
       html: emailHtml,
     });
@@ -400,16 +390,26 @@ serve(async (req: Request): Promise<Response> => {
       fn: "resend-verification",
       ts: new Date().toISOString(),
       request_id,
-      lead_id: leadId,
-      normalized_email: normalizedEmail,
+      lead_id: leadId!,
+      normalized_email: normalizedEmail!,
       step: "success",
       status: "info",
-      message: "Verification email sent successfully",
+      message: "Resent verification email",
       provider_message_id: providerMessageId,
     });
 
-    return jsonOk(request_id, { lead_id: leadId }, responseHeaders);
+    return jsonOk(request_id, { lead_id: leadId! }, responseHeaders);
   } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    log({
+      fn: "resend-verification",
+      ts: new Date().toISOString(),
+      request_id,
+      step: "unhandled",
+      status: "error",
+      message: `Unhandled error: ${errorMessage}`,
+      code: 500,
+    });
     return jsonError(
       request_id,
       500,
