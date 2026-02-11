@@ -4,7 +4,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 -- TABLE 1: leads (central entity)
 CREATE TABLE public.leads (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  email text UNIQUE NOT NULL,
+  email text NOT NULL, -- ✅ removed UNIQUE
   verified boolean NOT NULL DEFAULT false,
   verified_at timestamptz NULL,
   verification_token_hash text NULL,
@@ -29,7 +29,7 @@ CREATE TABLE public.submissions (
 
 -- TABLE 3: plans
 CREATE TABLE public.plans (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id uuid PRIMARY KEY DEFAULT gen_randomUUID(),
   lead_id uuid NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
   submission_id uuid NOT NULL REFERENCES public.submissions(id) ON DELETE CASCADE,
   preview_output text NULL,
@@ -61,6 +61,7 @@ CREATE TABLE public.contacts (
 );
 
 -- INDEXES
+CREATE INDEX idx_leads_email ON public.leads(email); -- ✅ new non-unique index
 CREATE INDEX idx_leads_stage ON public.leads(stage);
 CREATE INDEX idx_submissions_lead_id ON public.submissions(lead_id);
 CREATE INDEX idx_plans_lead_id ON public.plans(lead_id);
