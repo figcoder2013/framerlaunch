@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ interface ErrorData {
 const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
 
 // 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
-const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-07-01";
+const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-11-02";
 
 const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   if (!error) return null;
@@ -132,21 +132,26 @@ Unlock the full plan to see complete copy suggestions, SEO recommendations, and 
 
 const PlanPreview = () => {
   const [searchParams] = useSearchParams();
+
+  const leadIdFromUrl = searchParams.get("lead");
+  const verifyError = searchParams.get("verify");
+
   const [email, setEmail] = useState("");
   const [submissionState, setSubmissionState] = useState<SubmissionState>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [wizardData, setWizardData] = useState<Record<string, unknown> | null>(null);
+
   const [previewContent, setPreviewContent] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+
   const [debugError, setDebugError] = useState<ErrorData | null>(null);
   const [existingLeadVerified, setExistingLeadVerified] = useState<boolean>(false);
   const [existingLeadId, setExistingLeadId] = useState<string | null>(null);
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number>(0);
 
-  const supabaseBaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || FALLBACK_SUPABASE_URL;
-
-  const verifyError = searchParams.get("verify");
-  const leadIdFromUrl = searchParams.get("lead");
+  const supabaseBaseUrl = useMemo(() => {
+    return (import.meta.env.VITE_SUPABASE_URL as string | undefined) || FALLBACK_SUPABASE_URL;
+  }, []);
 
   useEffect(() => {
     if (verifyError === "invalid") {
@@ -169,6 +174,7 @@ const PlanPreview = () => {
     }
   }, []);
 
+  // Lead mismatch guard
   useEffect(() => {
     if (!leadIdFromUrl) return;
 
@@ -178,9 +184,28 @@ const PlanPreview = () => {
       resetSession();
     }
     localStorage.setItem("preview_lead_id", leadIdFromUrl);
+
+    // IMPORTANT: reset generation marker when lead changes
+    const started = localStorage.getItem("plan_generation_started");
+    if (started && started !== leadIdFromUrl) {
+      localStorage.removeItem("plan_generation_started");
+    }
   }, [leadIdFromUrl]);
 
-  // ✅ Kickoff generate-plan ONCE when preview loads (DIRECT FETCH => vidi se u Network)
+  // Helper: fetch no-store
+  const fetchNoStore = async (url: string) => {
+    return await fetch(url, {
+      method: "GET",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Cache-Control": "no-cache",
+        Pragma: "no-cache",
+      },
+    });
+  };
+
+  // ✅ Trigger generate-plan ONCE per lead (NO wizard_data payload)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
@@ -195,14 +220,19 @@ const PlanPreview = () => {
 
         localStorage.setItem("plan_generation_started", leadId);
 
+        // NOTE: do NOT send wizard_data from localStorage to backend
+        // Backend should generate based on DB submission for this lead
         const res = await fetch(`${supabaseBaseUrl}/functions/v1/generate-plan`, {
           method: "POST",
+          cache: "no-store",
           headers: {
             "Content-Type": "application/json",
+            Accept: "application/json",
+            "Cache-Control": "no-cache",
+            Pragma: "no-cache",
           },
           body: JSON.stringify({
             lead_id: leadId,
-            wizard_data: wizardData,
             source: "preview_page",
           }),
         });
@@ -216,9 +246,10 @@ const PlanPreview = () => {
     };
 
     startGeneration();
-  }, [leadIdFromUrl, wizardData, supabaseBaseUrl]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leadIdFromUrl, supabaseBaseUrl]);
 
-  // ✅ get-preview polling (NO Content-Type header => nema OPTIONS preflight)
+  // ✅ get-preview polling (NO-STORE + cache buster)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
@@ -231,13 +262,12 @@ const PlanPreview = () => {
       if (cancelled) return;
 
       try {
-        const response = await fetch(`${supabaseBaseUrl}/functions/v1/get-preview-v2?lead=${leadId}`, {
-          method: "GET",
-        });
+        const url = `${supabaseBaseUrl}/functions/v1/get-preview-v2?lead=${encodeURIComponent(leadId)}&_ts=${Date.now()}`;
+        const response = await fetchNoStore(url);
 
         if (response.ok) {
           const data = await response.json();
-          if (data.preview_output) {
+          if (data?.preview_output) {
             setPreviewContent(data.preview_output);
             setPreviewLoading(false);
             return;
@@ -285,9 +315,9 @@ const PlanPreview = () => {
     return () => clearInterval(timer);
   }, [retryAfterSeconds]);
 
-  const isValidEmail = (email: string): boolean => {
+  const isValidEmail = (value: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email.trim());
+    return emailRegex.test(value.trim());
   };
 
   const handleSubmit = async () => {
@@ -358,7 +388,7 @@ const PlanPreview = () => {
         setErrorMessage(data?.error || "Something went wrong. Please try again.");
         setSubmissionState("error");
       }
-    } catch (err) {
+    } catch {
       setErrorMessage("An unexpected error occurred. Please try again.");
       setSubmissionState("error");
     }
@@ -543,6 +573,17 @@ const PlanPreview = () => {
                 </Button>
               </div>
             </div>
+          ) : submissionState === "verification_pending" ? (
+            <div className="text-center py-4">
+              <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Mail className="w-6 h-6 text-primary" />
+              </div>
+              <h3 className="text-lg font-semibold text-form-foreground mb-2">Please wait</h3>
+              <p className="text-sm text-form-muted">
+                A verification email was already sent recently. You can request a new one in{" "}
+                <strong>{retryAfterSeconds}s</strong>.
+              </p>
+            </div>
           ) : (
             <>
               {submissionState === "error" && errorMessage && (
@@ -599,6 +640,13 @@ const PlanPreview = () => {
                 </Button>
                 <p className="text-xs text-center text-form-muted">We'll send a secure link to your email.</p>
               </div>
+
+              {/* Debug (optional): ostavi ugašeno u UI, ali ti ostaje u state ako treba */}
+              {debugError?.request_id && (
+                <p className="mt-3 text-[10px] text-form-muted text-center font-mono">
+                  request_id: {debugError.request_id}
+                </p>
+              )}
             </>
           )}
         </div>
