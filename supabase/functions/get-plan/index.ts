@@ -8,15 +8,39 @@ const ALLOWED_ORIGINS = [
   Deno.env.get("FRONTEND_URL"),
 ].filter(Boolean) as string[];
 
+// Extra safety: allow any *.lovable.app and framerlaunch domains
+function isAllowedOrigin(origin: string): boolean {
+  if (!origin) return false;
+
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+
+  // Allow framerlaunch variants
+  if (origin === "https://framerlaunch.com" || origin === "https://www.framerlaunch.com") return true;
+
+  // Allow any lovable preview subdomain
+  try {
+    const u = new URL(origin);
+    if (u.protocol === "https:" && u.hostname.endsWith(".lovable.app")) return true;
+  } catch {
+    // ignore
+  }
+
+  return false;
+}
+
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+
+  // If browser origin is allowed -> echo it back (best practice).
+  // Otherwise use "*" so public GETs don't randomly fail during deploy/domain changes.
+  const allowOrigin = isAllowedOrigin(origin) ? origin : "*";
+
   return {
-    "Access-Control-Allow-Origin": allowedOrigin,
+    "Access-Control-Allow-Origin": allowOrigin,
     Vary: "Origin",
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Allow-Methods": "GET,OPTIONS",
   };
 }
 
@@ -82,7 +106,10 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (leadErr) {
-      return new Response(JSON.stringify({ error: "Internal error" }), { status: 500, headers: responseHeaders });
+      return new Response(JSON.stringify({ error: "Internal error", request_id: requestId }), {
+        status: 500,
+        headers: responseHeaders,
+      });
     }
 
     if (!lead) {
@@ -99,18 +126,25 @@ Deno.serve(async (req) => {
     }
 
     // 2) Fetch plan (specific plan if provided, else latest)
+    // Always use array-returning query so the shape is stable.
     let planQuery = supabase.from("plans").select("*").eq("lead_id", leadId);
 
-    if (planId) planQuery = planQuery.eq("id", planId);
-    else planQuery = planQuery.order("created_at", { ascending: false }).limit(1);
+    if (planId) {
+      planQuery = planQuery.eq("id", planId).limit(1);
+    } else {
+      planQuery = planQuery.order("created_at", { ascending: false }).limit(1);
+    }
 
     const { data: plans, error: planErr } = await planQuery;
 
     if (planErr) {
-      return new Response(JSON.stringify({ error: "Internal error" }), { status: 500, headers: responseHeaders });
+      return new Response(JSON.stringify({ error: "Internal error", request_id: requestId }), {
+        status: 500,
+        headers: responseHeaders,
+      });
     }
 
-    const plan = Array.isArray(plans) ? plans[0] : plans;
+    const plan = Array.isArray(plans) ? plans[0] : null;
     if (!plan) {
       return new Response(JSON.stringify({ error: "Plan not found" }), { status: 404, headers: responseHeaders });
     }
@@ -144,7 +178,7 @@ Deno.serve(async (req) => {
       { status: 200, headers: responseHeaders },
     );
   } catch (err) {
-    return new Response(JSON.stringify({ error: "Internal server error" }), {
+    return new Response(JSON.stringify({ error: "Internal server error", request_id: requestId }), {
       status: 500,
       headers: responseHeaders,
     });
