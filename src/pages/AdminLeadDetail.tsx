@@ -18,7 +18,6 @@ import {
   Mail,
   Layers,
   User,
-  Bot,
   AlertCircle,
   Trash2,
   RotateCcw,
@@ -35,19 +34,15 @@ export default function AdminLeadDetail() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  // Auth
   const [authLoading, setAuthLoading] = useState(true);
 
-  // Data
   const [data, setData] = useState<LeadDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Dialogs
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [restoreDialogOpen, setRestoreDialogOpen] = useState(false);
 
-  // Verify admin on mount
   useEffect(() => {
     const verifyAdmin = async () => {
       const {
@@ -90,7 +85,6 @@ export default function AdminLeadDetail() {
     return () => subscription.unsubscribe();
   }, [navigate]);
 
-  // Fetch lead detail
   const fetchLeadDetail = useCallback(async () => {
     if (!id) return;
 
@@ -164,14 +158,14 @@ export default function AdminLeadDetail() {
     });
   };
 
-  // Pick latest refinement (if any)
+  // latest refinement
   const latestRefinement = useMemo(() => {
     const arr: any[] = (data as any)?.refinements || [];
     if (!arr.length) return null;
     return arr[arr.length - 1];
   }, [data]);
 
-  // Email cases (optional field from backend)
+  // email cases (optional)
   const emailCases = useMemo(() => {
     const v: any = data as any;
     return v?.email_cases || [];
@@ -187,7 +181,6 @@ export default function AdminLeadDetail() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="border-b border-border">
         <div className="container mx-auto px-4 py-4 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
@@ -198,7 +191,6 @@ export default function AdminLeadDetail() {
       </header>
 
       <main className="container mx-auto px-4 py-8">
-        {/* Back + Action */}
         <div className="flex items-center justify-between mb-6">
           <Button variant="ghost" onClick={() => navigate("/admin/dashboard")}>
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -219,7 +211,6 @@ export default function AdminLeadDetail() {
             ))}
         </div>
 
-        {/* Loading */}
         {loading && (
           <div className="space-y-6">
             <Card>
@@ -238,7 +229,6 @@ export default function AdminLeadDetail() {
           </div>
         )}
 
-        {/* Error */}
         {error && !loading && (
           <Card className="border-destructive">
             <CardContent className="pt-6">
@@ -256,10 +246,8 @@ export default function AdminLeadDetail() {
           </Card>
         )}
 
-        {/* Data */}
         {data && !loading && (
           <div className="space-y-6">
-            {/* Deleted Banner */}
             {data.lead.deleted_at && (
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
@@ -272,7 +260,6 @@ export default function AdminLeadDetail() {
               </Alert>
             )}
 
-            {/* Lead Header */}
             <Card>
               <CardContent className="pt-6">
                 <div className="space-y-4">
@@ -317,24 +304,20 @@ export default function AdminLeadDetail() {
               </CardContent>
             </Card>
 
-            {/* Tabs */}
             <Tabs defaultValue="cases" className="w-full">
               <TabsList className="grid w-full grid-cols-4">
                 <TabsTrigger value="cases" className="gap-2">
                   <Layers className="h-4 w-4" />
                   <span className="hidden sm:inline">Cases</span>
                 </TabsTrigger>
-
                 <TabsTrigger value="submission" className="gap-2">
                   <FileText className="h-4 w-4" />
                   <span className="hidden sm:inline">Submission</span>
                 </TabsTrigger>
-
                 <TabsTrigger value="outputs" className="gap-2">
                   <FileOutput className="h-4 w-4" />
                   <span className="hidden sm:inline">Outputs</span>
                 </TabsTrigger>
-
                 <TabsTrigger value="contacts" className="gap-2">
                   <Mail className="h-4 w-4" />
                   <span className="hidden sm:inline">Contacts</span>
@@ -346,7 +329,6 @@ export default function AdminLeadDetail() {
                 </TabsTrigger>
               </TabsList>
 
-              {/* Cases Tab */}
               <TabsContent value="cases" className="mt-6">
                 <Card>
                   <CardHeader>
@@ -376,7 +358,6 @@ export default function AdminLeadDetail() {
                                 {c.verified ? <Badge>Verified</Badge> : <Badge variant="secondary">Not verified</Badge>}
                                 {c.deleted_at && <Badge variant="destructive">Deleted</Badge>}
                               </div>
-
                               <div className="text-xs text-muted-foreground">
                                 Stage: {String(c.stage || "").replace(/_/g, " ")} • Created:{" "}
                                 {c.created_at ? formatDate(c.created_at) : "—"}
@@ -403,7 +384,6 @@ export default function AdminLeadDetail() {
                 </Card>
               </TabsContent>
 
-              {/* Submission Tab */}
               <TabsContent value="submission" className="mt-6">
                 <Card>
                   <CardHeader>
@@ -434,12 +414,10 @@ export default function AdminLeadDetail() {
                 </Card>
               </TabsContent>
 
-              {/* Outputs Tab */}
               <TabsContent value="outputs" className="mt-6">
                 <div className="space-y-6">
                   {data.plan ? (
                     <>
-                      {/* Output 1 */}
                       <Card>
                         <CardHeader>
                           <CardTitle>Output 1 – Preview</CardTitle>
@@ -454,7 +432,7 @@ export default function AdminLeadDetail() {
                         </CardContent>
                       </Card>
 
-                      {/* Refinement (latest) */}
+                      {/* ✅ Refinement: ONLY the user comment */}
                       <Card>
                         <CardHeader>
                           <CardTitle className="flex items-center gap-2">
@@ -466,24 +444,14 @@ export default function AdminLeadDetail() {
 
                         <CardContent>
                           {latestRefinement ? (
-                            <div className="space-y-4">
-                              <div className="rounded-md bg-muted p-3 text-sm">
-                                <div className="flex items-center justify-between mb-2">
-                                  <span className="font-medium">User</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {latestRefinement.created_at ? formatDate(latestRefinement.created_at) : ""}
-                                  </span>
-                                </div>
-                                <div className="whitespace-pre-wrap">{latestRefinement.user_input || "—"}</div>
+                            <div className="rounded-md bg-muted p-3 text-sm">
+                              <div className="flex items-center justify-between mb-2">
+                                <span className="font-medium">User</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {latestRefinement.created_at ? formatDate(latestRefinement.created_at) : ""}
+                                </span>
                               </div>
-
-                              <div className="rounded-md border p-3 text-sm">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <Bot className="h-4 w-4" />
-                                  <span className="font-medium">AI</span>
-                                </div>
-                                <div className="whitespace-pre-wrap">{latestRefinement.ai_output || "—"}</div>
-                              </div>
+                              <div className="whitespace-pre-wrap">{latestRefinement.user_input || "—"}</div>
                             </div>
                           ) : (
                             <div className="text-sm text-muted-foreground">
@@ -493,7 +461,6 @@ export default function AdminLeadDetail() {
                         </CardContent>
                       </Card>
 
-                      {/* Output 2 */}
                       <Card>
                         <CardHeader>
                           <CardTitle>Output 2 – Full</CardTitle>
@@ -508,7 +475,6 @@ export default function AdminLeadDetail() {
                         </CardContent>
                       </Card>
 
-                      {/* Optional final_output */}
                       {(data.plan as any).final_output && (
                         <Card>
                           <CardHeader>
@@ -535,7 +501,6 @@ export default function AdminLeadDetail() {
                 </div>
               </TabsContent>
 
-              {/* Contacts Tab */}
               <TabsContent value="contacts" className="mt-6">
                 <Card>
                   <CardHeader>
@@ -578,7 +543,6 @@ export default function AdminLeadDetail() {
         )}
       </main>
 
-      {/* Delete Lead Dialog */}
       {data && (
         <DeleteLeadDialog
           open={deleteDialogOpen}
@@ -589,7 +553,6 @@ export default function AdminLeadDetail() {
         />
       )}
 
-      {/* Restore Lead Dialog */}
       {data && (
         <RestoreLeadDialog
           open={restoreDialogOpen}
