@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -24,11 +24,32 @@ import {
   Trash2,
   RotateCcw,
   AlertTriangle,
+  Layers,
+  Sparkles,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { LeadDetailResponse } from "@/types/admin";
 import { DeleteLeadDialog } from "@/components/admin/DeleteLeadDialog";
 import { RestoreLeadDialog } from "@/components/admin/RestoreLeadDialog";
+
+function safeStageLabel(stage?: string | null) {
+  if (!stage) return "unknown";
+  return stage.replace(/_/g, " ");
+}
+
+function formatDate(dateString: string) {
+  return new Date(dateString).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function shortCaseId(id: string) {
+  return id?.slice(-6) || "------";
+}
 
 export default function AdminLeadDetail() {
   const { id } = useParams<{ id: string }>();
@@ -52,7 +73,9 @@ export default function AdminLeadDetail() {
   // Verify admin on mount
   useEffect(() => {
     const verifyAdmin = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
       if (!session) {
         navigate("/admin", { replace: true });
@@ -82,7 +105,9 @@ export default function AdminLeadDetail() {
 
     verifyAdmin();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
         navigate("/admin", { replace: true });
       }
@@ -98,7 +123,9 @@ export default function AdminLeadDetail() {
     setLoading(true);
     setError(null);
 
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (!session) {
       navigate("/admin");
       return;
@@ -110,7 +137,7 @@ export default function AdminLeadDetail() {
       const response = await fetch(functionUrl, {
         method: "GET",
         headers: {
-          "Authorization": `Bearer ${session.access_token}`,
+          Authorization: `Bearer ${session.access_token}`,
           "Content-Type": "application/json",
         },
       });
@@ -158,15 +185,35 @@ export default function AdminLeadDetail() {
     toast({ title: "Copied!", description: `${label} copied to clipboard` });
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+  // --- OUTPUT mapping rules (to remove “preview vs full” confusion)
+  // Output 1 = plan.preview_output (from generate-preview / get-preview-v2)
+  // Refinement = latest refinement.user_input (if exists)
+  // Output 2 = plan.full_output (refined plan)
+  // Optional: final_output as “Final Output (optional)” if present
+  const output1 = useMemo(() => data?.plan?.preview_output || "", [data]);
+  const output2 = useMemo(() => data?.plan?.full_output || "", [data]);
+  const finalOutput = useMemo(() => data?.plan?.final_output || "", [data]);
+
+  const latestRefinement = useMemo(() => {
+    const refinements = data?.refinements || [];
+    if (!refinements.length) return null;
+    // assumes backend returns newest first OR we pick max created_at safely:
+    return refinements.reduce((latest, r) => {
+      if (!latest) return r;
+      return new Date(r.created_at).getTime() > new Date(latest.created_at).getTime() ? r : latest;
+    }, refinements[0]);
+  }, [data]);
+
+  // Website cases list (requires backend support; safe fallback if missing)
+  const emailCases = useMemo(() => {
+    const anyData = data as any;
+    const list = anyData?.email_cases;
+    if (Array.isArray(list)) return list;
+    return [];
+  }, [data]);
+
+  const currentEmail = data?.lead?.email || "";
+  const isDeleted = !!data?.lead?.deleted_at;
 
   if (authLoading) {
     return (
@@ -184,7 +231,7 @@ export default function AdminLeadDetail() {
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
             <Shield className="h-5 w-5 text-primary" />
           </div>
-          <span className="text-xl font-semibold">Lead Details</span>
+          <span className="text-xl font-semibold">Website Case Details</span>
         </div>
       </header>
 
@@ -192,35 +239,23 @@ export default function AdminLeadDetail() {
       <main className="container mx-auto px-4 py-8">
         {/* Back Button + Action Buttons */}
         <div className="flex items-center justify-between mb-6">
-          <Button
-            variant="ghost"
-            onClick={() => navigate("/admin/dashboard")}
-          >
+          <Button variant="ghost" onClick={() => navigate("/admin/dashboard")}>
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Leads
+            Back to Cases
           </Button>
-          
-          {data && (
-            data.lead.deleted_at ? (
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => setRestoreDialogOpen(true)}
-              >
+
+          {data &&
+            (data.lead.deleted_at ? (
+              <Button variant="default" size="sm" onClick={() => setRestoreDialogOpen(true)}>
                 <RotateCcw className="h-4 w-4 mr-2" />
-                Restore Lead
+                Restore Case
               </Button>
             ) : (
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={() => setDeleteDialogOpen(true)}
-              >
+              <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)}>
                 <Trash2 className="h-4 w-4 mr-2" />
-                Delete Lead
+                Delete Case
               </Button>
-            )
-          )}
+            ))}
         </div>
 
         {/* Loading State */}
@@ -253,9 +288,7 @@ export default function AdminLeadDetail() {
                   <Button variant="outline" onClick={() => navigate("/admin/dashboard")}>
                     Back to Dashboard
                   </Button>
-                  <Button onClick={fetchLeadDetail}>
-                    Retry
-                  </Button>
+                  <Button onClick={fetchLeadDetail}>Retry</Button>
                 </div>
               </div>
             </CardContent>
@@ -271,8 +304,7 @@ export default function AdminLeadDetail() {
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription className="flex items-center justify-between">
                   <span>
-                    This lead was deleted on {formatDate(data.lead.deleted_at)}.
-                    Public access to their plan is blocked.
+                    This case was deleted on {formatDate(data.lead.deleted_at)}. Public access to the plan is blocked.
                   </span>
                   <Badge variant="destructive">Deleted</Badge>
                 </AlertDescription>
@@ -285,16 +317,20 @@ export default function AdminLeadDetail() {
                 <div className="space-y-4">
                   {/* Email & Copy */}
                   <div className="flex items-center gap-2">
-                    <h1 className="text-2xl font-bold">{data.lead.email}</h1>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => copyToClipboard(data.lead.email, "Email")}
-                    >
-                      <Copy className="h-4 w-4" />
-                    </Button>
-                    {data.lead.deleted_at && (
-                      <Badge variant="destructive">Deleted</Badge>
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs w-fit">
+                          Case #{shortCaseId(data.lead.id)}
+                        </Badge>
+                        {data.lead.deleted_at && <Badge variant="destructive">Deleted</Badge>}
+                      </div>
+                      <h1 className="text-2xl font-bold">{data.lead.email || "—"}</h1>
+                    </div>
+
+                    {data.lead.email && (
+                      <Button variant="ghost" size="icon" onClick={() => copyToClipboard(data.lead.email, "Email")}>
+                        <Copy className="h-4 w-4" />
+                      </Button>
                     )}
                   </div>
 
@@ -305,7 +341,7 @@ export default function AdminLeadDetail() {
                       variant="ghost"
                       size="icon"
                       className="h-6 w-6"
-                      onClick={() => copyToClipboard(data.lead.id, "Lead ID")}
+                      onClick={() => copyToClipboard(data.lead.id, "Case ID")}
                     >
                       <Copy className="h-3 w-3" />
                     </Button>
@@ -316,9 +352,7 @@ export default function AdminLeadDetail() {
                     <Badge variant={data.lead.verified ? "default" : "secondary"}>
                       Verified: {data.lead.verified ? "Yes" : "No"}
                     </Badge>
-                    <Badge variant="outline">
-                      Stage: {data.lead.stage.replace(/_/g, " ")}
-                    </Badge>
+                    <Badge variant="outline">Stage: {safeStageLabel(data.lead.stage)}</Badge>
                   </div>
 
                   {/* Timestamps */}
@@ -362,16 +396,23 @@ export default function AdminLeadDetail() {
             </Card>
 
             {/* Tabs Content */}
-            <Tabs defaultValue="submission" className="w-full">
-              <TabsList className="grid w-full grid-cols-4">
+            <Tabs defaultValue="case" className="w-full">
+              <TabsList className="grid w-full grid-cols-5">
+                <TabsTrigger value="case" className="gap-2">
+                  <Layers className="h-4 w-4" />
+                  <span className="hidden sm:inline">Cases</span>
+                </TabsTrigger>
+
                 <TabsTrigger value="submission" className="gap-2">
                   <FileText className="h-4 w-4" />
                   <span className="hidden sm:inline">Submission</span>
                 </TabsTrigger>
-                <TabsTrigger value="plan" className="gap-2">
-                  <FileOutput className="h-4 w-4" />
-                  <span className="hidden sm:inline">Plan</span>
+
+                <TabsTrigger value="outputs" className="gap-2">
+                  <Sparkles className="h-4 w-4" />
+                  <span className="hidden sm:inline">Outputs</span>
                 </TabsTrigger>
+
                 <TabsTrigger value="refinements" className="gap-2">
                   <MessageSquare className="h-4 w-4" />
                   <span className="hidden sm:inline">Refinements</span>
@@ -381,6 +422,7 @@ export default function AdminLeadDetail() {
                     </Badge>
                   )}
                 </TabsTrigger>
+
                 <TabsTrigger value="contacts" className="gap-2">
                   <Mail className="h-4 w-4" />
                   <span className="hidden sm:inline">Contacts</span>
@@ -392,7 +434,72 @@ export default function AdminLeadDetail() {
                 </TabsTrigger>
               </TabsList>
 
-              {/* Submission Tab */}
+              {/* CASES TAB */}
+              <TabsContent value="case" className="mt-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Layers className="h-5 w-5" />
+                      Website Cases for this Email
+                    </CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      Shows all cases (leads) tied to the same email. Click any case to open it.
+                    </p>
+                  </CardHeader>
+                  <CardContent>
+                    {!currentEmail ? (
+                      <div className="flex flex-col items-center gap-4 py-12 text-muted-foreground">
+                        <Mail className="h-12 w-12 opacity-50" />
+                        <p>No email on this case yet</p>
+                      </div>
+                    ) : emailCases.length === 0 ? (
+                      <div className="flex flex-col items-center gap-4 py-12 text-muted-foreground">
+                        <Layers className="h-12 w-12 opacity-50" />
+                        <p>No other cases found</p>
+                        <p className="text-xs text-muted-foreground">
+                          If you expect multiple cases here, backend must return{" "}
+                          <span className="font-mono">email_cases</span>.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {emailCases.map((c: any) => (
+                          <button
+                            key={c.id}
+                            className="w-full text-left rounded-md border p-3 hover:bg-muted transition"
+                            onClick={() => navigate(`/admin/lead/${c.id}`)}
+                          >
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="text-xs">
+                                  Case #{shortCaseId(c.id)}
+                                </Badge>
+                                {c.deleted_at && (
+                                  <Badge variant="destructive" className="text-xs">
+                                    Deleted
+                                  </Badge>
+                                )}
+                                <Badge variant={c.verified ? "default" : "secondary"} className="text-xs">
+                                  {c.verified ? "Verified" : "Not verified"}
+                                </Badge>
+                                <Badge variant="outline" className="text-xs">
+                                  {safeStageLabel(c.stage)}
+                                </Badge>
+                              </div>
+                              <div className="text-xs text-muted-foreground whitespace-nowrap">
+                                {c.created_at ? formatDate(c.created_at) : ""}
+                              </div>
+                            </div>
+                            <div className="mt-2 text-xs text-muted-foreground font-mono">{c.id}</div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* SUBMISSION TAB */}
               <TabsContent value="submission" className="mt-6">
                 <Card>
                   <CardHeader>
@@ -423,61 +530,10 @@ export default function AdminLeadDetail() {
                 </Card>
               </TabsContent>
 
-              {/* Plan Tab */}
-              <TabsContent value="plan" className="mt-6">
+              {/* OUTPUTS TAB (NEW) */}
+              <TabsContent value="outputs" className="mt-6">
                 <div className="space-y-6">
-                  {data.plan ? (
-                    <>
-                      <Card>
-                        <CardHeader>
-                          <CardTitle>Preview Output</CardTitle>
-                          <p className="text-sm text-muted-foreground">
-                            Generated: {formatDate(data.plan.created_at)}
-                          </p>
-                        </CardHeader>
-                        <CardContent>
-                          <ScrollArea className="h-[300px] w-full rounded-md border p-4">
-                            <div className="whitespace-pre-wrap text-sm">
-                              {data.plan.preview_output || "No preview output"}
-                            </div>
-                          </ScrollArea>
-                        </CardContent>
-                      </Card>
-
-                      <Card>
-                        <CardHeader>
-                          <CardTitle>Full Output</CardTitle>
-                          {data.plan.updated_at !== data.plan.created_at && (
-                            <p className="text-sm text-muted-foreground">
-                              Updated: {formatDate(data.plan.updated_at)}
-                            </p>
-                          )}
-                        </CardHeader>
-                        <CardContent>
-                          <ScrollArea className="h-[400px] w-full rounded-md border p-4">
-                            <div className="whitespace-pre-wrap text-sm">
-                              {data.plan.full_output || "No full output"}
-                            </div>
-                          </ScrollArea>
-                        </CardContent>
-                      </Card>
-
-                      {data.plan.final_output && (
-                        <Card>
-                          <CardHeader>
-                            <CardTitle>Final Output</CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <ScrollArea className="h-[400px] w-full rounded-md border p-4">
-                              <div className="whitespace-pre-wrap text-sm">
-                                {data.plan.final_output}
-                              </div>
-                            </ScrollArea>
-                          </CardContent>
-                        </Card>
-                      )}
-                    </>
-                  ) : (
+                  {!data.plan ? (
                     <Card>
                       <CardContent className="pt-6">
                         <div className="flex flex-col items-center gap-4 py-12 text-muted-foreground">
@@ -486,11 +542,100 @@ export default function AdminLeadDetail() {
                         </div>
                       </CardContent>
                     </Card>
+                  ) : (
+                    <>
+                      {/* OUTPUT 1 */}
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Badge variant="outline">Output 1</Badge>
+                            <span>Preview Output</span>
+                          </CardTitle>
+                          <p className="text-sm text-muted-foreground">Generated: {formatDate(data.plan.created_at)}</p>
+                        </CardHeader>
+                        <CardContent>
+                          <ScrollArea className="h-[320px] w-full rounded-md border p-4">
+                            <div className="whitespace-pre-wrap text-sm">{output1 || "No output 1 found"}</div>
+                          </ScrollArea>
+                        </CardContent>
+                      </Card>
+
+                      {/* REFINEMENT (LATEST) */}
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Badge variant="secondary">Refinement</Badge>
+                            <span>Latest user input</span>
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          {latestRefinement ? (
+                            <div className="space-y-3">
+                              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <User className="h-4 w-4" />
+                                <span>{formatDate(latestRefinement.created_at)}</span>
+                              </div>
+                              <div className="rounded-md bg-muted p-3 text-sm whitespace-pre-wrap">
+                                {latestRefinement.user_input}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="text-sm text-muted-foreground">
+                              No refinement yet (user didn’t submit changes).
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+
+                      {/* OUTPUT 2 */}
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Badge variant="outline">Output 2</Badge>
+                            <span>Full Output</span>
+                          </CardTitle>
+                          {data.plan.updated_at !== data.plan.created_at && (
+                            <p className="text-sm text-muted-foreground">Updated: {formatDate(data.plan.updated_at)}</p>
+                          )}
+                        </CardHeader>
+                        <CardContent>
+                          <ScrollArea className="h-[420px] w-full rounded-md border p-4">
+                            <div className="whitespace-pre-wrap text-sm">{output2 || "No output 2 found"}</div>
+                          </ScrollArea>
+                        </CardContent>
+                      </Card>
+
+                      {/* FINAL OUTPUT (OPTIONAL) */}
+                      {finalOutput && (
+                        <Card>
+                          <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                              <Badge variant="outline">Final</Badge>
+                              <span>Final Output (optional)</span>
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <ScrollArea className="h-[420px] w-full rounded-md border p-4">
+                              <div className="whitespace-pre-wrap text-sm">{finalOutput}</div>
+                            </ScrollArea>
+                          </CardContent>
+                        </Card>
+                      )}
+
+                      {isDeleted && (
+                        <Alert variant="destructive">
+                          <AlertTriangle className="h-4 w-4" />
+                          <AlertDescription>
+                            This case is deleted. Public plan access is blocked until restored.
+                          </AlertDescription>
+                        </Alert>
+                      )}
+                    </>
                   )}
                 </div>
               </TabsContent>
 
-              {/* Refinements Tab */}
+              {/* REFINEMENTS TAB (FULL HISTORY) */}
               <TabsContent value="refinements" className="mt-6">
                 <Card>
                   <CardHeader>
@@ -516,7 +661,7 @@ export default function AdminLeadDetail() {
                                     {formatDate(refinement.created_at)}
                                   </span>
                                 </div>
-                                <div className="rounded-md bg-muted p-3 text-sm">
+                                <div className="rounded-md bg-muted p-3 text-sm whitespace-pre-wrap">
                                   {refinement.user_input}
                                 </div>
                               </div>
@@ -547,7 +692,7 @@ export default function AdminLeadDetail() {
                 </Card>
               </TabsContent>
 
-              {/* Contacts Tab */}
+              {/* CONTACTS TAB */}
               <TabsContent value="contacts" className="mt-6">
                 <Card>
                   <CardHeader>
