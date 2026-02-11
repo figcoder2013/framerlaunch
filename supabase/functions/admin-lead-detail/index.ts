@@ -85,11 +85,11 @@ Deno.serve(async (req) => {
 
     const token = authHeader.replace("Bearer ", "");
 
+    // Create Supabase client with user's token
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-    // Create Supabase client with user's token (to validate user)
     const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
       message: `User authenticated: ${userId}`,
     });
 
-    // Admin client for privileged operations
+    // Create admin client for privileged operations
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
     // Check admin status
@@ -180,6 +180,7 @@ Deno.serve(async (req) => {
     const url = new URL(req.url);
     const leadId = url.searchParams.get("lead");
 
+    // Validate lead ID
     if (!leadId) {
       return new Response(JSON.stringify({ error: "Missing lead parameter" }), {
         status: 400,
@@ -218,7 +219,7 @@ Deno.serve(async (req) => {
     const { data: lead, error: leadError } = await supabaseAdmin.from("leads").select("*").eq("id", leadId).single();
 
     if (leadError) {
-      if ((leadError as any).code === "PGRST116") {
+      if (leadError.code === "PGRST116") {
         log({
           fn: "admin-lead-detail",
           ts: new Date().toISOString(),
@@ -235,6 +236,7 @@ Deno.serve(async (req) => {
           headers: responseHeaders,
         });
       }
+
       log({
         fn: "admin-lead-detail",
         ts: new Date().toISOString(),
@@ -250,33 +252,6 @@ Deno.serve(async (req) => {
         status: 500,
         headers: responseHeaders,
       });
-    }
-
-    // 1b) Fetch other cases for same email (THIS FIXES YOUR “Cases” TAB)
-    let email_cases: any[] = [];
-    const leadEmail = (lead?.email || "").toString().trim().toLowerCase();
-
-    if (leadEmail) {
-      const { data: casesData, error: casesError } = await supabaseAdmin
-        .from("leads")
-        .select("id, email, verified, stage, created_at, updated_at, deleted_at")
-        .eq("email", leadEmail)
-        .neq("id", leadId)
-        .order("created_at", { ascending: false });
-
-      if (casesError) {
-        log({
-          fn: "admin-lead-detail",
-          ts: new Date().toISOString(),
-          request_id: requestId,
-          lead_id: leadId,
-          step: "fetch_email_cases",
-          status: "error",
-          message: casesError.message,
-        });
-      } else {
-        email_cases = casesData || [];
-      }
     }
 
     // 2) Fetch latest submission
@@ -329,7 +304,7 @@ Deno.serve(async (req) => {
       const { data: refinementsData, error: refinementsError } = await supabaseAdmin
         .from("refinements")
         .select("*")
-        .eq("plan_id", (plan as any).id)
+        .eq("plan_id", plan.id)
         .order("created_at", { ascending: true });
 
       if (refinementsError) {
@@ -366,12 +341,43 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 6) Audit log
+    // ✅ 6) Fetch all other cases with same email (email_cases)
+    let email_cases: unknown[] = [];
+    const email = (lead?.email || "").trim().toLowerCase();
+
+    if (email) {
+      const { data: emailCasesData, error: emailCasesError } = await supabaseAdmin
+        .from("leads")
+        .select("id,email,verified,stage,created_at,updated_at,deleted_at,source")
+        .eq("email", email)
+        .neq("id", leadId)
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      if (emailCasesError) {
+        log({
+          fn: "admin-lead-detail",
+          ts: new Date().toISOString(),
+          request_id: requestId,
+          lead_id: leadId,
+          step: "fetch_email_cases",
+          status: "error",
+          message: emailCasesError.message,
+        });
+      } else {
+        email_cases = emailCasesData || [];
+      }
+    }
+
+    // 7) Log audit entry for view action
     await supabaseAdmin.from("admin_audit_logs").insert({
       admin_user_id: userId,
       action: "view_lead",
       lead_id: leadId,
-      meta: { request_id: requestId },
+      meta: {
+        request_id: requestId,
+        email_cases_count: Array.isArray(email_cases) ? email_cases.length : 0,
+      },
     });
 
     log({
@@ -381,10 +387,11 @@ Deno.serve(async (req) => {
       lead_id: leadId,
       step: "complete",
       status: "info",
-      message: `Lead detail fetched: hasSubmission=${!!submission}, hasPlan=${!!plan}, refinements=${refinements.length}, contacts=${contacts?.length || 0}, email_cases=${email_cases.length}`,
+      message: `Lead detail fetched: hasSubmission=${!!submission}, hasPlan=${!!plan}, refinements=${refinements.length}, contacts=${contacts?.length || 0}, email_cases=${Array.isArray(email_cases) ? email_cases.length : 0}`,
       duration_ms: Date.now() - startTime,
     });
 
+    // Return response
     return new Response(
       JSON.stringify({
         lead,
@@ -392,7 +399,7 @@ Deno.serve(async (req) => {
         plan,
         refinements,
         contacts: contacts || [],
-        email_cases, // ✅ this is what your UI needs
+        email_cases, // ✅ IMPORTANT: frontend Cases tab needs this
       }),
       { status: 200, headers: responseHeaders },
     );
