@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,36 +17,66 @@ interface Message {
 const FinalPlan = () => {
   const [searchParams] = useSearchParams();
   const leadId = searchParams.get("lead");
-  const planId = searchParams.get("plan"); // ✅ NEW: plan id from email redirect
+  const planId = searchParams.get("plan"); // optional
   const planToken = searchParams.get("token");
   const { toast } = useToast();
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [userMessage, setUserMessage] = useState("");
   const [hasReplied, setHasReplied] = useState(false);
+
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [isSubmittingContact, setIsSubmittingContact] = useState(false);
   const [isSubmittingRefinement, setIsSubmittingRefinement] = useState(false);
+
   const [planLoading, setPlanLoading] = useState(true);
   const [planError, setPlanError] = useState<string | null>(null);
   const [generatingPlan, setGeneratingPlan] = useState(false);
+
   const chatContainerRef = useRef<HTMLDivElement>(null);
 
-  // Helper to build get-plan URL safely (supports both old and new backend)
+  // Prevent double-run in React StrictMode (dev)
+  const didLoadRef = useRef(false);
+
   const buildGetPlanUrl = (lead: string, token: string, plan?: string | null) => {
     const base = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan`;
     const params = new URLSearchParams();
     params.set("lead", lead);
     params.set("token", token);
-    // ✅ include plan if present
     if (plan) params.set("plan", plan);
+
+    // cache-buster (safe: backend ignores unknown params)
+    params.set("_ts", Date.now().toString());
+
     return `${base}?${params.toString()}`;
+  };
+
+  const fetchJsonNoStore = async (url: string, signal?: AbortSignal) => {
+    const res = await fetch(url, {
+      method: "GET",
+      cache: "no-store",
+      signal,
+      headers: {
+        Accept: "application/json",
+        "Cache-Control": "no-cache",
+        Pragma: "no-cache",
+      },
+    });
+    return res;
   };
 
   // Load plan on mount
   useEffect(() => {
+    if (didLoadRef.current) return;
+    didLoadRef.current = true;
+
+    const controller = new AbortController();
+
     const loadPlan = async () => {
+      setPlanLoading(true);
+      setPlanError(null);
+
       if (!leadId) {
         setPlanError("No lead ID provided");
         setPlanLoading(false);
@@ -60,8 +90,8 @@ const FinalPlan = () => {
       }
 
       try {
-        // 1) Fetch existing plan (✅ now includes plan param if present)
-        const response = await fetch(buildGetPlanUrl(leadId, planToken, planId));
+        // 1) Fetch existing plan (no-store)
+        const response = await fetchJsonNoStore(buildGetPlanUrl(leadId, planToken, planId), controller.signal);
 
         if (response.status === 403) {
           setPlanError("Access denied. Please use the link from your verification email.");
@@ -83,68 +113,77 @@ const FinalPlan = () => {
 
         let data = await response.json();
 
-        // 2) Check if plan needs generation
+        // 2) If not generated yet, generate then re-fetch
         if (!data?.plan?.is_generated) {
           setGeneratingPlan(true);
 
-          const genResponse = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan`, {
+          const genRes = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            cache: "no-store",
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              "Cache-Control": "no-cache",
+              Pragma: "no-cache",
+            },
             body: JSON.stringify({
               lead_id: leadId,
               token: planToken,
-              // ✅ safe extra context (backend can ignore if unused)
               plan_id: planId || undefined,
             }),
           });
 
-          if (!genResponse.ok) {
+          if (!genRes.ok) {
             setPlanError("Failed to generate plan. Please try again.");
             setPlanLoading(false);
             setGeneratingPlan(false);
             return;
           }
 
-          // Re-fetch with generated content (✅ now includes plan param if present)
-          const refreshResponse = await fetch(buildGetPlanUrl(leadId, planToken, planId));
-
-          if (!refreshResponse.ok) {
+          const refreshRes = await fetchJsonNoStore(buildGetPlanUrl(leadId, planToken, planId), controller.signal);
+          if (!refreshRes.ok) {
             setPlanError("Failed to load generated plan. Please try again.");
             setPlanLoading(false);
             setGeneratingPlan(false);
             return;
           }
 
-          data = await refreshResponse.json();
+          data = await refreshRes.json();
           setGeneratingPlan(false);
         }
 
-        // 3) Build message history from stored data
-        const initialMessages: Message[] = [];
+        // 3) Build message history
+        const initial: Message[] = [];
 
         if (data?.plan?.full_output) {
-          initialMessages.push({ role: "assistant", content: data.plan.full_output });
+          initial.push({ role: "assistant", content: data.plan.full_output });
         }
 
-        // 4) If refinement exists, add to history
         if (data?.refinement) {
-          initialMessages.push(
+          initial.push(
             { role: "user", content: data.refinement.user_input },
             { role: "assistant", content: data.refinement.ai_output },
           );
           setHasReplied(true);
+        } else {
+          setHasReplied(false);
         }
 
-        setMessages(initialMessages);
+        setMessages(initial);
         setPlanLoading(false);
-      } catch (error) {
+      } catch (error: any) {
+        if (error?.name === "AbortError") return;
         console.error("Error loading plan:", error);
         setPlanError("Failed to load plan. Please try again.");
         setPlanLoading(false);
+        setGeneratingPlan(false);
       }
     };
 
     loadPlan();
+
+    return () => controller.abort();
   }, [leadId, planId, planToken]);
 
   // Scroll to bottom when messages change
@@ -155,11 +194,10 @@ const FinalPlan = () => {
   }, [messages]);
 
   const handleSendMessage = async () => {
-    if (!userMessage.trim() || hasReplied || !planToken) return;
+    if (!userMessage.trim() || hasReplied || !planToken || !leadId) return;
 
     setIsSubmittingRefinement(true);
 
-    // Add user message optimistically
     const trimmedMessage = userMessage.trim();
     setMessages((prev) => [...prev, { role: "user", content: trimmedMessage }]);
     setUserMessage("");
@@ -167,12 +205,17 @@ const FinalPlan = () => {
     try {
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/submit-refinement`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "Cache-Control": "no-cache",
+          Pragma: "no-cache",
+        },
         body: JSON.stringify({
           lead_id: leadId,
           token: planToken,
           message: trimmedMessage,
-          // ✅ safe extra context (backend can ignore if unused)
           plan_id: planId || undefined,
         }),
       });
@@ -184,7 +227,6 @@ const FinalPlan = () => {
           variant: "destructive",
         });
         setHasReplied(true);
-        setIsSubmittingRefinement(false);
         return;
       }
 
@@ -194,9 +236,7 @@ const FinalPlan = () => {
           description: "Please use the link from your verification email.",
           variant: "destructive",
         });
-        // Remove optimistically added message
         setMessages((prev) => prev.slice(0, -1));
-        setIsSubmittingRefinement(false);
         return;
       }
 
@@ -205,8 +245,6 @@ const FinalPlan = () => {
       }
 
       const data = await response.json();
-
-      // Add AI response
       setMessages((prev) => [...prev, { role: "assistant", content: data.ai_output }]);
       setHasReplied(true);
     } catch (error) {
@@ -216,7 +254,6 @@ const FinalPlan = () => {
         description: "Please try again.",
         variant: "destructive",
       });
-      // Remove optimistically added user message
       setMessages((prev) => prev.slice(0, -1));
     } finally {
       setIsSubmittingRefinement(false);
@@ -228,7 +265,6 @@ const FinalPlan = () => {
     setIsSubmittingContact(true);
 
     try {
-      // Step 1: Submit contact
       const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
         body: {
           ...formData,
@@ -240,7 +276,6 @@ const FinalPlan = () => {
 
       const contactId = submitData?.contact_id;
 
-      // Step 2: Send notification email
       if (contactId) {
         const { data: notifyData, error: notifyError } = await supabase.functions.invoke("notify-contact", {
           body: { contact_id: contactId },
@@ -276,7 +311,6 @@ const FinalPlan = () => {
     }
   };
 
-  // Render markdown-style content
   const renderMessageContent = (content: string) => {
     return content.split("\n").map((line, i) => {
       if (line.startsWith("**") && line.endsWith("**")) {
@@ -308,11 +342,11 @@ const FinalPlan = () => {
         );
       }
       if (line.match(/^\d+\.\s\*\*/)) {
-        const content = line.replace(/^\d+\.\s\*\*/, "").replace(/\*\*.*/, "");
+        const title = line.replace(/^\d+\.\s\*\*/, "").replace(/\*\*.*/, "");
         const description = line.match(/\*\* — (.+)/)?.[1] || line.match(/\*\* - (.+)/)?.[1] || "";
         return (
           <p key={i} className="ml-4">
-            <span className="font-medium">{content}</span>
+            <span className="font-medium">{title}</span>
             {description && <span className="text-form-muted"> — {description}</span>}
           </p>
         );
@@ -341,7 +375,6 @@ const FinalPlan = () => {
     });
   };
 
-  // Loading state
   if (planLoading || generatingPlan) {
     return (
       <div className="min-h-screen bg-form-surface flex items-center justify-center">
@@ -356,7 +389,6 @@ const FinalPlan = () => {
     );
   }
 
-  // Error state
   if (planError) {
     return (
       <div className="min-h-screen bg-form-surface flex items-center justify-center">
