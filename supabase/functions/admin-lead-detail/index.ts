@@ -85,11 +85,11 @@ Deno.serve(async (req) => {
 
     const token = authHeader.replace("Bearer ", "");
 
-    // Create Supabase client with user's token
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+    // Create Supabase client with user's token (to validate user)
     const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
       message: `User authenticated: ${userId}`,
     });
 
-    // Create admin client for privileged operations
+    // Admin client for privileged operations
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 
     // Check admin status
@@ -180,7 +180,6 @@ Deno.serve(async (req) => {
     const url = new URL(req.url);
     const leadId = url.searchParams.get("lead");
 
-    // Validate lead ID
     if (!leadId) {
       return new Response(JSON.stringify({ error: "Missing lead parameter" }), {
         status: 400,
@@ -215,11 +214,11 @@ Deno.serve(async (req) => {
       message: "Fetching lead detail",
     });
 
-    // 1) Fetch lead (keep as * because UI uses deleted_* fields)
+    // 1) Fetch lead
     const { data: lead, error: leadError } = await supabaseAdmin.from("leads").select("*").eq("id", leadId).single();
 
     if (leadError) {
-      if (leadError.code === "PGRST116") {
+      if ((leadError as any).code === "PGRST116") {
         log({
           fn: "admin-lead-detail",
           ts: new Date().toISOString(),
@@ -253,34 +252,17 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ✅ NEW: email_cases (all other leads with same email)
-    // We deliberately return a safe subset (no token hashes).
-    let email_cases: Array<Record<string, unknown>> = [];
-    const leadEmail = (lead?.email || "").trim();
+    // 1b) Fetch other cases for same email (THIS FIXES YOUR “Cases” TAB)
+    let email_cases: any[] = [];
+    const leadEmail = (lead?.email || "").toString().trim().toLowerCase();
 
     if (leadEmail) {
       const { data: casesData, error: casesError } = await supabaseAdmin
         .from("leads")
-        .select(
-          [
-            "id",
-            "email",
-            "verified",
-            "stage",
-            "created_at",
-            "updated_at",
-            "deleted_at",
-            "source",
-            "referrer",
-            "utm_source",
-            "utm_medium",
-            "utm_campaign",
-          ].join(","),
-        )
+        .select("id, email, verified, stage, created_at, updated_at, deleted_at")
         .eq("email", leadEmail)
         .neq("id", leadId)
-        .order("created_at", { ascending: false })
-        .limit(50);
+        .order("created_at", { ascending: false });
 
       if (casesError) {
         log({
@@ -347,7 +329,7 @@ Deno.serve(async (req) => {
       const { data: refinementsData, error: refinementsError } = await supabaseAdmin
         .from("refinements")
         .select("*")
-        .eq("plan_id", (plan as { id: string }).id)
+        .eq("plan_id", (plan as any).id)
         .order("created_at", { ascending: true });
 
       if (refinementsError) {
@@ -384,7 +366,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 6) Log audit entry for view action
+    // 6) Audit log
     await supabaseAdmin.from("admin_audit_logs").insert({
       admin_user_id: userId,
       action: "view_lead",
@@ -399,19 +381,18 @@ Deno.serve(async (req) => {
       lead_id: leadId,
       step: "complete",
       status: "info",
-      message: `Lead detail fetched: cases=${email_cases.length}, hasSubmission=${!!submission}, hasPlan=${!!plan}, refinements=${refinements.length}, contacts=${contacts?.length || 0}`,
+      message: `Lead detail fetched: hasSubmission=${!!submission}, hasPlan=${!!plan}, refinements=${refinements.length}, contacts=${contacts?.length || 0}, email_cases=${email_cases.length}`,
       duration_ms: Date.now() - startTime,
     });
 
-    // Return response
     return new Response(
       JSON.stringify({
         lead,
-        email_cases, // ✅ NEW FIELD for "Cases" tab
         submission,
         plan,
         refinements,
         contacts: contacts || [],
+        email_cases, // ✅ this is what your UI needs
       }),
       { status: 200, headers: responseHeaders },
     );
