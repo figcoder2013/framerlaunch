@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-const BUILD_TAG = "FL-GET-PREVIEW-V2-RUNTIME-2026-02-12-02";
+const BUILD_TAG = "FL-GET-PREVIEW-V2-RUNTIME-2026-02-12-03";
 
 function corsHeaders(): Record<string, string> {
   return {
