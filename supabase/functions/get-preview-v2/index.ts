@@ -1,28 +1,17 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-// Allowed origins for CORS
-const ALLOWED_ORIGINS = [
-  "https://www.framerlaunch.com",
-  "https://framerlaunch.com",
-  "https://framerlaunch.lovable.app",
-  Deno.env.get("FRONTEND_URL"),
-].filter(Boolean) as string[];
+// ✅ Build tag (to verify deploy)
+const BUILD_TAG = "FL-GET-PREVIEW-V2-CORS-STAR-2026-02-12-01";
 
-function getCorsHeaders(req: Request): Record<string, string> {
-  const origin = req.headers.get("origin") || "";
-
-  // If request has an Origin and it's explicitly allowed, echo it back.
-  // Otherwise, fallback to the first allowed origin (safe default).
-  const allowedOrigin = (origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]) || "*";
-
+// ✅ Public endpoint: allow all origins (prevents www/non-www mismatches forever)
+function corsHeaders(): Record<string, string> {
   return {
-    "Access-Control-Allow-Origin": allowedOrigin,
-    Vary: "Origin",
+    "Access-Control-Allow-Origin": "*",
     // ✅ IMPORTANT: include cache-related headers because browsers may send them (and preflight will fail otherwise)
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type, cache-control, pragma, expires, accept, accept-language, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Allow-Methods": "GET,OPTIONS",
     "Access-Control-Max-Age": "86400",
   };
 }
@@ -49,15 +38,17 @@ serve(async (req: Request): Promise<Response> => {
   const startTime = Date.now();
   const requestId = crypto.randomUUID();
 
-  const corsHeaders = getCorsHeaders(req);
-  const responseHeaders = {
-    ...corsHeaders,
-    "Content-Type": "application/json",
-  };
-
+  // Preflight
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders });
+    return new Response(null, { status: 204, headers: corsHeaders() });
   }
+
+  const responseHeaders = {
+    ...corsHeaders(),
+    "Content-Type": "application/json",
+    "x-request-id": requestId,
+    "x-build-tag": BUILD_TAG,
+  };
 
   if (req.method !== "GET") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
@@ -83,7 +74,7 @@ serve(async (req: Request): Promise<Response> => {
         duration_ms: Date.now() - startTime,
       });
 
-      return new Response(JSON.stringify({ error: "Invalid lead ID format" }), {
+      return new Response(JSON.stringify({ error: "Invalid lead ID format", build: BUILD_TAG }), {
         status: 400,
         headers: responseHeaders,
       });
@@ -106,7 +97,7 @@ serve(async (req: Request): Promise<Response> => {
         duration_ms: Date.now() - startTime,
       });
 
-      return new Response(JSON.stringify({ error: "Server misconfigured" }), {
+      return new Response(JSON.stringify({ error: "Server misconfigured", build: BUILD_TAG }), {
         status: 500,
         headers: responseHeaders,
       });
@@ -134,7 +125,7 @@ serve(async (req: Request): Promise<Response> => {
         duration_ms: Date.now() - startTime,
       });
 
-      return new Response(JSON.stringify({ error: "Lead not found" }), {
+      return new Response(JSON.stringify({ error: "Lead not found", build: BUILD_TAG }), {
         status: 404,
         headers: responseHeaders,
       });
@@ -153,7 +144,7 @@ serve(async (req: Request): Promise<Response> => {
         duration_ms: Date.now() - startTime,
       });
 
-      return new Response(JSON.stringify({ error: "Plan not available" }), {
+      return new Response(JSON.stringify({ error: "Plan not available", build: BUILD_TAG }), {
         status: 403,
         headers: responseHeaders,
       });
@@ -181,7 +172,7 @@ serve(async (req: Request): Promise<Response> => {
         duration_ms: Date.now() - startTime,
       });
 
-      return new Response(JSON.stringify({ error: "Failed to fetch plan" }), {
+      return new Response(JSON.stringify({ error: "Failed to fetch plan", build: BUILD_TAG }), {
         status: 500,
         headers: responseHeaders,
       });
@@ -199,7 +190,7 @@ serve(async (req: Request): Promise<Response> => {
         duration_ms: Date.now() - startTime,
       });
 
-      return new Response(JSON.stringify({ preview_output: null }), {
+      return new Response(JSON.stringify({ preview_output: null, build: BUILD_TAG }), {
         status: 200,
         headers: responseHeaders,
       });
@@ -218,7 +209,7 @@ serve(async (req: Request): Promise<Response> => {
       duration_ms: Date.now() - startTime,
     });
 
-    return new Response(JSON.stringify({ preview_output: hasPreview ? plan.preview_output : null }), {
+    return new Response(JSON.stringify({ preview_output: hasPreview ? plan.preview_output : null, build: BUILD_TAG }), {
       status: 200,
       headers: responseHeaders,
     });
@@ -234,7 +225,7 @@ serve(async (req: Request): Promise<Response> => {
       duration_ms: Date.now() - startTime,
     });
 
-    return new Response(JSON.stringify({ error: "Internal server error" }), {
+    return new Response(JSON.stringify({ error: "Internal server error", build: BUILD_TAG }), {
       status: 500,
       headers: responseHeaders,
     });
