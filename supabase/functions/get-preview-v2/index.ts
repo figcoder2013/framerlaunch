@@ -1,15 +1,24 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-const BUILD_TAG = "FL-GET-PREVIEW-V2-RUNTIME-2026-02-12-03";
+// ✅ Build tag (visual proof in JSON + header)
+const BUILD_TAG = "FL-GET-PREVIEW-V2-CORS-FINAL-2026-02-13-01";
 
-function corsHeaders(): Record<string, string> {
+function corsHeaders(req: Request): Record<string, string> {
+  // Echo the caller origin (most robust for browsers)
+  const origin = req.headers.get("origin") || "*";
+
+  // If origin exists, echo it back; otherwise allow all.
+  const allowOrigin = origin && origin !== "null" ? origin : "*";
+
   return {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, cache-control, pragma, expires, accept, accept-language, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET,OPTIONS",
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type, cache-control, pragma, expires, accept, accept-language, if-none-match, x-requested-with, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Expose-Headers": "x-build-tag, x-request-id",
     "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
   };
 }
 
@@ -18,12 +27,13 @@ const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 serve(async (req: Request): Promise<Response> => {
   const requestId = crypto.randomUUID();
 
+  // Preflight
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders() });
+    return new Response(null, { status: 204, headers: corsHeaders(req) });
   }
 
   const headers = {
-    ...corsHeaders(),
+    ...corsHeaders(req),
     "Content-Type": "application/json",
     "x-request-id": requestId,
     "x-build-tag": BUILD_TAG,
