@@ -4,8 +4,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 function corsHeaders(): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": "*",
+    // ✅ IMPORTANT: include cache-related headers because browsers may send them (and preflight will fail otherwise)
     "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+      "authorization, x-client-info, apikey, content-type, cache-control, pragma, expires, accept, accept-language, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
     "Access-Control-Allow-Methods": "GET,OPTIONS",
     "Access-Control-Max-Age": "86400",
   };
@@ -21,7 +22,7 @@ async function sha256Hex(input: string): Promise<string> {
 }
 
 // ✅ Build tag (to verify deploy)
-const BUILD_TAG = "FL-GET-PLAN-CORS-STAR-2026-02-12-01";
+const BUILD_TAG = "FL-GET-PLAN-CORS-STAR-2026-02-12-02";
 
 Deno.serve(async (req) => {
   const requestId = crypto.randomUUID();
@@ -52,15 +53,24 @@ Deno.serve(async (req) => {
     const planId = url.searchParams.get("plan"); // optional
 
     if (!leadId || !UUID_REGEX.test(leadId)) {
-      return new Response(JSON.stringify({ error: "Invalid lead" }), { status: 400, headers });
+      return new Response(JSON.stringify({ error: "Invalid lead" }), {
+        status: 400,
+        headers,
+      });
     }
 
     if (!token || token.length < 20) {
-      return new Response(JSON.stringify({ error: "Missing token" }), { status: 403, headers });
+      return new Response(JSON.stringify({ error: "Missing token" }), {
+        status: 403,
+        headers,
+      });
     }
 
     if (planId && !UUID_REGEX.test(planId)) {
-      return new Response(JSON.stringify({ error: "Invalid plan" }), { status: 400, headers });
+      return new Response(JSON.stringify({ error: "Invalid plan" }), {
+        status: 400,
+        headers,
+      });
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -75,16 +85,28 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (leadErr) {
-      return new Response(JSON.stringify({ error: "Internal error" }), { status: 500, headers });
+      return new Response(JSON.stringify({ error: "Internal error" }), {
+        status: 500,
+        headers,
+      });
     }
     if (!lead) {
-      return new Response(JSON.stringify({ error: "Lead not found" }), { status: 404, headers });
+      return new Response(JSON.stringify({ error: "Lead not found" }), {
+        status: 404,
+        headers,
+      });
     }
     if (lead.deleted_at) {
-      return new Response(JSON.stringify({ error: "Lead deleted" }), { status: 404, headers });
+      return new Response(JSON.stringify({ error: "Lead deleted" }), {
+        status: 404,
+        headers,
+      });
     }
     if (!lead.verified) {
-      return new Response(JSON.stringify({ error: "Not verified" }), { status: 403, headers });
+      return new Response(JSON.stringify({ error: "Not verified" }), {
+        status: 403,
+        headers,
+      });
     }
 
     // 2) plan
@@ -98,18 +120,27 @@ Deno.serve(async (req) => {
 
     const { data: plans, error: planErr } = await planQuery;
     if (planErr) {
-      return new Response(JSON.stringify({ error: "Internal error" }), { status: 500, headers });
+      return new Response(JSON.stringify({ error: "Internal error" }), {
+        status: 500,
+        headers,
+      });
     }
 
     const plan = Array.isArray(plans) ? plans[0] : plans;
     if (!plan) {
-      return new Response(JSON.stringify({ error: "Plan not found" }), { status: 404, headers });
+      return new Response(JSON.stringify({ error: "Plan not found" }), {
+        status: 404,
+        headers,
+      });
     }
 
     // 3) token check
     const tokenHash = await sha256Hex(token);
     if (!plan.plan_access_token_hash || plan.plan_access_token_hash !== tokenHash) {
-      return new Response(JSON.stringify({ error: "Access denied" }), { status: 403, headers });
+      return new Response(JSON.stringify({ error: "Access denied" }), {
+        status: 403,
+        headers,
+      });
     }
 
     // 4) latest refinement (optional)
