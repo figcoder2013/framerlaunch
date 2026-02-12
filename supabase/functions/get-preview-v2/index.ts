@@ -8,7 +8,6 @@ const BUILD_TAG = "FL-GET-PREVIEW-V2-CORS-STAR-2026-02-12-01";
 function corsHeaders(): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": "*",
-    // ✅ IMPORTANT: include cache-related headers because browsers may send them (and preflight will fail otherwise)
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type, cache-control, pragma, expires, accept, accept-language, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
     "Access-Control-Allow-Methods": "GET,OPTIONS",
@@ -61,7 +60,6 @@ serve(async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     const leadId = url.searchParams.get("lead");
 
-    // Validate lead UUID format
     if (!leadId || !uuidRegex.test(leadId)) {
       log({
         fn: "get-preview-v2",
@@ -80,7 +78,6 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Initialize Supabase client with service role
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
@@ -105,7 +102,6 @@ serve(async (req: Request): Promise<Response> => {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Fetch lead (exists + deleted check)
     const { data: lead, error: leadError } = await supabase
       .from("leads")
       .select("id, deleted_at, verified")
@@ -132,25 +128,12 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     if (lead.deleted_at) {
-      log({
-        fn: "get-preview-v2",
-        ts: new Date().toISOString(),
-        request_id: requestId,
-        lead_id: leadId,
-        step: "deleted_check",
-        status: "error",
-        message: "Lead is deleted",
-        code: 403,
-        duration_ms: Date.now() - startTime,
-      });
-
       return new Response(JSON.stringify({ error: "Plan not available", build: BUILD_TAG }), {
         status: 403,
         headers: responseHeaders,
       });
     }
 
-    // Fetch latest plan (preview only)
     const { data: plan, error: planError } = await supabase
       .from("plans")
       .select("id, preview_output, created_at")
@@ -160,18 +143,6 @@ serve(async (req: Request): Promise<Response> => {
       .maybeSingle();
 
     if (planError) {
-      log({
-        fn: "get-preview-v2",
-        ts: new Date().toISOString(),
-        request_id: requestId,
-        lead_id: leadId,
-        step: "fetch_plan",
-        status: "error",
-        message: `Plan fetch error: ${planError.message}`,
-        code: 500,
-        duration_ms: Date.now() - startTime,
-      });
-
       return new Response(JSON.stringify({ error: "Failed to fetch plan", build: BUILD_TAG }), {
         status: 500,
         headers: responseHeaders,
@@ -179,17 +150,6 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     if (!plan) {
-      log({
-        fn: "get-preview-v2",
-        ts: new Date().toISOString(),
-        request_id: requestId,
-        lead_id: leadId,
-        step: "fetch_plan",
-        status: "info",
-        message: "No plan found",
-        duration_ms: Date.now() - startTime,
-      });
-
       return new Response(JSON.stringify({ preview_output: null, build: BUILD_TAG }), {
         status: 200,
         headers: responseHeaders,
@@ -197,17 +157,6 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     const hasPreview = !!(plan.preview_output && plan.preview_output.length > 100);
-
-    log({
-      fn: "get-preview-v2",
-      ts: new Date().toISOString(),
-      request_id: requestId,
-      lead_id: leadId,
-      step: "complete",
-      status: "info",
-      message: `Preview retrieved, has_preview: ${hasPreview}`,
-      duration_ms: Date.now() - startTime,
-    });
 
     return new Response(JSON.stringify({ preview_output: hasPreview ? plan.preview_output : null, build: BUILD_TAG }), {
       status: 200,
