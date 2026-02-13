@@ -26,7 +26,7 @@ interface ErrorData {
 const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
 
 // 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
-const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-13-05";
+const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-13-06";
 
 const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   if (!error) return null;
@@ -189,7 +189,7 @@ const PlanPreview = () => {
     }
   }, [leadIdFromUrl]);
 
-  // ✅ Trigger generate-plan-v2 ONCE per lead via public fetch (NO Authorization)
+  // ✅ Trigger generate-plan-v2 ONCE per lead using supabase.functions.invoke (adds apikey + authorization)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
@@ -200,31 +200,27 @@ const PlanPreview = () => {
     const startGeneration = async () => {
       try {
         console.log("[Preview] BUILD:", BUILD_TAG);
-        console.log("[Preview] Starting generate-plan-v2 (public fetch) for lead:", leadId);
-        console.log("[Preview] Supabase URL:", supabaseBaseUrl);
+        console.log("[Preview] Starting generate-plan-v2 (invoke) for lead:", leadId);
+        console.log("[Supabase] URL:", supabaseBaseUrl);
 
         localStorage.setItem("plan_generation_started", leadId);
 
-        const res = await fetch(`${supabaseBaseUrl}/functions/v1/generate-plan-v2`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            lead_id: leadId,
-            source: "preview_page",
-          }),
+        const { data, error } = await supabase.functions.invoke("generate-plan-v2", {
+          body: { lead_id: leadId, source: "preview_page" },
         });
 
-        const text = await res.text();
-        console.log("[Preview] generate-plan-v2 status:", res.status);
-        console.log("[Preview] generate-plan-v2 response:", text);
-
-        if (!res.ok) {
+        if (error) {
+          console.error("[Preview] generate-plan-v2 invoke error:", error);
           // allow retry on failure
           localStorage.removeItem("plan_generation_started");
+
+          // try to extract JSON error if possible
+          const errorData = await extractErrorData(error);
+          if (errorData) console.error("[Preview] generate-plan-v2 parsed error:", errorData);
+          return;
         }
+
+        console.log("[Preview] generate-plan-v2 invoke data:", data);
       } catch (err) {
         console.error("[Preview] Failed to trigger generate-plan-v2:", err);
         localStorage.removeItem("plan_generation_started");
@@ -234,7 +230,7 @@ const PlanPreview = () => {
     startGeneration();
   }, [leadIdFromUrl, supabaseBaseUrl]);
 
-  // ✅ Poll get-preview-v2 via GET fetch (NO Authorization)
+  // ✅ Poll get-preview-v2 via GET fetch
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
