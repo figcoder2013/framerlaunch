@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Check, Loader2, Mail } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 type SubmissionState = "idle" | "loading" | "success" | "error" | "email_exists" | "verification_pending";
 
@@ -22,10 +23,10 @@ interface ErrorData {
   };
 }
 
-import { supabase } from "@/integrations/supabase/client";
-
 const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
-const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-13-04";
+
+// 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
+const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-13-05";
 
 const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   if (!error) return null;
@@ -188,7 +189,7 @@ const PlanPreview = () => {
     }
   }, [leadIdFromUrl]);
 
-  // ✅ Trigger generate-plan ONCE per lead via fetch (NO Authorization)
+  // ✅ Trigger generate-plan-v2 ONCE per lead via public fetch (NO Authorization)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
@@ -199,12 +200,12 @@ const PlanPreview = () => {
     const startGeneration = async () => {
       try {
         console.log("[Preview] BUILD:", BUILD_TAG);
-        console.log("[Preview] Starting generate-plan (public fetch) for lead:", leadId);
+        console.log("[Preview] Starting generate-plan-v2 (public fetch) for lead:", leadId);
         console.log("[Preview] Supabase URL:", supabaseBaseUrl);
 
         localStorage.setItem("plan_generation_started", leadId);
 
-        const res = await fetch(`${supabaseBaseUrl}/functions/v1/generate-plan`, {
+        const res = await fetch(`${supabaseBaseUrl}/functions/v1/generate-plan-v2`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -217,15 +218,15 @@ const PlanPreview = () => {
         });
 
         const text = await res.text();
-        console.log("[Preview] generate-plan status:", res.status);
-        console.log("[Preview] generate-plan response:", text);
+        console.log("[Preview] generate-plan-v2 status:", res.status);
+        console.log("[Preview] generate-plan-v2 response:", text);
 
         if (!res.ok) {
           // allow retry on failure
           localStorage.removeItem("plan_generation_started");
         }
       } catch (err) {
-        console.error("[Preview] Failed to trigger generate-plan:", err);
+        console.error("[Preview] Failed to trigger generate-plan-v2:", err);
         localStorage.removeItem("plan_generation_started");
       }
     };
@@ -494,6 +495,8 @@ const PlanPreview = () => {
     <div className="h-screen w-screen overflow-hidden bg-form-surface relative">
       <div className="h-full w-full max-w-3xl mx-auto px-6 pt-12 md:pt-16">
         <p className="text-xs uppercase tracking-wider text-form-muted mb-2">Website plan preview</p>
+
+        {/* ✅ BUILD TAG */}
         <p className="text-[10px] text-form-muted mb-6 font-mono">{BUILD_TAG}</p>
 
         <div className="prose prose-sm max-w-none">
