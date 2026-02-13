@@ -1,13 +1,18 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-// ✅ Public endpoint: allow all origins (prevents www/non-www mismatches forever)
-function corsHeaders(): Record<string, string> {
+const BUILD_TAG = "FL-GET-PLAN-CORS-FINAL-2026-02-13-01";
+
+function corsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") || "*";
+  const allowOrigin = origin && origin !== "null" ? origin : "*";
+
   return {
-    "Access-Control-Allow-Origin": "*",
-    // ✅ IMPORTANT: include cache-related headers because browsers may send them (and preflight will fail otherwise)
-    "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, cache-control, pragma, expires, accept, accept-language, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Allow-Origin": allowOrigin,
+    Vary: "Origin",
     "Access-Control-Allow-Methods": "GET,OPTIONS",
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type, cache-control, pragma, expires, accept, accept-language, if-none-match, x-requested-with, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Expose-Headers": "x-build-tag, x-request-id",
     "Access-Control-Max-Age": "86400",
   };
 }
@@ -21,26 +26,22 @@ async function sha256Hex(input: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// ✅ Build tag (to verify deploy)
-const BUILD_TAG = "FL-GET-PLAN-CORS-STAR-2026-02-12-02";
-
 Deno.serve(async (req) => {
   const requestId = crypto.randomUUID();
 
-  // Preflight
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders() });
+    return new Response(null, { status: 204, headers: corsHeaders(req) });
   }
 
   const headers = {
-    ...corsHeaders(),
+    ...corsHeaders(req),
     "Content-Type": "application/json",
     "x-request-id": requestId,
     "x-build-tag": BUILD_TAG,
   };
 
   if (req.method !== "GET") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+    return new Response(JSON.stringify({ error: "Method not allowed", build: BUILD_TAG }), {
       status: 405,
       headers,
     });
@@ -53,24 +54,15 @@ Deno.serve(async (req) => {
     const planId = url.searchParams.get("plan"); // optional
 
     if (!leadId || !UUID_REGEX.test(leadId)) {
-      return new Response(JSON.stringify({ error: "Invalid lead" }), {
-        status: 400,
-        headers,
-      });
+      return new Response(JSON.stringify({ error: "Invalid lead", build: BUILD_TAG }), { status: 400, headers });
     }
 
     if (!token || token.length < 20) {
-      return new Response(JSON.stringify({ error: "Missing token" }), {
-        status: 403,
-        headers,
-      });
+      return new Response(JSON.stringify({ error: "Missing token", build: BUILD_TAG }), { status: 403, headers });
     }
 
     if (planId && !UUID_REGEX.test(planId)) {
-      return new Response(JSON.stringify({ error: "Invalid plan" }), {
-        status: 400,
-        headers,
-      });
+      return new Response(JSON.stringify({ error: "Invalid plan", build: BUILD_TAG }), { status: 400, headers });
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -85,28 +77,13 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (leadErr) {
-      return new Response(JSON.stringify({ error: "Internal error" }), {
-        status: 500,
-        headers,
-      });
+      return new Response(JSON.stringify({ error: "Internal error", build: BUILD_TAG }), { status: 500, headers });
     }
-    if (!lead) {
-      return new Response(JSON.stringify({ error: "Lead not found" }), {
-        status: 404,
-        headers,
-      });
-    }
-    if (lead.deleted_at) {
-      return new Response(JSON.stringify({ error: "Lead deleted" }), {
-        status: 404,
-        headers,
-      });
+    if (!lead || lead.deleted_at) {
+      return new Response(JSON.stringify({ error: "Lead not found", build: BUILD_TAG }), { status: 404, headers });
     }
     if (!lead.verified) {
-      return new Response(JSON.stringify({ error: "Not verified" }), {
-        status: 403,
-        headers,
-      });
+      return new Response(JSON.stringify({ error: "Not verified", build: BUILD_TAG }), { status: 403, headers });
     }
 
     // 2) plan
@@ -120,27 +97,18 @@ Deno.serve(async (req) => {
 
     const { data: plans, error: planErr } = await planQuery;
     if (planErr) {
-      return new Response(JSON.stringify({ error: "Internal error" }), {
-        status: 500,
-        headers,
-      });
+      return new Response(JSON.stringify({ error: "Internal error", build: BUILD_TAG }), { status: 500, headers });
     }
 
     const plan = Array.isArray(plans) ? plans[0] : plans;
     if (!plan) {
-      return new Response(JSON.stringify({ error: "Plan not found" }), {
-        status: 404,
-        headers,
-      });
+      return new Response(JSON.stringify({ error: "Plan not found", build: BUILD_TAG }), { status: 404, headers });
     }
 
     // 3) token check
     const tokenHash = await sha256Hex(token);
     if (!plan.plan_access_token_hash || plan.plan_access_token_hash !== tokenHash) {
-      return new Response(JSON.stringify({ error: "Access denied" }), {
-        status: 403,
-        headers,
-      });
+      return new Response(JSON.stringify({ error: "Access denied", build: BUILD_TAG }), { status: 403, headers });
     }
 
     // 4) latest refinement (optional)
@@ -156,19 +124,14 @@ Deno.serve(async (req) => {
       JSON.stringify({
         ok: true,
         build: BUILD_TAG,
-        lead: {
-          id: lead.id,
-          email: lead.email,
-          verified: lead.verified,
-          stage: lead.stage,
-        },
+        lead: { id: lead.id, email: lead.email, verified: lead.verified, stage: lead.stage },
         plan,
         refinement: refinement || null,
       }),
       { status: 200, headers },
     );
   } catch (_err) {
-    return new Response(JSON.stringify({ error: "Internal server error" }), {
+    return new Response(JSON.stringify({ error: "Internal server error", build: BUILD_TAG }), {
       status: 500,
       headers,
     });
