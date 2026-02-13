@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ interface ErrorData {
 const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
 
 // 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
-const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-11-02";
+const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-13-01";
 
 const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   if (!error) return null;
@@ -153,6 +153,9 @@ const PlanPreview = () => {
     return (import.meta.env.VITE_SUPABASE_URL as string | undefined) || FALLBACK_SUPABASE_URL;
   }, []);
 
+  // prevent duplicate polling across rerenders
+  const pollingStartedRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (verifyError === "invalid") {
       setErrorMessage("Your verification link is invalid or has already been used. Please request a new one.");
@@ -185,27 +188,25 @@ const PlanPreview = () => {
     }
     localStorage.setItem("preview_lead_id", leadIdFromUrl);
 
-    // IMPORTANT: reset generation marker when lead changes
     const started = localStorage.getItem("plan_generation_started");
     if (started && started !== leadIdFromUrl) {
       localStorage.removeItem("plan_generation_started");
     }
+
+    // reset poll marker for new lead
+    if (pollingStartedRef.current && pollingStartedRef.current !== leadIdFromUrl) {
+      pollingStartedRef.current = null;
+    }
   }, [leadIdFromUrl]);
 
-  // Helper: fetch no-store
-  const fetchNoStore = async (url: string) => {
-    return await fetch(url, {
-      method: "GET",
-      cache: "no-store",
-      headers: {
-        Accept: "application/json",
-        "Cache-Control": "no-cache",
-        Pragma: "no-cache",
-      },
-    });
+  // ✅ "simple" fetch: NO custom cache headers, NO cache mode
+  // We already bust cache via &_ts=... in URL
+  const fetchJson = async (url: string) => {
+    const res = await fetch(url, { method: "GET", headers: { Accept: "application/json" } });
+    return res;
   };
 
-  // ✅ Trigger generate-plan ONCE per lead (NO wizard_data payload)
+  // ✅ Trigger generate-plan ONCE per lead (fire-and-forget, NO no-cache headers)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
@@ -221,15 +222,11 @@ const PlanPreview = () => {
         localStorage.setItem("plan_generation_started", leadId);
 
         // NOTE: do NOT send wizard_data from localStorage to backend
-        // Backend should generate based on DB submission for this lead
         const res = await fetch(`${supabaseBaseUrl}/functions/v1/generate-plan`, {
           method: "POST",
-          cache: "no-store",
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
-            "Cache-Control": "no-cache",
-            Pragma: "no-cache",
           },
           body: JSON.stringify({
             lead_id: leadId,
@@ -237,9 +234,8 @@ const PlanPreview = () => {
           }),
         });
 
-        const text = await res.text();
+        // best-effort logging only
         console.log("[Preview] generate-plan status:", res.status);
-        console.log("[Preview] generate-plan response:", text);
       } catch (err) {
         console.error("[Preview] Failed to trigger generate-plan:", err);
       }
@@ -249,10 +245,14 @@ const PlanPreview = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leadIdFromUrl, supabaseBaseUrl]);
 
-  // ✅ get-preview polling (NO-STORE + cache buster)
+  // ✅ get-preview polling (NO custom cache headers + hard stop + NO infinite retry)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
+
+    // Avoid restarting polling loop if we already started for this lead
+    if (pollingStartedRef.current === leadId) return;
+    pollingStartedRef.current = leadId;
 
     let pollCount = 0;
     const maxPolls = 15;
@@ -263,10 +263,10 @@ const PlanPreview = () => {
 
       try {
         const url = `${supabaseBaseUrl}/functions/v1/get-preview-v2?lead=${encodeURIComponent(leadId)}&_ts=${Date.now()}`;
-        const response = await fetchNoStore(url);
+        const response = await fetchJson(url);
 
         if (response.ok) {
-          const data = await response.json();
+          const data = await response.json().catch(() => null);
           if (data?.preview_output) {
             setPreviewContent(data.preview_output);
             setPreviewLoading(false);
@@ -282,6 +282,8 @@ const PlanPreview = () => {
         }
       } catch (err) {
         console.error("Failed to fetch preview:", err);
+
+        // Retry a few times, then stop (no infinite loops)
         if (pollCount < maxPolls) {
           pollCount++;
           setTimeout(poll, 2000);
@@ -501,7 +503,7 @@ const PlanPreview = () => {
       <div className="h-full w-full max-w-3xl mx-auto px-6 pt-12 md:pt-16">
         <p className="text-xs uppercase tracking-wider text-form-muted mb-2">Website plan preview</p>
 
-        {/* ✅ BUILD TAG (ako ovo ne vidiš, NIJE deployovan novi kod) */}
+        {/* ✅ BUILD TAG */}
         <p className="text-[10px] text-form-muted mb-6 font-mono">{BUILD_TAG}</p>
 
         <div className="prose prose-sm max-w-none">
@@ -641,7 +643,6 @@ const PlanPreview = () => {
                 <p className="text-xs text-center text-form-muted">We'll send a secure link to your email.</p>
               </div>
 
-              {/* Debug (optional): ostavi ugašeno u UI, ali ti ostaje u state ako treba */}
               {debugError?.request_id && (
                 <p className="mt-3 text-[10px] text-form-muted text-center font-mono">
                   request_id: {debugError.request_id}
