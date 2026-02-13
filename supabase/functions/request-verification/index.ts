@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const BUILD_TAG = "FL-REQUEST-VERIFICATION-2026-02-13-02";
+const BUILD_TAG = "FL-REQUEST-VERIFICATION-2026-02-13-03";
 
 const ALLOWED_ORIGINS = [
   "https://www.framerlaunch.com",
@@ -15,7 +15,6 @@ function getCorsHeaders(req: Request): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     Vary: "Origin",
-    // ✅ include cache-control + pragma to avoid preflight mismatch regressions
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
@@ -42,60 +41,29 @@ function sha256Hex(input: string): Promise<string> {
   });
 }
 
-async function sendVerificationEmail(params: {
+async function sendResendEmail(args: {
   to: string;
-  verifyLink: string;
-  requestId: string;
-}): Promise<{ ok: true } | { ok: false; status?: number; error: string; raw?: string }> {
-  const apiKey = Deno.env.get("RESEND_API_KEY") || "";
-  const from = Deno.env.get("RESEND_FROM_EMAIL") || "";
-
-  if (!apiKey) return { ok: false, error: "Missing RESEND_API_KEY" };
-  if (!from) return { ok: false, error: "Missing RESEND_FROM_EMAIL" };
-
-  const subject = "Your FramerLaunch access link";
-  const html = `
-  <div style="font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; line-height: 1.5;">
-    <h2 style="margin: 0 0 12px;">Unlock your full website plan</h2>
-    <p style="margin: 0 0 16px;">
-      Click the button below to open your plan. This link can be used once and expires in 24 hours.
-    </p>
-    <p style="margin: 0 0 20px;">
-      <a href="${params.verifyLink}" style="display: inline-block; padding: 12px 16px; background: #111827; color: #ffffff; text-decoration: none; border-radius: 10px;">
-        Open my plan
-      </a>
-    </p>
-    <p style="margin: 0 0 6px; color: #6b7280; font-size: 12px;">
-      If the button doesn’t work, copy and paste this link:
-    </p>
-    <p style="margin: 0; color: #111827; font-size: 12px; word-break: break-all;">
-      ${params.verifyLink}
-    </p>
-    <p style="margin: 18px 0 0; color: #6b7280; font-size: 12px;">
-      Request ID: ${params.requestId}
-    </p>
-  </div>`;
-
+  from: string;
+  apiKey: string;
+  subject: string;
+  html: string;
+}): Promise<{ ok: true } | { ok: false; status?: number; raw?: string }> {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      Authorization: `Bearer ${args.apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from,
-      to: params.to,
-      subject,
-      html,
+      from: args.from,
+      to: args.to,
+      subject: args.subject,
+      html: args.html,
     }),
   });
 
   const raw = await res.text();
-
-  if (!res.ok) {
-    return { ok: false, status: res.status, error: "Resend API error", raw };
-  }
-
+  if (!res.ok) return { ok: false, status: res.status, raw };
   return { ok: true };
 }
 
@@ -142,7 +110,6 @@ Deno.serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // 1) Load target lead by ID
     const { data: lead, error: leadErr } = await admin.from("leads").select("*").eq("id", leadId).maybeSingle();
 
     if (leadErr) {
@@ -158,7 +125,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 2) If some OTHER lead already has this email, return EMAIL_EXISTS
     const { data: existing, error: existingErr } = await admin
       .from("leads")
       .select("id, verified, deleted_at")
@@ -192,7 +158,6 @@ Deno.serve(async (req) => {
       );
     }
 
-    // 3) Email immutability: if lead already has email and it's different => lock
     if (lead.email && lead.email !== email) {
       return new Response(
         JSON.stringify({
@@ -210,12 +175,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    // 4) Create new token + hash
     const rawToken = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
     const tokenHash = await sha256Hex(rawToken);
-    const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24); // 24h
+    const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24);
 
-    // 5) Update lead BY ID ONLY
     const { error: updateErr } = await admin
       .from("leads")
       .update({
@@ -237,18 +200,49 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ✅ 6) Send the verification email
+    const apiKey = Deno.env.get("RESEND_API_KEY") || "";
+    const from = Deno.env.get("RESEND_FROM_EMAIL") || "";
+    if (!apiKey) {
+      return new Response(
+        JSON.stringify({ ok: false, code: "MISSING_RESEND_API_KEY", error: "Missing RESEND_API_KEY" }),
+        {
+          status: 500,
+          headers,
+        },
+      );
+    }
+    if (!from) {
+      return new Response(
+        JSON.stringify({ ok: false, code: "MISSING_RESEND_FROM_EMAIL", error: "Missing RESEND_FROM_EMAIL" }),
+        { status: 500, headers },
+      );
+    }
+
     const appUrl = (Deno.env.get("APP_URL") || Deno.env.get("FRONTEND_URL") || "https://framerlaunch.com").replace(
       /\/$/,
       "",
     );
-
-    // Flow: link goes directly to /plan
     const verifyLink = `${appUrl}/plan?lead=${encodeURIComponent(leadId)}&token=${encodeURIComponent(rawToken)}`;
 
-    const sendResult = await sendVerificationEmail({ to: email, verifyLink, requestId });
+    const subject = "Your FramerLaunch access link";
+    const html = `
+      <div style="font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; line-height: 1.5;">
+        <h2 style="margin:0 0 12px;">Unlock your full website plan</h2>
+        <p style="margin:0 0 16px;">Click the button below to open your plan. This link can be used once and expires in 24 hours.</p>
+        <p style="margin:0 0 20px;">
+          <a href="${verifyLink}" style="display:inline-block;padding:12px 16px;background:#111827;color:#ffffff;text-decoration:none;border-radius:10px;">
+            Open my plan
+          </a>
+        </p>
+        <p style="margin:0 0 6px;color:#6b7280;font-size:12px;">If the button doesn’t work, copy and paste this link:</p>
+        <p style="margin:0;color:#111827;font-size:12px;word-break:break-all;">${verifyLink}</p>
+        <p style="margin:18px 0 0;color:#6b7280;font-size:12px;">Request ID: ${requestId}</p>
+      </div>
+    `;
 
-    if (!sendResult.ok) {
+    const sent = await sendResendEmail({ to: email, from, apiKey, subject, html });
+
+    if (!sent.ok) {
       return new Response(
         JSON.stringify({
           ok: false,
@@ -256,23 +250,19 @@ Deno.serve(async (req) => {
           code: "EMAIL_SEND_FAILED",
           error: "Verification email could not be sent",
           details: {
-            provider_status: sendResult.status ?? 0,
-            provider_error: sendResult.raw ? sendResult.raw.slice(0, 500) : sendResult.error,
+            provider_status: sent.status ?? 0,
+            provider_error: sent.raw ? sent.raw.slice(0, 500) : "Unknown provider error",
           },
         }),
         { status: 502, headers },
       );
     }
 
-    return new Response(
-      JSON.stringify({
-        ok: true,
-        request_id: requestId,
-        lead_id: leadId,
-      }),
-      { status: 200, headers },
-    );
-  } catch (_e) {
+    return new Response(JSON.stringify({ ok: true, request_id: requestId, lead_id: leadId }), {
+      status: 200,
+      headers,
+    });
+  } catch {
     return new Response(JSON.stringify({ ok: false, code: "UNHANDLED", error: "Internal server error" }), {
       status: 500,
       headers,
