@@ -2,7 +2,11 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 // ✅ Build tag (da odmah vidiš da je live)
-const BUILD_TAG = "FL-GENERATE-PLAN-2026-02-13-01";
+const BUILD_TAG = "FL-GENERATE-PLAN-2026-02-13-02";
+
+// Idempotency thresholds
+const PREVIEW_MIN_LEN = 300; // preview should be > this to be considered "generated"
+const FULL_MIN_LEN = 800; // full should be > this to be considered "generated"
 
 // Allowed origins for CORS
 const ALLOWED_ORIGINS = [
@@ -121,8 +125,9 @@ function formatWizardDataForAI(data: WizardData): string {
   if (data.projectType) lines.push(`Project Type: ${data.projectType === "new" ? "New website" : "Website redesign"}`);
   if (data.websiteUrl) lines.push(`Current Website: ${data.websiteUrl}`);
   if (data.businessDescription) lines.push(`Business Description: ${data.businessDescription}`);
-  if (data.websiteStructure)
+  if (data.websiteStructure) {
     lines.push(`Website Structure: ${data.websiteStructure === "landing" ? "Landing page" : "Multi-page website"}`);
+  }
   if (data.features && data.features.length > 0) lines.push(`Selected Features: ${data.features.join(", ")}`);
   if (data.otherFeatures) lines.push(`Additional Features: ${data.otherFeatures}`);
   if (data.contentAvailability) lines.push(`Content Availability: ${data.contentAvailability}`);
@@ -265,7 +270,7 @@ async function generateWithOpenAI(systemPrompt: string, userPrompt: string): Pro
         { role: "user", content: userPrompt },
       ],
       temperature: 0.7,
-      max_tokens: 2000, // preview/full both ok, full can still be long due to prompt
+      max_tokens: 2000,
     }),
   });
 
@@ -304,12 +309,13 @@ serve(async (req: Request): Promise<Response> => {
   try {
     const body = await req.json();
 
-    // ✅ We support both flows:
+    // ✅ Support both flows:
     // - Preview generation (Output 1) WITHOUT token
     // - Full generation (Output 2) WITH token
     const leadId: string | undefined = body?.lead_id;
     const token: string | undefined = body?.token; // optional in preview mode
     const source: string | undefined = body?.source;
+    const force: boolean = body?.force === true; // optional (admin/debug later)
 
     if (!leadId || !uuidRegex.test(leadId)) {
       log({
@@ -504,9 +510,33 @@ serve(async (req: Request): Promise<Response> => {
 
     // -------------------- PREVIEW MODE (Output 1) --------------------
     if (!isFullMode) {
-      // ✅ We RE-generate preview when called from /preview, because you reported "hard-coded preview" in DB.
-      // This stops the loop permanently because DB will be overwritten with real AI output.
-      // (Rate limit already protects costs)
+      const previewAlreadyGenerated = !!(plan.preview_output && plan.preview_output.length > PREVIEW_MIN_LEN);
+
+      // ✅ Idempotency: default behavior is ONCE per lead
+      if (previewAlreadyGenerated && !force) {
+        log({
+          fn: "generate-plan",
+          ts: new Date().toISOString(),
+          request_id: requestId,
+          lead_id: leadId,
+          plan_id: plan.id,
+          step: "preview_already_generated",
+          status: "info",
+          message: `Preview already exists, returning existing (source=${source || "unknown"})`,
+          duration_ms: Date.now() - startTime,
+        });
+
+        return new Response(
+          JSON.stringify({
+            success: true,
+            mode: "preview",
+            build: BUILD_TAG,
+            regenerated: false,
+            plan: { id: plan.id, preview_output: plan.preview_output },
+          }),
+          { status: 200, headers: responseHeaders },
+        );
+      }
 
       log({
         fn: "generate-plan",
@@ -516,7 +546,7 @@ serve(async (req: Request): Promise<Response> => {
         plan_id: plan.id,
         step: "generate_preview",
         status: "info",
-        message: `Generating preview_output (source=${source || "unknown"})`,
+        message: `Generating preview_output (force=${force ? "true" : "false"}, source=${source || "unknown"})`,
       });
 
       const previewTemplate = getPreviewPromptTemplate();
@@ -556,6 +586,7 @@ serve(async (req: Request): Promise<Response> => {
           success: true,
           mode: "preview",
           build: BUILD_TAG,
+          regenerated: true,
           plan: { id: plan.id, preview_output: previewOutput },
         }),
         { status: 200, headers: responseHeaders },
@@ -565,7 +596,7 @@ serve(async (req: Request): Promise<Response> => {
     // -------------------- FULL MODE (Output 2) --------------------
 
     // idempotency: if already generated, return it
-    const fullOutputGenerated = !!(plan.full_output && plan.full_output.length > 100);
+    const fullOutputGenerated = !!(plan.full_output && plan.full_output.length > FULL_MIN_LEN);
     if (fullOutputGenerated) {
       log({
         fn: "generate-plan",
