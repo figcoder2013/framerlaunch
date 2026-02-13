@@ -1,5 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+const BUILD_TAG = "FL-REQUEST-VERIFICATION-2026-02-13-02";
+
 const ALLOWED_ORIGINS = [
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
@@ -9,13 +11,15 @@ const ALLOWED_ORIGINS = [
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     Vary: "Origin",
+    // ✅ include cache-control + pragma to avoid preflight mismatch regressions
     "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+      "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Expose-Headers": "x-request-id, x-build-tag",
   };
 }
 
@@ -38,14 +42,80 @@ function sha256Hex(input: string): Promise<string> {
   });
 }
 
+async function sendVerificationEmail(params: {
+  to: string;
+  verifyLink: string;
+  requestId: string;
+}): Promise<{ ok: true } | { ok: false; status?: number; error: string; raw?: string }> {
+  const apiKey = Deno.env.get("RESEND_API_KEY") || "";
+  const from = Deno.env.get("RESEND_FROM_EMAIL") || "";
+
+  if (!apiKey) return { ok: false, error: "Missing RESEND_API_KEY" };
+  if (!from) return { ok: false, error: "Missing RESEND_FROM_EMAIL" };
+
+  const subject = "Your FramerLaunch access link";
+  const html = `
+  <div style="font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; line-height: 1.5;">
+    <h2 style="margin: 0 0 12px;">Unlock your full website plan</h2>
+    <p style="margin: 0 0 16px;">
+      Click the button below to open your plan. This link can be used once and expires in 24 hours.
+    </p>
+    <p style="margin: 0 0 20px;">
+      <a href="${params.verifyLink}" style="display: inline-block; padding: 12px 16px; background: #111827; color: #ffffff; text-decoration: none; border-radius: 10px;">
+        Open my plan
+      </a>
+    </p>
+    <p style="margin: 0 0 6px; color: #6b7280; font-size: 12px;">
+      If the button doesn’t work, copy and paste this link:
+    </p>
+    <p style="margin: 0; color: #111827; font-size: 12px; word-break: break-all;">
+      ${params.verifyLink}
+    </p>
+    <p style="margin: 18px 0 0; color: #6b7280; font-size: 12px;">
+      Request ID: ${params.requestId}
+    </p>
+  </div>`;
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to: params.to,
+      subject,
+      html,
+    }),
+  });
+
+  const raw = await res.text();
+
+  if (!res.ok) {
+    return { ok: false, status: res.status, error: "Resend API error", raw };
+  }
+
+  return { ok: true };
+}
+
 Deno.serve(async (req) => {
   const requestId = crypto.randomUUID();
   const corsHeaders = getCorsHeaders(req);
-  const headers = { ...corsHeaders, "Content-Type": "application/json", "x-request-id": requestId };
+  const headers = {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+    "x-request-id": requestId,
+    "x-build-tag": BUILD_TAG,
+  };
 
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
-  if (req.method !== "POST")
-    return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), { status: 405, headers });
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ ok: false, error: "Method not allowed", build: BUILD_TAG }), {
+      status: 405,
+      headers,
+    });
+  }
 
   try {
     const body = (await req.json().catch(() => ({}))) as Body;
@@ -88,7 +158,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 2) If some OTHER lead already has this email, return EMAIL_EXISTS (NO UNIQUE needed)
+    // 2) If some OTHER lead already has this email, return EMAIL_EXISTS
     const { data: existing, error: existingErr } = await admin
       .from("leads")
       .select("id, verified, deleted_at")
@@ -145,7 +215,7 @@ Deno.serve(async (req) => {
     const tokenHash = await sha256Hex(rawToken);
     const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24); // 24h
 
-    // 5) Update lead BY ID ONLY (NO UPSERT BY EMAIL)
+    // 5) Update lead BY ID ONLY
     const { error: updateErr } = await admin
       .from("leads")
       .update({
@@ -167,15 +237,32 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 6) Send email (plug your provider code here)
-    // IMPORTANT: link should include lead + token (+ plan if you use it)
-    // Example:
-    // const appUrl = Deno.env.get("APP_URL") || Deno.env.get("FRONTEND_URL") || "https://framerlaunch.com";
-    // const verifyLink = `${appUrl}/verify-email?lead=${leadId}&token=${rawToken}`;
-    //
-    // ... send via Resend/Postmark/Sendgrid ...
-    //
-    // For now we just return ok so you can wire your existing sender.
+    // ✅ 6) Send the verification email
+    const appUrl = (Deno.env.get("APP_URL") || Deno.env.get("FRONTEND_URL") || "https://framerlaunch.com").replace(
+      /\/$/,
+      "",
+    );
+
+    // Flow: link goes directly to /plan
+    const verifyLink = `${appUrl}/plan?lead=${encodeURIComponent(leadId)}&token=${encodeURIComponent(rawToken)}`;
+
+    const sendResult = await sendVerificationEmail({ to: email, verifyLink, requestId });
+
+    if (!sendResult.ok) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          request_id: requestId,
+          code: "EMAIL_SEND_FAILED",
+          error: "Verification email could not be sent",
+          details: {
+            provider_status: sendResult.status ?? 0,
+            provider_error: sendResult.raw ? sendResult.raw.slice(0, 500) : sendResult.error,
+          },
+        }),
+        { status: 502, headers },
+      );
+    }
 
     return new Response(
       JSON.stringify({
