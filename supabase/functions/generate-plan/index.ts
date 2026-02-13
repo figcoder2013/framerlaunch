@@ -2,13 +2,9 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 // ✅ Build tag (da odmah vidiš da je live)
-const BUILD_TAG = "FL-GENERATE-PLAN-2026-02-13-02";
+const BUILD_TAG = "FL-GENERATE-PLAN-2026-02-13-03";
 
-// Idempotency thresholds
-const PREVIEW_MIN_LEN = 300; // preview should be > this to be considered "generated"
-const FULL_MIN_LEN = 800; // full should be > this to be considered "generated"
-
-// Allowed origins for CORS
+// Base allow-list (exact)
 const ALLOWED_ORIGINS = [
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
@@ -16,17 +12,44 @@ const ALLOWED_ORIGINS = [
   Deno.env.get("FRONTEND_URL"),
 ].filter(Boolean) as string[];
 
+// ✅ Allow patterns (Lovable preview + localhost)
+function isAllowedOrigin(origin: string): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+
+  // allow any *.lovable.app (Lovable preview domains)
+  try {
+    const u = new URL(origin);
+    if (u.hostname.endsWith(".lovable.app")) return true;
+    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return true;
+  } catch {
+    // ignore
+  }
+
+  // allow localhost with port even if origin isn't parsed by URL (rare)
+  if (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1")) return true;
+
+  return false;
+}
+
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
+  const allowedOrigin = isAllowedOrigin(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
+
+  // ✅ Bulletproof: echo requested headers back (prevents mismatch CORS failures)
+  const requestedHeaders = req.headers.get("access-control-request-headers");
+  const allowHeaders =
+    requestedHeaders && requestedHeaders.trim().length > 0
+      ? requestedHeaders
+      : "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version";
 
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     Vary: "Origin",
-    // ✅ IMPORTANT: dodaj cache-control + pragma jer ih browser šalje u preflight
-    "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Allow-Headers": allowHeaders,
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    // optional but helpful
+    "Access-Control-Max-Age": "86400",
   };
 }
 
@@ -113,7 +136,7 @@ interface WizardData {
   otherFeatures?: string;
   contentAvailability?: string;
   idealCustomer?: string;
-  referenceUrl?: string; // IMPORTANT: not AI input in your UX rules (we won't include it)
+  referenceUrl?: string; // IMPORTANT: not AI input
   additionalNotes?: string;
 }
 
@@ -139,12 +162,10 @@ function formatWizardDataForAI(data: WizardData): string {
 
 // -------------------- PROMPTS --------------------
 
-// System prompt
 const FALLBACK_SYSTEM_PROMPT = `You are an expert Framer website strategist and conversion copywriter.
 You create specific, actionable website plans based on user-provided business info.
 Output MUST be Markdown. Be concrete, avoid generic filler.`;
 
-// ✅ Output 1 (Preview) prompt template
 const FALLBACK_PREVIEW_PROMPT_TEMPLATE = `Create a PREVIEW version of a website plan.
 Return ONLY the following sections in Markdown:
 
@@ -163,7 +184,6 @@ Ask ONE short question that helps choose the primary CTA direction.
 Business Information:
 {wizard_data}`;
 
-// Output 2 (Full) prompt template (your existing)
 const FALLBACK_FULL_PROMPT_TEMPLATE = `Based on the following business information, create a COMPLETE website plan.
 
 Include ALL of these sections with detailed, actionable content:
@@ -204,7 +224,6 @@ Explain the two implementation paths:
 Business Information:
 {wizard_data}`;
 
-// Secrets with fallback + logging
 function getSystemPrompt(): string {
   const envPrompt = Deno.env.get("AI_SYSTEM_PROMPT");
   if (envPrompt && envPrompt.trim().length > 0) return envPrompt;
@@ -309,13 +328,10 @@ serve(async (req: Request): Promise<Response> => {
   try {
     const body = await req.json();
 
-    // ✅ Support both flows:
-    // - Preview generation (Output 1) WITHOUT token
-    // - Full generation (Output 2) WITH token
     const leadId: string | undefined = body?.lead_id;
-    const token: string | undefined = body?.token; // optional in preview mode
+    const token: string | undefined = body?.token;
     const source: string | undefined = body?.source;
-    const force: boolean = body?.force === true; // optional (admin/debug later)
+    const force: boolean = body?.force === true;
 
     if (!leadId || !uuidRegex.test(leadId)) {
       log({
@@ -336,7 +352,6 @@ serve(async (req: Request): Promise<Response> => {
 
     const isFullMode = !!token;
 
-    // Token format check ONLY if token exists
     if (token && !tokenRegex.test(token)) {
       log({
         fn: "generate-plan",
@@ -359,7 +374,6 @@ serve(async (req: Request): Promise<Response> => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // ✅ Rate limit: different buckets for preview/full
     const rateLimit = await checkRateLimit(supabase, {
       action: isFullMode ? "generate_full" : "generate_preview",
       leadId,
@@ -385,7 +399,6 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Fetch lead
     const { data: lead, error: leadError } = await supabase
       .from("leads")
       .select("id, verified, deleted_at")
@@ -411,7 +424,6 @@ serve(async (req: Request): Promise<Response> => {
       return new Response(JSON.stringify({ error: "Lead deleted" }), { status: 404, headers: responseHeaders });
     }
 
-    // In FULL mode, lead must be verified
     if (isFullMode && !lead.verified) {
       log({
         fn: "generate-plan",
@@ -430,7 +442,6 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Fetch latest plan for lead
     const { data: plan, error: planError } = await supabase
       .from("plans")
       .select("id, preview_output, full_output, plan_access_token_hash, submission_id, updated_at, created_at")
@@ -454,7 +465,6 @@ serve(async (req: Request): Promise<Response> => {
       return new Response(JSON.stringify({ error: "Plan not found" }), { status: 404, headers: responseHeaders });
     }
 
-    // FULL mode: validate token hash matches
     if (isFullMode) {
       const tokenHash = await hashToken(token!);
       if (!plan.plan_access_token_hash || plan.plan_access_token_hash !== tokenHash) {
@@ -477,7 +487,6 @@ serve(async (req: Request): Promise<Response> => {
       }
     }
 
-    // Fetch submission wizard_data
     const { data: submission, error: submissionError } = await supabase
       .from("submissions")
       .select("wizard_data")
@@ -505,14 +514,12 @@ serve(async (req: Request): Promise<Response> => {
 
     const wizardData = submission.wizard_data as WizardData;
     const formattedWizardData = formatWizardDataForAI(wizardData);
-
     const systemPrompt = getSystemPrompt();
 
     // -------------------- PREVIEW MODE (Output 1) --------------------
     if (!isFullMode) {
-      const previewAlreadyGenerated = !!(plan.preview_output && plan.preview_output.length > PREVIEW_MIN_LEN);
+      const previewAlreadyGenerated = !!(plan.preview_output && plan.preview_output.length > 300);
 
-      // ✅ Idempotency: default behavior is ONCE per lead
       if (previewAlreadyGenerated && !force) {
         log({
           fn: "generate-plan",
@@ -595,8 +602,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // -------------------- FULL MODE (Output 2) --------------------
 
-    // idempotency: if already generated, return it
-    const fullOutputGenerated = !!(plan.full_output && plan.full_output.length > FULL_MIN_LEN);
+    const fullOutputGenerated = !!(plan.full_output && plan.full_output.length > 800);
     if (fullOutputGenerated) {
       log({
         fn: "generate-plan",
@@ -664,7 +670,6 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Update lead stage (best-effort)
     await supabase.from("leads").update({ stage: "plan_generated" }).eq("id", leadId);
 
     log({
