@@ -1,9 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Check, Loader2, Mail } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 
 type SubmissionState = "idle" | "loading" | "success" | "error" | "email_exists" | "verification_pending";
 
@@ -23,11 +22,10 @@ interface ErrorData {
   };
 }
 
-// 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
-const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-13-03";
+import { supabase } from "@/integrations/supabase/client";
 
-// ✅ Per-lead generation marker (critical)
-const getGenerationKey = (leadId: string) => `plan_generation_started_${leadId}`;
+const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
+const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-13-04";
 
 const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   if (!error) return null;
@@ -115,16 +113,12 @@ const resetSession = () => {
   localStorage.removeItem("preview_plan_id");
   localStorage.removeItem("verification_sent_at");
   localStorage.removeItem("last_verify_request_id");
-
-  // legacy key
   localStorage.removeItem("plan_generation_started");
 
   const keysToRemove: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (!key) continue;
-    if (key.startsWith("plan_")) keysToRemove.push(key);
-    if (key.startsWith("plan_generation_started_")) keysToRemove.push(key);
+    if (key && key.startsWith("plan_")) keysToRemove.push(key);
   }
   keysToRemove.forEach((key) => localStorage.removeItem(key));
 };
@@ -149,6 +143,11 @@ const PlanPreview = () => {
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number>(0);
 
   const [pollTimedOut, setPollTimedOut] = useState(false);
+
+  const supabaseBaseUrl = useMemo(() => {
+    const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "";
+    return envUrl.trim().length > 0 ? envUrl.trim() : FALLBACK_SUPABASE_URL;
+  }, []);
 
   useEffect(() => {
     if (verifyError === "invalid") {
@@ -181,53 +180,66 @@ const PlanPreview = () => {
       resetSession();
     }
     localStorage.setItem("preview_lead_id", leadIdFromUrl);
+
+    // reset generation marker when lead changes
+    const started = localStorage.getItem("plan_generation_started");
+    if (started && started !== leadIdFromUrl) {
+      localStorage.removeItem("plan_generation_started");
+    }
   }, [leadIdFromUrl]);
 
-  // ✅ Trigger generate-plan via supabase.functions.invoke (same routing as request-verification)
+  // ✅ Trigger generate-plan ONCE per lead via fetch (NO Authorization)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
 
-    const genKey = getGenerationKey(leadId);
-    if (localStorage.getItem(genKey) === "1") return;
+    const alreadyStarted = localStorage.getItem("plan_generation_started");
+    if (alreadyStarted === leadId) return;
 
     const startGeneration = async () => {
       try {
         console.log("[Preview] BUILD:", BUILD_TAG);
-        console.log("[Preview] Triggering generate-plan (invoke) for lead:", leadId);
+        console.log("[Preview] Starting generate-plan (public fetch) for lead:", leadId);
+        console.log("[Preview] Supabase URL:", supabaseBaseUrl);
 
-        localStorage.setItem(genKey, "1");
+        localStorage.setItem("plan_generation_started", leadId);
 
-        const { data, error } = await supabase.functions.invoke("generate-plan", {
-          body: {
+        const res = await fetch(`${supabaseBaseUrl}/functions/v1/generate-plan`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
             lead_id: leadId,
             source: "preview_page",
-          },
+          }),
         });
 
-        if (error) {
-          console.error("[Preview] generate-plan invoke error:", error);
-          localStorage.removeItem(genKey); // allow retry
-          return;
-        }
+        const text = await res.text();
+        console.log("[Preview] generate-plan status:", res.status);
+        console.log("[Preview] generate-plan response:", text);
 
-        console.log("[Preview] generate-plan invoke ok:", data);
+        if (!res.ok) {
+          // allow retry on failure
+          localStorage.removeItem("plan_generation_started");
+        }
       } catch (err) {
         console.error("[Preview] Failed to trigger generate-plan:", err);
-        localStorage.removeItem(genKey);
+        localStorage.removeItem("plan_generation_started");
       }
     };
 
     startGeneration();
-  }, [leadIdFromUrl]);
+  }, [leadIdFromUrl, supabaseBaseUrl]);
 
-  // ✅ Poll preview via invoke (POST) to avoid base URL mismatch
+  // ✅ Poll get-preview-v2 via GET fetch (NO Authorization)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
 
     let pollCount = 0;
-    const maxPolls = 20; // a bit longer
+    const maxPolls = 20;
     let cancelled = false;
 
     setPreviewLoading(true);
@@ -238,14 +250,21 @@ const PlanPreview = () => {
       if (cancelled) return;
 
       try {
-        const { data, error } = await supabase.functions.invoke("get-preview-v2", {
-          body: { lead: leadId, _ts: Date.now() },
+        const url = `${supabaseBaseUrl}/functions/v1/get-preview-v2?lead=${encodeURIComponent(leadId)}&_ts=${Date.now()}`;
+        const response = await fetch(url, {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+          },
         });
 
-        if (!error && data?.preview_output) {
-          setPreviewContent(data.preview_output);
-          setPreviewLoading(false);
-          return;
+        if (response.ok) {
+          const data = await response.json();
+          if (data?.preview_output) {
+            setPreviewContent(data.preview_output);
+            setPreviewLoading(false);
+            return;
+          }
         }
 
         if (pollCount < maxPolls) {
@@ -272,7 +291,7 @@ const PlanPreview = () => {
     return () => {
       cancelled = true;
     };
-  }, [leadIdFromUrl]);
+  }, [leadIdFromUrl, supabaseBaseUrl]);
 
   useEffect(() => {
     if (retryAfterSeconds <= 0) return;
