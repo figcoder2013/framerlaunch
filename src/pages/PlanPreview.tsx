@@ -26,7 +26,10 @@ interface ErrorData {
 const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
 
 // 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
-const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-13-01";
+const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-13-02";
+
+// ✅ Per-lead generation marker (critical)
+const getGenerationKey = (leadId: string) => `plan_generation_started_${leadId}`;
 
 const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   if (!error) return null;
@@ -114,12 +117,17 @@ const resetSession = () => {
   localStorage.removeItem("preview_plan_id");
   localStorage.removeItem("verification_sent_at");
   localStorage.removeItem("last_verify_request_id");
+
+  // ✅ Remove old legacy global key if present
   localStorage.removeItem("plan_generation_started");
 
+  // ✅ Remove all plan_* and plan_generation_started_* keys
   const keysToRemove: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (key && key.startsWith("plan_")) keysToRemove.push(key);
+    if (!key) continue;
+    if (key.startsWith("plan_")) keysToRemove.push(key);
+    if (key.startsWith("plan_generation_started_")) keysToRemove.push(key);
   }
   keysToRemove.forEach((key) => localStorage.removeItem(key));
 };
@@ -181,34 +189,35 @@ const PlanPreview = () => {
     }
     localStorage.setItem("preview_lead_id", leadIdFromUrl);
 
-    // IMPORTANT: reset generation marker when lead changes
-    const started = localStorage.getItem("plan_generation_started");
-    if (started && started !== leadIdFromUrl) {
-      localStorage.removeItem("plan_generation_started");
-    }
+    // ✅ No global marker resets; markers are per-lead now
   }, [leadIdFromUrl]);
 
-  // ✅ Trigger generate-plan ONCE per lead (NO wizard_data payload)
+  // ✅ Trigger generate-plan ONCE per lead (per-lead marker)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
 
-    const alreadyStarted = localStorage.getItem("plan_generation_started");
-    if (alreadyStarted === leadId) return;
+    const genKey = getGenerationKey(leadId);
+    const alreadyStarted = localStorage.getItem(genKey);
+    if (alreadyStarted === "1") return;
 
     const startGeneration = async () => {
       try {
         console.log("[Preview] BUILD:", BUILD_TAG);
-        console.log("[Preview] Starting generate-plan for lead:", leadId);
+        console.log("[Preview] Triggering generate-plan (preview mode) for lead:", leadId);
 
-        localStorage.setItem("plan_generation_started", leadId);
+        // Set marker immediately to prevent double calls
+        localStorage.setItem(genKey, "1");
 
         const res = await fetch(`${supabaseBaseUrl}/functions/v1/generate-plan`, {
           method: "POST",
-          // IMPORTANT: do not set cache headers (avoid extra preflight headers)
+          cache: "no-store",
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
+            // ✅ locked rule: avoid caching and match backend CORS allowlist
+            "Cache-Control": "no-cache",
+            Pragma: "no-cache",
           },
           body: JSON.stringify({
             lead_id: leadId,
@@ -219,16 +228,22 @@ const PlanPreview = () => {
         const text = await res.text();
         console.log("[Preview] generate-plan status:", res.status);
         console.log("[Preview] generate-plan response:", text);
+
+        // If request failed, allow retry on refresh (do NOT permanently lock)
+        if (!res.ok) {
+          localStorage.removeItem(genKey);
+        }
       } catch (err) {
         console.error("[Preview] Failed to trigger generate-plan:", err);
+        // allow retry
+        localStorage.removeItem(genKey);
       }
     };
 
     startGeneration();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leadIdFromUrl, supabaseBaseUrl]);
 
-  // ✅ get-preview polling (cache-buster only, no cache headers)
+  // ✅ get-preview polling (cache-buster + no-store)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
@@ -248,8 +263,11 @@ const PlanPreview = () => {
         const url = `${supabaseBaseUrl}/functions/v1/get-preview-v2?lead=${encodeURIComponent(leadId)}&_ts=${Date.now()}`;
         const response = await fetch(url, {
           method: "GET",
+          cache: "no-store",
           headers: {
             Accept: "application/json",
+            "Cache-Control": "no-cache",
+            Pragma: "no-cache",
           },
         });
 
