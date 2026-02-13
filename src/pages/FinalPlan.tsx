@@ -14,6 +14,9 @@ interface Message {
   content: string;
 }
 
+// 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
+const BUILD_TAG = "FL-FINAL-PLAN-BUILD-2026-02-13-01";
+
 const FinalPlan = () => {
   const [searchParams] = useSearchParams();
   const leadId = searchParams.get("lead");
@@ -46,22 +49,34 @@ const FinalPlan = () => {
     params.set("token", token);
     if (plan) params.set("plan", plan);
 
-    // cache-buster (safe: backend ignores unknown params)
+    // cache-buster (backend ignores unknown params)
     params.set("_ts", Date.now().toString());
 
     return `${base}?${params.toString()}`;
   };
 
-  const fetchJsonNoStore = async (url: string, signal?: AbortSignal) => {
+  // ✅ "simple" fetch: NO cache: "no-store", NO Cache-Control/Pragma headers
+  // We already bust cache via &_ts=...
+  const fetchJson = async (url: string, signal?: AbortSignal) => {
     const res = await fetch(url, {
       method: "GET",
-      cache: "no-store",
       signal,
       headers: {
         Accept: "application/json",
-        "Cache-Control": "no-cache",
-        Pragma: "no-cache",
       },
+    });
+    return res;
+  };
+
+  const postJson = async (url: string, body: any, signal?: AbortSignal) => {
+    const res = await fetch(url, {
+      method: "POST",
+      signal,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(body),
     });
     return res;
   };
@@ -90,8 +105,10 @@ const FinalPlan = () => {
       }
 
       try {
-        // 1) Fetch existing plan (no-store)
-        const response = await fetchJsonNoStore(buildGetPlanUrl(leadId, planToken, planId), controller.signal);
+        console.log("[FinalPlan] BUILD:", BUILD_TAG);
+
+        // 1) Fetch existing plan
+        const response = await fetchJson(buildGetPlanUrl(leadId, planToken, planId), controller.signal);
 
         if (response.status === 403) {
           setPlanError("Access denied. Please use the link from your verification email.");
@@ -117,22 +134,15 @@ const FinalPlan = () => {
         if (!data?.plan?.is_generated) {
           setGeneratingPlan(true);
 
-          const genRes = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan`, {
-            method: "POST",
-            cache: "no-store",
-            signal: controller.signal,
-            headers: {
-              "Content-Type": "application/json",
-              Accept: "application/json",
-              "Cache-Control": "no-cache",
-              Pragma: "no-cache",
-            },
-            body: JSON.stringify({
+          const genRes = await postJson(
+            `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/generate-plan`,
+            {
               lead_id: leadId,
               token: planToken,
               plan_id: planId || undefined,
-            }),
-          });
+            },
+            controller.signal,
+          );
 
           if (!genRes.ok) {
             setPlanError("Failed to generate plan. Please try again.");
@@ -141,7 +151,7 @@ const FinalPlan = () => {
             return;
           }
 
-          const refreshRes = await fetchJsonNoStore(buildGetPlanUrl(leadId, planToken, planId), controller.signal);
+          const refreshRes = await fetchJson(buildGetPlanUrl(leadId, planToken, planId), controller.signal);
           if (!refreshRes.ok) {
             setPlanError("Failed to load generated plan. Please try again.");
             setPlanLoading(false);
@@ -203,21 +213,11 @@ const FinalPlan = () => {
     setUserMessage("");
 
     try {
-      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/submit-refinement`, {
-        method: "POST",
-        cache: "no-store",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "Cache-Control": "no-cache",
-          Pragma: "no-cache",
-        },
-        body: JSON.stringify({
-          lead_id: leadId,
-          token: planToken,
-          message: trimmedMessage,
-          plan_id: planId || undefined,
-        }),
+      const response = await postJson(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/submit-refinement`, {
+        lead_id: leadId,
+        token: planToken,
+        message: trimmedMessage,
+        plan_id: planId || undefined,
       });
 
       if (response.status === 409) {
@@ -400,6 +400,9 @@ const FinalPlan = () => {
           >
             Try Again
           </Button>
+
+          {/* ✅ BUILD TAG */}
+          <p className="mt-4 text-[10px] text-form-muted font-mono">{BUILD_TAG}</p>
         </div>
       </div>
     );
@@ -407,6 +410,11 @@ const FinalPlan = () => {
 
   return (
     <div className="min-h-screen bg-form-surface overflow-y-auto">
+      {/* ✅ BUILD TAG */}
+      <div className="px-4 md:px-8 lg:px-16 pt-3">
+        <p className="text-[10px] text-form-muted font-mono">{BUILD_TAG}</p>
+      </div>
+
       {/* Section 1: Plan Conversation (70vh) */}
       <section className="h-[70vh] flex flex-col px-4 md:px-8 lg:px-16">
         {/* Header */}
@@ -526,7 +534,7 @@ const FinalPlan = () => {
                     "Scalable foundation for future growth",
                   ].map((item, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm text-form-foreground">
-                      <Check className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
+                      <Check className="h-4 h-4 text-primary mt-0.5 flex-shrink-0" />
                       <span>{item}</span>
                     </li>
                   ))}
