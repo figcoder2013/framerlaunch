@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 // ✅ Build tag (da odmah vidiš da je live)
-const BUILD_TAG = "FL-GENERATE-PLAN-V2-2026-02-13-01";
+const BUILD_TAG = "FL-GENERATE-PLAN-V2-2026-02-14-01";
 
 // Allowed origins for CORS
 const ALLOWED_ORIGINS = [
@@ -22,6 +22,7 @@ function getCorsHeaders(req: Request): Record<string, string> {
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Expose-Headers": "x-build-tag, x-request-id",
   };
 }
 
@@ -36,6 +37,7 @@ interface LogEntry {
   message: string;
   code?: number;
   duration_ms?: number;
+  mode?: "preview" | "full";
 }
 
 function log(entry: LogEntry): void {
@@ -75,7 +77,7 @@ async function checkRateLimit(
     .gte("window_start", windowStart)
     .order("window_start", { ascending: false })
     .limit(1)
-    .single();
+    .maybeSingle();
 
   const currentCount = existing?.count || 0;
 
@@ -108,7 +110,7 @@ interface WizardData {
   otherFeatures?: string;
   contentAvailability?: string;
   idealCustomer?: string;
-  referenceUrl?: string; // NOT sent to AI
+  referenceUrl?: string; // IMPORTANT: NOT included in AI input
   additionalNotes?: string;
 }
 
@@ -231,14 +233,19 @@ async function generateWithOpenAI(systemPrompt: string, userPrompt: string): Pro
     }),
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`OpenAI API error: ${response.status} - ${errorText}`);
-  }
+  const raw = await response.text();
+  if (!response.ok) throw new Error(`OpenAI API error: ${response.status} - ${raw}`);
 
-  const data = await response.json();
+  const data = JSON.parse(raw);
   return data.choices?.[0]?.message?.content || "";
 }
+
+type Body = {
+  lead_id?: string;
+  token?: string; // required only for full mode
+  mode?: "preview" | "full"; // optional but recommended
+  source?: string;
+};
 
 serve(async (req: Request): Promise<Response> => {
   const startTime = Date.now();
@@ -252,23 +259,21 @@ serve(async (req: Request): Promise<Response> => {
     "x-build-tag": BUILD_TAG,
   };
 
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
 
   if (req.method !== "POST") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+    return new Response(JSON.stringify({ error: "Method not allowed", build: BUILD_TAG }), {
       status: 405,
       headers: responseHeaders,
     });
   }
 
   try {
-    const body = await req.json();
+    const body = (await req.json().catch(() => ({}))) as Body;
 
-    const leadId: string | undefined = body?.lead_id;
-    const token: string | undefined = body?.token;
-    const source: string | undefined = body?.source;
+    const leadId = (body.lead_id || "").trim();
+    const token = (body.token || "").trim();
+    const requestedMode = body.mode;
 
     if (!leadId || !uuidRegex.test(leadId)) {
       log({
@@ -287,13 +292,36 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    const isFullMode = !!token;
+    // ✅ Mode selection rules:
+    // - If mode is explicitly provided: respect it
+    // - Else: token present => full, no token => preview
+    const mode: "preview" | "full" = requestedMode ? requestedMode : token ? "full" : "preview";
+    const isFullMode = mode === "full";
 
-    if (token && !tokenRegex.test(token)) {
-      return new Response(JSON.stringify({ error: "Access denied. Invalid access token." }), {
-        status: 403,
-        headers: responseHeaders,
-      });
+    // ✅ IMPORTANT FIX:
+    // Token format validation happens ONLY in FULL mode.
+    if (isFullMode) {
+      if (!token || !tokenRegex.test(token)) {
+        log({
+          fn: "generate-plan-v2",
+          ts: new Date().toISOString(),
+          request_id: requestId,
+          lead_id: leadId,
+          step: "validate_token",
+          status: "error",
+          message: "Invalid or missing access token",
+          code: 403,
+          duration_ms: Date.now() - startTime,
+          mode,
+        });
+        return new Response(
+          JSON.stringify({ error: "Access denied. Please use the link from your verification email." }),
+          {
+            status: 403,
+            headers: responseHeaders,
+          },
+        );
+      }
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -301,7 +329,7 @@ serve(async (req: Request): Promise<Response> => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const rateLimit = await checkRateLimit(supabase, {
-      action: isFullMode ? "generate_full" : "generate_preview",
+      action: isFullMode ? "generate_full_v2" : "generate_preview_v2",
       leadId,
       windowMinutes: 10,
       maxAttempts: isFullMode ? 3 : 6,
@@ -325,11 +353,15 @@ serve(async (req: Request): Promise<Response> => {
     if (lead.deleted_at)
       return new Response(JSON.stringify({ error: "Lead deleted" }), { status: 404, headers: responseHeaders });
 
+    // Full mode requires verified
     if (isFullMode && !lead.verified) {
-      return new Response(JSON.stringify({ error: "Please verify your email first" }), {
-        status: 403,
-        headers: responseHeaders,
-      });
+      return new Response(
+        JSON.stringify({ error: "Access denied. Please use the link from your verification email." }),
+        {
+          status: 403,
+          headers: responseHeaders,
+        },
+      );
     }
 
     const { data: plan, error: planError } = await supabase
@@ -343,13 +375,17 @@ serve(async (req: Request): Promise<Response> => {
     if (planError || !plan)
       return new Response(JSON.stringify({ error: "Plan not found" }), { status: 404, headers: responseHeaders });
 
+    // Full mode: validate token hash matches
     if (isFullMode) {
-      const tokenHash = await hashToken(token!);
+      const tokenHash = await hashToken(token);
       if (!plan.plan_access_token_hash || plan.plan_access_token_hash !== tokenHash) {
-        return new Response(JSON.stringify({ error: "Access denied. Invalid access token." }), {
-          status: 403,
-          headers: responseHeaders,
-        });
+        return new Response(
+          JSON.stringify({ error: "Access denied. Please use the link from your verification email." }),
+          {
+            status: 403,
+            headers: responseHeaders,
+          },
+        );
       }
     }
 
@@ -370,11 +406,22 @@ serve(async (req: Request): Promise<Response> => {
     const formattedWizardData = formatWizardDataForAI(wizardData);
     const systemPrompt = getSystemPrompt();
 
-    // PREVIEW MODE
+    // -------------------- PREVIEW MODE --------------------
     if (!isFullMode) {
+      log({
+        fn: "generate-plan-v2",
+        ts: new Date().toISOString(),
+        request_id: requestId,
+        lead_id: leadId,
+        plan_id: plan.id,
+        step: "generate_preview",
+        status: "info",
+        message: `Generating preview_output (source=${body.source || "unknown"})`,
+        mode,
+      });
+
       const previewTemplate = getPreviewPromptTemplate();
       const previewPrompt = previewTemplate.replace("{wizard_data}", formattedWizardData);
-
       const previewOutput = await generateWithOpenAI(systemPrompt, previewPrompt);
 
       const { error: updatePreviewErr } = await supabase
@@ -382,11 +429,12 @@ serve(async (req: Request): Promise<Response> => {
         .update({ preview_output: previewOutput, updated_at: new Date().toISOString() })
         .eq("id", plan.id);
 
-      if (updatePreviewErr)
+      if (updatePreviewErr) {
         return new Response(JSON.stringify({ error: "Failed to save preview" }), {
           status: 500,
           headers: responseHeaders,
         });
+      }
 
       return new Response(
         JSON.stringify({
@@ -399,18 +447,32 @@ serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    // FULL MODE
-    if (plan.full_output && plan.full_output.length > 100) {
+    // -------------------- FULL MODE --------------------
+    // idempotency: if already generated, return existing
+    const fullOutputGenerated = !!(plan.full_output && plan.full_output.length > 100);
+    if (fullOutputGenerated) {
       return new Response(
         JSON.stringify({
           success: true,
           mode: "full",
           build: BUILD_TAG,
-          plan: { id: plan.id, preview_output: plan.preview_output, full_output: plan.full_output },
+          plan: { id: plan.id },
         }),
         { status: 200, headers: responseHeaders },
       );
     }
+
+    log({
+      fn: "generate-plan-v2",
+      ts: new Date().toISOString(),
+      request_id: requestId,
+      lead_id: leadId,
+      plan_id: plan.id,
+      step: "generate_full",
+      status: "info",
+      message: "Generating full_output",
+      mode,
+    });
 
     const fullTemplate = getFullPromptTemplate();
     const fullPrompt = fullTemplate.replace("{wizard_data}", formattedWizardData);
@@ -421,11 +483,12 @@ serve(async (req: Request): Promise<Response> => {
       .update({ full_output: fullOutput, updated_at: new Date().toISOString() })
       .eq("id", plan.id);
 
-    if (updateFullErr)
+    if (updateFullErr) {
       return new Response(JSON.stringify({ error: "Failed to save generated plan" }), {
         status: 500,
         headers: responseHeaders,
       });
+    }
 
     await supabase.from("leads").update({ stage: "plan_generated" }).eq("id", leadId);
 
@@ -434,7 +497,7 @@ serve(async (req: Request): Promise<Response> => {
         success: true,
         mode: "full",
         build: BUILD_TAG,
-        plan: { id: plan.id, preview_output: plan.preview_output, full_output: fullOutput },
+        plan: { id: plan.id },
       }),
       { status: 200, headers: responseHeaders },
     );
@@ -450,6 +513,9 @@ serve(async (req: Request): Promise<Response> => {
       duration_ms: Date.now() - startTime,
     });
 
-    return new Response(JSON.stringify({ error: "Internal server error" }), { status: 500, headers: responseHeaders });
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
+      status: 500,
+      headers: responseHeaders,
+    });
   }
 });
