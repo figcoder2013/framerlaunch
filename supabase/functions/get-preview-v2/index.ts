@@ -2,20 +2,49 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 // ✅ Build tag (visual proof in JSON + header)
-const BUILD_TAG = "FL-GET-PREVIEW-V2-CORS-FINAL-2026-02-13-01";
+const BUILD_TAG = "FL-GET-PREVIEW-V2-2026-02-13-02";
+
+// Base allow-list (exact)
+const ALLOWED_ORIGINS = [
+  "https://www.framerlaunch.com",
+  "https://framerlaunch.com",
+  "https://framerlaunch.lovable.app",
+  Deno.env.get("FRONTEND_URL"),
+].filter(Boolean) as string[];
+
+// ✅ Allow patterns (Lovable preview domains + localhost)
+function isAllowedOrigin(origin: string): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+
+  try {
+    const u = new URL(origin);
+    if (u.hostname.endsWith(".lovable.app")) return true;
+    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return true;
+  } catch {
+    // ignore
+  }
+
+  if (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1")) return true;
+
+  return false;
+}
 
 function corsHeaders(req: Request): Record<string, string> {
-  // Echo the caller origin (most robust for browsers)
-  const origin = req.headers.get("origin") || "*";
+  const origin = req.headers.get("origin") || "";
+  const allowOrigin = isAllowedOrigin(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
 
-  // If origin exists, echo it back; otherwise allow all.
-  const allowOrigin = origin && origin !== "null" ? origin : "*";
+  // ✅ Bulletproof: echo requested headers back (prevents mismatch CORS failures)
+  const requestedHeaders = req.headers.get("access-control-request-headers");
+  const allowHeaders =
+    requestedHeaders && requestedHeaders.trim().length > 0
+      ? requestedHeaders
+      : "authorization, x-client-info, apikey, content-type, cache-control, pragma, expires, accept, accept-language, if-none-match, x-requested-with, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version";
 
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET,OPTIONS",
-    "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, cache-control, pragma, expires, accept, accept-language, if-none-match, x-requested-with, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Allow-Headers": allowHeaders,
     "Access-Control-Expose-Headers": "x-build-tag, x-request-id",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
@@ -37,6 +66,9 @@ serve(async (req: Request): Promise<Response> => {
     "Content-Type": "application/json",
     "x-request-id": requestId,
     "x-build-tag": BUILD_TAG,
+    // ✅ Prevent caching anywhere (browser/CDN)
+    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    Pragma: "no-cache",
   };
 
   if (req.method !== "GET") {
@@ -91,7 +123,7 @@ serve(async (req: Request): Promise<Response> => {
 
     const { data: plan, error: planError } = await supabase
       .from("plans")
-      .select("preview_output, created_at")
+      .select("id, preview_output, created_at, updated_at")
       .eq("lead_id", leadId)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -106,10 +138,17 @@ serve(async (req: Request): Promise<Response> => {
 
     const preview = plan?.preview_output && plan.preview_output.length > 100 ? plan.preview_output : null;
 
-    return new Response(JSON.stringify({ preview_output: preview, build: BUILD_TAG }), {
-      status: 200,
-      headers,
-    });
+    // ✅ Return debug-safe metadata (helps prove “freshness” without SQL)
+    return new Response(
+      JSON.stringify({
+        preview_output: preview,
+        plan_id: plan?.id || null,
+        plan_created_at: plan?.created_at || null,
+        plan_updated_at: (plan as any)?.updated_at || null,
+        build: BUILD_TAG,
+      }),
+      { status: 200, headers },
+    );
   } catch (_err) {
     return new Response(JSON.stringify({ error: "Internal server error", build: BUILD_TAG }), {
       status: 500,
