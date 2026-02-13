@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -124,12 +124,6 @@ const resetSession = () => {
   keysToRemove.forEach((key) => localStorage.removeItem(key));
 };
 
-const PLACEHOLDER_PREVIEW = `## Summary
-
-Based on your input, your business focuses on helping small businesses establish a strong online presence through modern, conversion-optimized websites.
-
-Unlock the full plan to see complete copy suggestions, SEO recommendations, and implementation roadmap.`;
-
 const PlanPreview = () => {
   const [searchParams] = useSearchParams();
 
@@ -149,12 +143,11 @@ const PlanPreview = () => {
   const [existingLeadId, setExistingLeadId] = useState<string | null>(null);
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number>(0);
 
+  const [pollTimedOut, setPollTimedOut] = useState(false);
+
   const supabaseBaseUrl = useMemo(() => {
     return (import.meta.env.VITE_SUPABASE_URL as string | undefined) || FALLBACK_SUPABASE_URL;
   }, []);
-
-  // prevent duplicate polling across rerenders
-  const pollingStartedRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (verifyError === "invalid") {
@@ -188,25 +181,14 @@ const PlanPreview = () => {
     }
     localStorage.setItem("preview_lead_id", leadIdFromUrl);
 
+    // IMPORTANT: reset generation marker when lead changes
     const started = localStorage.getItem("plan_generation_started");
     if (started && started !== leadIdFromUrl) {
       localStorage.removeItem("plan_generation_started");
     }
-
-    // reset poll marker for new lead
-    if (pollingStartedRef.current && pollingStartedRef.current !== leadIdFromUrl) {
-      pollingStartedRef.current = null;
-    }
   }, [leadIdFromUrl]);
 
-  // ✅ "simple" fetch: NO custom cache headers, NO cache mode
-  // We already bust cache via &_ts=... in URL
-  const fetchJson = async (url: string) => {
-    const res = await fetch(url, { method: "GET", headers: { Accept: "application/json" } });
-    return res;
-  };
-
-  // ✅ Trigger generate-plan ONCE per lead (fire-and-forget, NO no-cache headers)
+  // ✅ Trigger generate-plan ONCE per lead (NO wizard_data payload)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
@@ -221,9 +203,9 @@ const PlanPreview = () => {
 
         localStorage.setItem("plan_generation_started", leadId);
 
-        // NOTE: do NOT send wizard_data from localStorage to backend
         const res = await fetch(`${supabaseBaseUrl}/functions/v1/generate-plan`, {
           method: "POST",
+          // IMPORTANT: do not set cache headers (avoid extra preflight headers)
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
@@ -234,8 +216,9 @@ const PlanPreview = () => {
           }),
         });
 
-        // best-effort logging only
+        const text = await res.text();
         console.log("[Preview] generate-plan status:", res.status);
+        console.log("[Preview] generate-plan response:", text);
       } catch (err) {
         console.error("[Preview] Failed to trigger generate-plan:", err);
       }
@@ -245,28 +228,33 @@ const PlanPreview = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leadIdFromUrl, supabaseBaseUrl]);
 
-  // ✅ get-preview polling (NO custom cache headers + hard stop + NO infinite retry)
+  // ✅ get-preview polling (cache-buster only, no cache headers)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
 
-    // Avoid restarting polling loop if we already started for this lead
-    if (pollingStartedRef.current === leadId) return;
-    pollingStartedRef.current = leadId;
-
     let pollCount = 0;
     const maxPolls = 15;
     let cancelled = false;
+
+    setPreviewLoading(true);
+    setPollTimedOut(false);
+    setPreviewContent(null);
 
     const poll = async () => {
       if (cancelled) return;
 
       try {
         const url = `${supabaseBaseUrl}/functions/v1/get-preview-v2?lead=${encodeURIComponent(leadId)}&_ts=${Date.now()}`;
-        const response = await fetchJson(url);
+        const response = await fetch(url, {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+          },
+        });
 
         if (response.ok) {
-          const data = await response.json().catch(() => null);
+          const data = await response.json();
           if (data?.preview_output) {
             setPreviewContent(data.preview_output);
             setPreviewLoading(false);
@@ -279,21 +267,20 @@ const PlanPreview = () => {
           setTimeout(poll, 2000);
         } else {
           setPreviewLoading(false);
+          setPollTimedOut(true);
         }
       } catch (err) {
         console.error("Failed to fetch preview:", err);
-
-        // Retry a few times, then stop (no infinite loops)
         if (pollCount < maxPolls) {
           pollCount++;
           setTimeout(poll, 2000);
         } else {
           setPreviewLoading(false);
+          setPollTimedOut(true);
         }
       }
     };
 
-    setPreviewLoading(true);
     poll();
 
     return () => {
@@ -398,7 +385,7 @@ const PlanPreview = () => {
 
   const handleResendVerification = async () => {
     if (!existingLeadId) {
-      setErrorMessage("Unable to resend: missing lead reference. Please try a different email or refresh the page.");
+      setErrorMessage("Unable to resend: missing lead reference. Please refresh the page.");
       setSubmissionState("error");
       return;
     }
@@ -446,8 +433,6 @@ const PlanPreview = () => {
       setSubmissionState("error");
     }
   };
-
-  const displayContent = previewContent || PLACEHOLDER_PREVIEW;
 
   const renderPreviewContent = (content: string) => {
     const lines = content.split("\n");
@@ -498,6 +483,8 @@ const PlanPreview = () => {
     return elements;
   };
 
+  const contentReady = !!previewContent;
+
   return (
     <div className="h-screen w-screen overflow-hidden bg-form-surface relative">
       <div className="h-full w-full max-w-3xl mx-auto px-6 pt-12 md:pt-16">
@@ -510,10 +497,17 @@ const PlanPreview = () => {
           {previewLoading ? (
             <div className="flex items-center gap-2 text-form-muted">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Loading preview...
+              Generating your preview...
+            </div>
+          ) : contentReady ? (
+            renderPreviewContent(previewContent!)
+          ) : pollTimedOut ? (
+            <div className="text-form-muted">
+              <p className="mb-2">Your plan is still generating.</p>
+              <p className="text-sm">Please wait a moment and refresh this page.</p>
             </div>
           ) : (
-            renderPreviewContent(displayContent)
+            <div className="text-form-muted">Preparing your preview...</div>
           )}
         </div>
       </div>
