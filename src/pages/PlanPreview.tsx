@@ -25,8 +25,8 @@ interface ErrorData {
 
 const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
 
-// 👇 Build tag
-const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-13-07";
+// 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
+const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-14-01";
 
 const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   if (!error) return null;
@@ -114,7 +114,9 @@ const resetSession = () => {
   localStorage.removeItem("preview_plan_id");
   localStorage.removeItem("verification_sent_at");
   localStorage.removeItem("last_verify_request_id");
-  localStorage.removeItem("plan_generation_started");
+
+  // Marker for preview generation
+  localStorage.removeItem("preview_generation_started");
 
   const keysToRemove: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
@@ -146,8 +148,7 @@ const PlanPreview = () => {
   const [pollTimedOut, setPollTimedOut] = useState(false);
 
   const supabaseBaseUrl = useMemo(() => {
-    const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || "";
-    return envUrl.trim().length > 0 ? envUrl.trim() : FALLBACK_SUPABASE_URL;
+    return (import.meta.env.VITE_SUPABASE_URL as string | undefined) || FALLBACK_SUPABASE_URL;
   }, []);
 
   useEffect(() => {
@@ -171,6 +172,7 @@ const PlanPreview = () => {
     }
   }, []);
 
+  // Lead mismatch guard
   useEffect(() => {
     if (!leadIdFromUrl) return;
 
@@ -181,56 +183,59 @@ const PlanPreview = () => {
     }
     localStorage.setItem("preview_lead_id", leadIdFromUrl);
 
-    const started = localStorage.getItem("plan_generation_started");
+    // IMPORTANT: reset generation marker when lead changes
+    const started = localStorage.getItem("preview_generation_started");
     if (started && started !== leadIdFromUrl) {
-      localStorage.removeItem("plan_generation_started");
+      localStorage.removeItem("preview_generation_started");
     }
   }, [leadIdFromUrl]);
 
-  // ✅ Trigger generate-plan-v2 once per lead (explicit mode=preview)
+  // ✅ Trigger generate-preview-v3 ONCE per lead (Preview Output 1, NO token)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
 
-    const alreadyStarted = localStorage.getItem("plan_generation_started");
+    const alreadyStarted = localStorage.getItem("preview_generation_started");
     if (alreadyStarted === leadId) return;
 
     const startGeneration = async () => {
       try {
         console.log("[Preview] BUILD:", BUILD_TAG);
-        console.log("[Preview] Starting generate-plan-v2 (invoke) for lead:", leadId);
+        console.log("[Preview] Triggering generate-preview-v3 for lead:", leadId);
 
-        localStorage.setItem("plan_generation_started", leadId);
+        localStorage.setItem("preview_generation_started", leadId);
 
-        const { data, error } = await supabase.functions.invoke("generate-plan-v2", {
-          body: { lead_id: leadId, source: "preview_page", mode: "preview" },
+        // ✅ Use Supabase Functions invoke (stable + correct CORS headers)
+        const { data, error } = await supabase.functions.invoke("generate-preview-v3", {
+          body: {
+            lead_id: leadId,
+            source: "preview_page",
+          },
         });
 
         if (error) {
-          console.error("[Preview] generate-plan-v2 invoke error:", error);
-          localStorage.removeItem("plan_generation_started");
-          const errData = await extractErrorData(error);
-          if (errData) console.error("[Preview] parsed error:", errData);
+          const errorData = await extractErrorData(error);
+          console.error("[Preview] generate-preview-v3 invoke error:", error, errorData);
           return;
         }
 
-        console.log("[Preview] generate-plan-v2 ok:", data);
+        console.log("[Preview] generate-preview-v3 response:", data);
       } catch (err) {
-        console.error("[Preview] Failed to trigger generate-plan-v2:", err);
-        localStorage.removeItem("plan_generation_started");
+        console.error("[Preview] Failed to trigger generate-preview-v3:", err);
       }
     };
 
     startGeneration();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leadIdFromUrl]);
 
-  // Poll get-preview-v2
+  // ✅ get-preview-v2 polling (cache-buster only, no cache headers)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
 
     let pollCount = 0;
-    const maxPolls = 20;
+    const maxPolls = 15;
     let cancelled = false;
 
     setPreviewLoading(true);
@@ -242,7 +247,12 @@ const PlanPreview = () => {
 
       try {
         const url = `${supabaseBaseUrl}/functions/v1/get-preview-v2?lead=${encodeURIComponent(leadId)}&_ts=${Date.now()}`;
-        const response = await fetch(url, { method: "GET", headers: { Accept: "application/json" } });
+        const response = await fetch(url, {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+          },
+        });
 
         if (response.ok) {
           const data = await response.json();
@@ -255,7 +265,7 @@ const PlanPreview = () => {
 
         if (pollCount < maxPolls) {
           pollCount++;
-          setTimeout(poll, 1500);
+          setTimeout(poll, 2000);
         } else {
           setPreviewLoading(false);
           setPollTimedOut(true);
@@ -264,7 +274,7 @@ const PlanPreview = () => {
         console.error("Failed to fetch preview:", err);
         if (pollCount < maxPolls) {
           pollCount++;
-          setTimeout(poll, 1500);
+          setTimeout(poll, 2000);
         } else {
           setPreviewLoading(false);
           setPollTimedOut(true);
@@ -273,6 +283,7 @@ const PlanPreview = () => {
     };
 
     poll();
+
     return () => {
       cancelled = true;
     };
@@ -479,6 +490,8 @@ const PlanPreview = () => {
     <div className="h-screen w-screen overflow-hidden bg-form-surface relative">
       <div className="h-full w-full max-w-3xl mx-auto px-6 pt-12 md:pt-16">
         <p className="text-xs uppercase tracking-wider text-form-muted mb-2">Website plan preview</p>
+
+        {/* ✅ BUILD TAG */}
         <p className="text-[10px] text-form-muted mb-6 font-mono">{BUILD_TAG}</p>
 
         <div className="prose prose-sm max-w-none">
