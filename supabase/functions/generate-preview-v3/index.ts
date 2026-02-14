@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-const BUILD_TAG = "generate-preview-v3@1.0.1"; // bumped because response shape changed
+const BUILD_TAG = "generate-preview-v3@9.9.9";
 const FN = "generate-preview-v3";
 
 const ALLOWED_ORIGINS = [
@@ -18,7 +18,7 @@ function getCorsHeaders(req: Request): Record<string, string> {
     Vary: "Origin",
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
     "Access-Control-Expose-Headers": "x-build-tag, x-request-id",
   };
 }
@@ -37,7 +37,6 @@ interface LogEntry {
   prompt_length?: number;
   response_length?: number;
 }
-
 function log(entry: LogEntry): void {
   console.log(JSON.stringify(entry));
 }
@@ -59,14 +58,11 @@ interface WizardData {
 function formatWizardData(data: WizardData): string {
   const lines: string[] = [];
   if (data.name) lines.push(`Business Name: ${data.name}`);
-  if (data.projectType) {
-    lines.push(`Project Type: ${data.projectType === "new" ? "New website" : "Website redesign"}`);
-  }
+  if (data.projectType) lines.push(`Project Type: ${data.projectType === "new" ? "New website" : "Website redesign"}`);
   if (data.websiteUrl) lines.push(`Current Website: ${data.websiteUrl}`);
   if (data.businessDescription) lines.push(`Business Description: ${data.businessDescription}`);
-  if (data.websiteStructure) {
+  if (data.websiteStructure)
     lines.push(`Website Structure: ${data.websiteStructure === "landing" ? "Landing page" : "Multi-page website"}`);
-  }
   if (data.features && data.features.length > 0) lines.push(`Selected Features: ${data.features.join(", ")}`);
   if (data.otherFeatures) lines.push(`Additional Features: ${data.otherFeatures}`);
   if (data.contentAvailability) lines.push(`Content Availability: ${data.contentAvailability}`);
@@ -127,6 +123,7 @@ function getPreviewTemplate(requestId: string): string {
 Deno.serve(async (req: Request): Promise<Response> => {
   const requestId = crypto.randomUUID();
   const startTime = Date.now();
+
   const cors = getCorsHeaders(req);
 
   if (req.method === "OPTIONS") {
@@ -139,6 +136,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     "x-request-id": requestId,
     "x-build-tag": BUILD_TAG,
   };
+
+  // ✅ DEBUG: allow GET to quickly verify live deployment (no secrets, no DB)
+  if (req.method === "GET") {
+    return new Response(JSON.stringify({ ok: true, fn: FN, build: BUILD_TAG }), { status: 200, headers });
+  }
 
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed", build: BUILD_TAG }), { status: 405, headers });
@@ -168,39 +170,27 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // Step 2: Fetch lead
+    // 2) lead
     const { data: lead, error: leadErr } = await admin
       .from("leads")
       .select("id, deleted_at")
       .eq("id", leadId)
       .maybeSingle();
 
-    if (leadErr || !lead) {
+    if (leadErr || !lead || lead.deleted_at) {
       log({
         fn: FN,
         request_id: requestId,
         lead_id: leadId,
         step: "fetch_lead",
         status: "error",
-        message: "Lead not found",
-        code: 404,
-      });
-      return new Response(JSON.stringify({ error: "Lead not found", build: BUILD_TAG }), { status: 404, headers });
-    }
-    if (lead.deleted_at) {
-      log({
-        fn: FN,
-        request_id: requestId,
-        lead_id: leadId,
-        step: "fetch_lead",
-        status: "error",
-        message: "Lead deleted",
+        message: "Lead not found/deleted",
         code: 404,
       });
       return new Response(JSON.stringify({ error: "Lead not found", build: BUILD_TAG }), { status: 404, headers });
     }
 
-    // Step 3: Fetch latest plan
+    // 3) latest plan
     const { data: plan, error: planErr } = await admin
       .from("plans")
       .select("id, submission_id")
@@ -222,7 +212,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return new Response(JSON.stringify({ error: "Plan not found", build: BUILD_TAG }), { status: 404, headers });
     }
 
-    // Step 4: Fetch wizard_data
+    // 4) wizard_data
     const { data: submission, error: subErr } = await admin
       .from("submissions")
       .select("wizard_data")
@@ -245,7 +235,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Step 5-6: Format + call OpenAI
+    // 5-6) OpenAI
     const formatted = formatWizardData(submission.wizard_data as WizardData);
     const systemPrompt = getSystemPrompt(requestId);
     const userPrompt = getPreviewTemplate(requestId).replace("{wizard_data}", formatted);
@@ -311,7 +301,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         lead_id: leadId,
         step: "openai_parse",
         status: "error",
-        message: `Failed to parse OpenAI JSON: ${String(e)}`,
+        message: String(e),
         code: 500,
       });
       return new Response(JSON.stringify({ error: "AI response parse failed", build: BUILD_TAG }), {
@@ -329,23 +319,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       duration_ms: Date.now() - openaiStart,
     });
 
-    if (!content || content.trim().length < 20) {
-      log({
-        fn: FN,
-        request_id: requestId,
-        lead_id: leadId,
-        step: "openai_empty",
-        status: "error",
-        message: "OpenAI returned empty content",
-        code: 500,
-      });
-      return new Response(JSON.stringify({ error: "AI returned empty content", build: BUILD_TAG }), {
-        status: 500,
-        headers,
-      });
-    }
-
-    // Step 7: Always overwrite preview_output
+    // 7) overwrite DB
     const { error: updErr } = await admin
       .from("plans")
       .update({ preview_output: content, updated_at: new Date().toISOString() })
@@ -377,7 +351,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       duration_ms: Date.now() - startTime,
     });
 
-    // ✅ IMPORTANT: return preview_output so UI can render immediately (no polling needed)
+    // ✅ return preview_output for immediate UI render
     return new Response(
       JSON.stringify({
         success: true,
