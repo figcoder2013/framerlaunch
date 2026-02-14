@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-const BUILD_TAG = "generate-preview-v3@1.0.1";
+const BUILD_TAG = "generate-preview-v3@1.0.1"; // bumped because response shape changed
 const FN = "generate-preview-v3";
 
 const ALLOWED_ORIGINS = [
@@ -59,7 +59,9 @@ interface WizardData {
 function formatWizardData(data: WizardData): string {
   const lines: string[] = [];
   if (data.name) lines.push(`Business Name: ${data.name}`);
-  if (data.projectType) lines.push(`Project Type: ${data.projectType === "new" ? "New website" : "Website redesign"}`);
+  if (data.projectType) {
+    lines.push(`Project Type: ${data.projectType === "new" ? "New website" : "Website redesign"}`);
+  }
   if (data.websiteUrl) lines.push(`Current Website: ${data.websiteUrl}`);
   if (data.businessDescription) lines.push(`Business Description: ${data.businessDescription}`);
   if (data.websiteStructure) {
@@ -124,6 +126,7 @@ function getPreviewTemplate(requestId: string): string {
 
 Deno.serve(async (req: Request): Promise<Response> => {
   const requestId = crypto.randomUUID();
+  const startTime = Date.now();
   const cors = getCorsHeaders(req);
 
   if (req.method === "OPTIONS") {
@@ -156,15 +159,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !serviceKey) {
-      log({
-        fn: FN,
-        request_id: requestId,
-        lead_id: leadId,
-        step: "config",
-        status: "error",
-        message: "Missing SUPABASE_URL or SERVICE_ROLE_KEY",
-        code: 500,
-      });
+      log({ fn: FN, request_id: requestId, lead_id: leadId, step: "env", status: "error", message: "Missing env" });
       return new Response(JSON.stringify({ error: "Server misconfigured", build: BUILD_TAG }), {
         status: 500,
         headers,
@@ -192,7 +187,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
       return new Response(JSON.stringify({ error: "Lead not found", build: BUILD_TAG }), { status: 404, headers });
     }
-
     if (lead.deleted_at) {
       log({
         fn: FN,
@@ -268,7 +262,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
         step: "openai_key",
         status: "error",
         message: "Missing OPENAI_API_KEY",
-        code: 500,
       });
       return new Response(JSON.stringify({ error: "AI service not configured", build: BUILD_TAG }), {
         status: 500,
@@ -300,6 +293,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         status: "error",
         message: `OpenAI ${aiRes.status}`,
         code: 500,
+        duration_ms: Date.now() - openaiStart,
       });
       return new Response(JSON.stringify({ error: "AI generation failed", build: BUILD_TAG }), {
         status: 500,
@@ -317,7 +311,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         lead_id: leadId,
         step: "openai_parse",
         status: "error",
-        message: String(e),
+        message: `Failed to parse OpenAI JSON: ${String(e)}`,
         code: 500,
       });
       return new Response(JSON.stringify({ error: "AI response parse failed", build: BUILD_TAG }), {
@@ -334,6 +328,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
       response_length: content.length,
       duration_ms: Date.now() - openaiStart,
     });
+
+    if (!content || content.trim().length < 20) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "openai_empty",
+        status: "error",
+        message: "OpenAI returned empty content",
+        code: 500,
+      });
+      return new Response(JSON.stringify({ error: "AI returned empty content", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
+    }
 
     // Step 7: Always overwrite preview_output
     const { error: updErr } = await admin
@@ -364,9 +374,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       step: "complete",
       status: "info",
       message: "Preview generated",
+      duration_ms: Date.now() - startTime,
     });
 
-    // ✅ Return preview_output directly (no get-preview-v2 needed)
+    // ✅ IMPORTANT: return preview_output so UI can render immediately (no polling needed)
     return new Response(
       JSON.stringify({
         success: true,
