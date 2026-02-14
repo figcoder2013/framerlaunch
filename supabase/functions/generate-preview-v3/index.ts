@@ -1,4 +1,4 @@
-const BUILD_TAG = "DEPRECATED-generate-preview-v3@410";
+const BUILD_TAG = "DEPRECATED-generate-preview-v3@410-2026-02-14";
 const FN = "generate-preview-v3";
 
 const ALLOWED_ORIGINS = [
@@ -33,10 +33,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const requestId = crypto.randomUUID();
   const cors = getCorsHeaders(req);
 
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: { ...cors, ...noStoreHeaders() } });
-  }
-
   const headers: Record<string, string> = {
     ...cors,
     ...noStoreHeaders(),
@@ -45,7 +41,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
     "x-build-tag": BUILD_TAG,
   };
 
-  // Always return 410 so stale bundles are obvious in Network tab
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers });
+  }
+
   return new Response(
     JSON.stringify({
       success: false,
