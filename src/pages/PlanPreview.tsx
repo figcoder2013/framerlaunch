@@ -28,6 +28,9 @@ const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
 // 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
 const BUILD_TAG = "FL-PREVIEW-BUILD-2026-02-14-01";
 
+// localStorage marker for preview generation
+const PREVIEW_GEN_MARKER_KEY = "preview_generation_started";
+
 const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   if (!error) return null;
 
@@ -115,8 +118,8 @@ const resetSession = () => {
   localStorage.removeItem("verification_sent_at");
   localStorage.removeItem("last_verify_request_id");
 
-  // Marker for preview generation
-  localStorage.removeItem("preview_generation_started");
+  // ✅ preview generation marker
+  localStorage.removeItem(PREVIEW_GEN_MARKER_KEY);
 
   const keysToRemove: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
@@ -183,19 +186,24 @@ const PlanPreview = () => {
     }
     localStorage.setItem("preview_lead_id", leadIdFromUrl);
 
-    // IMPORTANT: reset generation marker when lead changes
-    const started = localStorage.getItem("preview_generation_started");
+    // ✅ Reset preview generation marker when lead changes
+    const started = localStorage.getItem(PREVIEW_GEN_MARKER_KEY);
     if (started && started !== leadIdFromUrl) {
-      localStorage.removeItem("preview_generation_started");
+      localStorage.removeItem(PREVIEW_GEN_MARKER_KEY);
     }
   }, [leadIdFromUrl]);
 
-  // ✅ Trigger generate-preview-v3 ONCE per lead (Preview Output 1, NO token)
+  /**
+   * ✅ Trigger PREVIEW generation ONCE per lead:
+   * Calls Edge Function: generate-preview-v3
+   * - no token
+   * - always overwrites preview_output
+   */
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
 
-    const alreadyStarted = localStorage.getItem("preview_generation_started");
+    const alreadyStarted = localStorage.getItem(PREVIEW_GEN_MARKER_KEY);
     if (alreadyStarted === leadId) return;
 
     const startGeneration = async () => {
@@ -203,23 +211,23 @@ const PlanPreview = () => {
         console.log("[Preview] BUILD:", BUILD_TAG);
         console.log("[Preview] Triggering generate-preview-v3 for lead:", leadId);
 
-        localStorage.setItem("preview_generation_started", leadId);
+        localStorage.setItem(PREVIEW_GEN_MARKER_KEY, leadId);
 
-        // ✅ Use Supabase Functions invoke (stable + correct CORS headers)
-        const { data, error } = await supabase.functions.invoke("generate-preview-v3", {
-          body: {
+        const res = await fetch(`${supabaseBaseUrl}/functions/v1/generate-preview-v3`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
             lead_id: leadId,
             source: "preview_page",
-          },
+          }),
         });
 
-        if (error) {
-          const errorData = await extractErrorData(error);
-          console.error("[Preview] generate-preview-v3 invoke error:", error, errorData);
-          return;
-        }
-
-        console.log("[Preview] generate-preview-v3 response:", data);
+        const text = await res.text();
+        console.log("[Preview] generate-preview-v3 status:", res.status);
+        console.log("[Preview] generate-preview-v3 response:", text);
       } catch (err) {
         console.error("[Preview] Failed to trigger generate-preview-v3:", err);
       }
@@ -227,9 +235,9 @@ const PlanPreview = () => {
 
     startGeneration();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leadIdFromUrl]);
+  }, [leadIdFromUrl, supabaseBaseUrl]);
 
-  // ✅ get-preview-v2 polling (cache-buster only, no cache headers)
+  // ✅ get-preview polling (cache-buster only)
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) return;
@@ -249,9 +257,7 @@ const PlanPreview = () => {
         const url = `${supabaseBaseUrl}/functions/v1/get-preview-v2?lead=${encodeURIComponent(leadId)}&_ts=${Date.now()}`;
         const response = await fetch(url, {
           method: "GET",
-          headers: {
-            Accept: "application/json",
-          },
+          headers: { Accept: "application/json" },
         });
 
         if (response.ok) {
