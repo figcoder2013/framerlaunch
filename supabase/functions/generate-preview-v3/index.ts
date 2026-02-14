@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-const BUILD_TAG = "generate-preview-v3@9.9.9";
-const FN = "generate-preview-v3";
+const BUILD_TAG = "generate-preview@1.0.0";
+const FN = "generate-preview";
 
 const ALLOWED_ORIGINS = [
   "https://framerlaunch.com",
@@ -20,6 +20,14 @@ function getCorsHeaders(req: Request): Record<string, string> {
       "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
     "Access-Control-Expose-Headers": "x-build-tag, x-request-id",
+  };
+}
+
+function noStoreHeaders(): Record<string, string> {
+  return {
+    "Cache-Control": "no-store, max-age=0",
+    Pragma: "no-cache",
+    Expires: "0",
   };
 }
 
@@ -127,17 +135,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const cors = getCorsHeaders(req);
 
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: cors });
+    return new Response(null, { status: 204, headers: { ...cors, ...noStoreHeaders() } });
   }
 
-  const headers = {
+  const headers: Record<string, string> = {
     ...cors,
+    ...noStoreHeaders(),
     "Content-Type": "application/json",
     "x-request-id": requestId,
     "x-build-tag": BUILD_TAG,
   };
 
-  // ✅ DEBUG: allow GET to quickly verify live deployment (no secrets, no DB)
+  // Debug GET (no secrets, no DB)
   if (req.method === "GET") {
     return new Response(JSON.stringify({ ok: true, fn: FN, build: BUILD_TAG }), { status: 200, headers });
   }
@@ -170,7 +179,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // 2) lead
+    // lead
     const { data: lead, error: leadErr } = await admin
       .from("leads")
       .select("id, deleted_at")
@@ -190,7 +199,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return new Response(JSON.stringify({ error: "Lead not found", build: BUILD_TAG }), { status: 404, headers });
     }
 
-    // 3) latest plan
+    // latest plan
     const { data: plan, error: planErr } = await admin
       .from("plans")
       .select("id, submission_id")
@@ -212,7 +221,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return new Response(JSON.stringify({ error: "Plan not found", build: BUILD_TAG }), { status: 404, headers });
     }
 
-    // 4) wizard_data
+    // wizard_data
     const { data: submission, error: subErr } = await admin
       .from("submissions")
       .select("wizard_data")
@@ -235,7 +244,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // 5-6) OpenAI
     const formatted = formatWizardData(submission.wizard_data as WizardData);
     const systemPrompt = getSystemPrompt(requestId);
     const userPrompt = getPreviewTemplate(requestId).replace("{wizard_data}", formatted);
@@ -319,7 +327,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       duration_ms: Date.now() - openaiStart,
     });
 
-    // 7) overwrite DB
+    // overwrite DB
     const { error: updErr } = await admin
       .from("plans")
       .update({ preview_output: content, updated_at: new Date().toISOString() })
@@ -351,12 +359,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
       duration_ms: Date.now() - startTime,
     });
 
-    // ✅ return preview_output for immediate UI render
     return new Response(
       JSON.stringify({
         success: true,
         build: BUILD_TAG,
         mode: "preview",
+        request_id: requestId,
         plan_id: plan.id,
         preview_output: content,
       }),
