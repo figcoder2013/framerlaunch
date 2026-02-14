@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-const BUILD_TAG = "generate-preview-v3@1.0.0";
+const BUILD_TAG = "generate-preview-v3@1.0.1";
 const FN = "generate-preview-v3";
 
 const ALLOWED_ORIGINS = [
@@ -62,7 +62,9 @@ function formatWizardData(data: WizardData): string {
   if (data.projectType) lines.push(`Project Type: ${data.projectType === "new" ? "New website" : "Website redesign"}`);
   if (data.websiteUrl) lines.push(`Current Website: ${data.websiteUrl}`);
   if (data.businessDescription) lines.push(`Business Description: ${data.businessDescription}`);
-  if (data.websiteStructure) lines.push(`Website Structure: ${data.websiteStructure === "landing" ? "Landing page" : "Multi-page website"}`);
+  if (data.websiteStructure) {
+    lines.push(`Website Structure: ${data.websiteStructure === "landing" ? "Landing page" : "Multi-page website"}`);
+  }
   if (data.features && data.features.length > 0) lines.push(`Selected Features: ${data.features.join(", ")}`);
   if (data.otherFeatures) lines.push(`Additional Features: ${data.otherFeatures}`);
   if (data.contentAvailability) lines.push(`Content Availability: ${data.contentAvailability}`);
@@ -97,14 +99,26 @@ Business Information:
 function getSystemPrompt(requestId: string): string {
   const env = Deno.env.get("AI_SYSTEM_PROMPT");
   if (env && env.trim().length > 0) return env;
-  log({ fn: FN, request_id: requestId, step: "fallback_system_prompt", status: "info", message: "Using fallback system prompt" });
+  log({
+    fn: FN,
+    request_id: requestId,
+    step: "fallback_system_prompt",
+    status: "info",
+    message: "Using fallback system prompt",
+  });
   return FALLBACK_SYSTEM_PROMPT;
 }
 
 function getPreviewTemplate(requestId: string): string {
   const env = Deno.env.get("AI_PROMPT_OUTPUT_1");
   if (env && env.trim().length > 0) return env;
-  log({ fn: FN, request_id: requestId, step: "fallback_preview_prompt", status: "info", message: "Using fallback preview prompt" });
+  log({
+    fn: FN,
+    request_id: requestId,
+    step: "fallback_preview_prompt",
+    status: "info",
+    message: "Using fallback preview prompt",
+  });
   return FALLBACK_PREVIEW_PROMPT;
 }
 
@@ -133,10 +147,31 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     if (!leadId || !uuidRegex.test(leadId)) {
       log({ fn: FN, request_id: requestId, step: "validate", status: "error", message: "Invalid lead_id", code: 400 });
-      return new Response(JSON.stringify({ error: "Invalid lead ID format", build: BUILD_TAG }), { status: 400, headers });
+      return new Response(JSON.stringify({ error: "Invalid lead ID format", build: BUILD_TAG }), {
+        status: 400,
+        headers,
+      });
     }
 
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceKey) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "config",
+        status: "error",
+        message: "Missing SUPABASE_URL or SERVICE_ROLE_KEY",
+        code: 500,
+      });
+      return new Response(JSON.stringify({ error: "Server misconfigured", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
+    }
+
+    const admin = createClient(supabaseUrl, serviceKey);
 
     // Step 2: Fetch lead
     const { data: lead, error: leadErr } = await admin
@@ -146,11 +181,28 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .maybeSingle();
 
     if (leadErr || !lead) {
-      log({ fn: FN, request_id: requestId, lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead not found", code: 404 });
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "fetch_lead",
+        status: "error",
+        message: "Lead not found",
+        code: 404,
+      });
       return new Response(JSON.stringify({ error: "Lead not found", build: BUILD_TAG }), { status: 404, headers });
     }
+
     if (lead.deleted_at) {
-      log({ fn: FN, request_id: requestId, lead_id: leadId, step: "fetch_lead", status: "error", message: "Lead deleted", code: 404 });
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "fetch_lead",
+        status: "error",
+        message: "Lead deleted",
+        code: 404,
+      });
       return new Response(JSON.stringify({ error: "Lead not found", build: BUILD_TAG }), { status: 404, headers });
     }
 
@@ -164,7 +216,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .maybeSingle();
 
     if (planErr || !plan) {
-      log({ fn: FN, request_id: requestId, lead_id: leadId, step: "fetch_plan", status: "error", message: "Plan not found", code: 404 });
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "fetch_plan",
+        status: "error",
+        message: "Plan not found",
+        code: 404,
+      });
       return new Response(JSON.stringify({ error: "Plan not found", build: BUILD_TAG }), { status: 404, headers });
     }
 
@@ -176,8 +236,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .maybeSingle();
 
     if (subErr || !submission) {
-      log({ fn: FN, request_id: requestId, lead_id: leadId, step: "fetch_submission", status: "error", message: "Submission not found", code: 404 });
-      return new Response(JSON.stringify({ error: "Submission not found", build: BUILD_TAG }), { status: 404, headers });
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "fetch_submission",
+        status: "error",
+        message: "Submission not found",
+        code: 404,
+      });
+      return new Response(JSON.stringify({ error: "Submission not found", build: BUILD_TAG }), {
+        status: 404,
+        headers,
+      });
     }
 
     // Step 5-6: Format + call OpenAI
@@ -190,8 +261,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const openaiStart = Date.now();
     const key = Deno.env.get("OPENAI_API_KEY");
     if (!key) {
-      log({ fn: FN, request_id: requestId, lead_id: leadId, step: "openai_key", status: "error", message: "Missing OPENAI_API_KEY" });
-      return new Response(JSON.stringify({ error: "AI service not configured", build: BUILD_TAG }), { status: 500, headers });
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "openai_key",
+        status: "error",
+        message: "Missing OPENAI_API_KEY",
+        code: 500,
+      });
+      return new Response(JSON.stringify({ error: "AI service not configured", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
     }
 
     const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -210,12 +292,48 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const raw = await aiRes.text();
     if (!aiRes.ok) {
-      log({ fn: FN, request_id: requestId, lead_id: leadId, step: "openai_error", status: "error", message: `OpenAI ${aiRes.status}`, code: 500 });
-      return new Response(JSON.stringify({ error: "AI generation failed", build: BUILD_TAG }), { status: 500, headers });
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "openai_error",
+        status: "error",
+        message: `OpenAI ${aiRes.status}`,
+        code: 500,
+      });
+      return new Response(JSON.stringify({ error: "AI generation failed", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
     }
 
-    const content = JSON.parse(raw).choices?.[0]?.message?.content || "";
-    log({ fn: FN, request_id: requestId, lead_id: leadId, step: "openai_response", response_length: content.length, duration_ms: Date.now() - openaiStart });
+    let content = "";
+    try {
+      content = JSON.parse(raw).choices?.[0]?.message?.content || "";
+    } catch (e) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "openai_parse",
+        status: "error",
+        message: String(e),
+        code: 500,
+      });
+      return new Response(JSON.stringify({ error: "AI response parse failed", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
+    }
+
+    log({
+      fn: FN,
+      request_id: requestId,
+      lead_id: leadId,
+      step: "openai_response",
+      response_length: content.length,
+      duration_ms: Date.now() - openaiStart,
+    });
 
     // Step 7: Always overwrite preview_output
     const { error: updErr } = await admin
@@ -224,12 +342,41 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .eq("id", plan.id);
 
     if (updErr) {
-      log({ fn: FN, request_id: requestId, lead_id: leadId, step: "update_plan", status: "error", message: "Failed to save preview", code: 500 });
-      return new Response(JSON.stringify({ error: "Failed to save preview", build: BUILD_TAG }), { status: 500, headers });
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "update_plan",
+        status: "error",
+        message: "Failed to save preview",
+        code: 500,
+      });
+      return new Response(JSON.stringify({ error: "Failed to save preview", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
     }
 
-    log({ fn: FN, request_id: requestId, lead_id: leadId, step: "complete", status: "info", message: "Preview generated" });
-    return new Response(JSON.stringify({ success: true, build: BUILD_TAG, mode: "preview", plan_id: plan.id }), { status: 200, headers });
+    log({
+      fn: FN,
+      request_id: requestId,
+      lead_id: leadId,
+      step: "complete",
+      status: "info",
+      message: "Preview generated",
+    });
+
+    // ✅ Return preview_output directly (no get-preview-v2 needed)
+    return new Response(
+      JSON.stringify({
+        success: true,
+        build: BUILD_TAG,
+        mode: "preview",
+        plan_id: plan.id,
+        preview_output: content,
+      }),
+      { status: 200, headers },
+    );
   } catch (e) {
     log({ fn: FN, request_id: requestId, step: "unhandled", status: "error", message: String(e), code: 500 });
     return new Response(JSON.stringify({ error: "Internal server error", build: BUILD_TAG }), { status: 500, headers });
