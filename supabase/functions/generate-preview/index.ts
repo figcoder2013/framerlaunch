@@ -1,68 +1,53 @@
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { z } from "https://esm.sh/zod@3.22.4";
 
- // Allowed origins for CORS
- const ALLOWED_ORIGINS = [
-   "https://www.framerlaunch.com",
-   "https://framerlaunch.com",
-   "https://framerlaunch.lovable.app",
-   Deno.env.get("FRONTEND_URL"),
- ].filter(Boolean) as string[];
- 
- function getCorsHeaders(req: Request): Record<string, string> {
-   const origin = req.headers.get("origin") || "";
-   const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
-   return {
-     "Access-Control-Allow-Origin": allowedOrigin,
-     "Vary": "Origin",
-     "Access-Control-Allow-Headers":
-       "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-   };
- }
+const BUILD_TAG = "generate-preview@1.0.0";
+const FN = "generate-preview";
 
-interface LogEntry {
-  fn: string;
-  ts: string;
-  lead_id?: string;
-  step: string;
-  status: "info" | "error";
-  message: string;
-  code?: number;
-  duration_ms?: number;
+const ALLOWED_ORIGINS = [
+  "https://framerlaunch.com",
+  "https://www.framerlaunch.com",
+  "https://framerlaunch.lovable.app",
+  Deno.env.get("FRONTEND_URL"),
+].filter(Boolean) as string[];
+
+function getCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") || "";
+  const allowed = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    Vary: "Origin",
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Expose-Headers": "x-build-tag, x-request-id",
+  };
 }
 
-function log(entry: LogEntry): void {
-  console.log(JSON.stringify(entry));
+function noStoreHeaders(): Record<string, string> {
+  return {
+    "Cache-Control": "no-store, max-age=0",
+    Pragma: "no-cache",
+    Expires: "0",
+  };
 }
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Zod schema for wizard_data validation
-const wizardDataSchema = z.object({
-  name: z.string().min(1).max(200),
-  projectType: z.enum(["new", "redesign"]),
-  websiteUrl: z.string().max(500).optional().default(""),
-  businessDescription: z.string().min(1).max(5000),
-  websiteStructure: z.enum(["landing", "multipage"]),
-  features: z.array(z.string().max(100)).max(20),
-  otherFeatures: z.string().max(1000).optional().default(""),
-  contentAvailability: z.string().max(200),
-  idealCustomer: z.string().min(1).max(5000),
-  referenceUrl: z.string().max(500).optional().default(""),
-  additionalNotes: z.string().max(5000).optional().default(""),
-});
-
-const requestBodySchema = z.object({
-  lead_id: z.string().regex(uuidRegex, "Invalid UUID format"),
-  wizard_data: wizardDataSchema,
-  source: z.string().max(100).optional(),
-  utm_source: z.string().max(100).optional(),
-  utm_medium: z.string().max(100).optional(),
-  utm_campaign: z.string().max(100).optional(),
-  referrer: z.string().max(500).optional().nullable().transform(val => val ?? undefined),
-});
+interface LogEntry {
+  fn: string;
+  request_id: string;
+  lead_id?: string;
+  step: string;
+  status?: "info" | "error";
+  message?: string;
+  code?: number;
+  duration_ms?: number;
+  prompt_length?: number;
+  response_length?: number;
+}
+function log(entry: LogEntry): void {
+  console.log(JSON.stringify(entry));
+}
 
 interface WizardData {
   name?: string;
@@ -80,327 +65,313 @@ interface WizardData {
 
 function formatWizardData(data: WizardData): string {
   const lines: string[] = [];
-  
   if (data.name) lines.push(`Business Name: ${data.name}`);
   if (data.projectType) lines.push(`Project Type: ${data.projectType === "new" ? "New website" : "Website redesign"}`);
   if (data.websiteUrl) lines.push(`Current Website: ${data.websiteUrl}`);
   if (data.businessDescription) lines.push(`Business Description: ${data.businessDescription}`);
-  if (data.websiteStructure) lines.push(`Website Structure: ${data.websiteStructure === "landing" ? "Landing page" : "Multi-page website"}`);
+  if (data.websiteStructure)
+    lines.push(`Website Structure: ${data.websiteStructure === "landing" ? "Landing page" : "Multi-page website"}`);
   if (data.features && data.features.length > 0) lines.push(`Selected Features: ${data.features.join(", ")}`);
   if (data.otherFeatures) lines.push(`Additional Features: ${data.otherFeatures}`);
   if (data.contentAvailability) lines.push(`Content Availability: ${data.contentAvailability}`);
   if (data.idealCustomer) lines.push(`Ideal Customer: ${data.idealCustomer}`);
-  if (data.referenceUrl) lines.push(`Reference Website: ${data.referenceUrl}`);
+  // referenceUrl intentionally excluded
   if (data.additionalNotes) lines.push(`Additional Notes: ${data.additionalNotes}`);
-  
   return lines.join("\n");
 }
 
-// Fallback prompts (used when secrets are not set)
-const FALLBACK_SYSTEM_PROMPT = `You are an expert website strategist and copywriter. You create detailed, actionable website plans based on business information provided by users.
+const FALLBACK_SYSTEM_PROMPT = `You are an expert Framer website strategist and conversion copywriter.
+You create specific, actionable website plans based on user-provided business info.
+Output MUST be Markdown. Be concrete, avoid generic filler.`;
 
-Your outputs should be in Markdown format with clear headings and sections.
-Use bold text for emphasis and bullet points for lists.
-Be specific and actionable, not generic.`;
+const FALLBACK_PREVIEW_PROMPT = `Create a PREVIEW version of a website plan.
+Return ONLY the following sections in Markdown:
 
-const FALLBACK_PREVIEW_PROMPT_TEMPLATE = `Based on the following business information, create a PREVIEW of a website plan.
-This preview should show approximately 30-50% of the full plan content.
+## Executive Summary
+2–4 sentences describing what the website should achieve for this business.
 
-Include these sections:
-1. **Summary** - Brief overview of the recommended approach
-2. **Recommended Structure** - Website type and key sections
-3. **Primary Goal & CTA** - Main conversion objective
+## Recommended Structure
+A concise outline (pages/sections) appropriate for Framer.
 
-End with: "Unlock the full plan to see complete copy suggestions, SEO recommendations, and implementation roadmap."
+## Key Conversion Notes
+3–6 bullet points with concrete conversion recommendations.
+
+## Reflection Question
+Ask ONE short question that helps choose the primary CTA direction.
 
 Business Information:
 {wizard_data}`;
 
-// Helper functions to get prompts with fallback + logging
-function getSystemPrompt(): string {
-  const envPrompt = Deno.env.get("AI_SYSTEM_PROMPT");
-  if (envPrompt && envPrompt.trim().length > 0) {
-    return envPrompt;
-  }
-  console.log(JSON.stringify({ 
-    fn: "generate-preview", 
-    ts: new Date().toISOString(), 
-    step: "prompt_fallback", 
-    status: "info", 
-    message: "AI_SYSTEM_PROMPT not set, using fallback" 
-  }));
+function getSystemPrompt(requestId: string): string {
+  const env = Deno.env.get("AI_SYSTEM_PROMPT");
+  if (env && env.trim().length > 0) return env;
+  log({
+    fn: FN,
+    request_id: requestId,
+    step: "fallback_system_prompt",
+    status: "info",
+    message: "Using fallback system prompt",
+  });
   return FALLBACK_SYSTEM_PROMPT;
 }
 
-function getPreviewPromptTemplate(): string {
-  const envPrompt = Deno.env.get("AI_PROMPT_OUTPUT_1");
-  if (envPrompt && envPrompt.trim().length > 0) {
-    return envPrompt;
-  }
-  console.log(JSON.stringify({ 
-    fn: "generate-preview", 
-    ts: new Date().toISOString(), 
-    step: "prompt_fallback", 
-    status: "info", 
-    message: "AI_PROMPT_OUTPUT_1 not set, using fallback" 
-  }));
-  return FALLBACK_PREVIEW_PROMPT_TEMPLATE;
-}
-
-async function generateWithOpenAI(systemPrompt: string, userPrompt: string): Promise<string> {
-  const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-  
-  if (!OPENAI_API_KEY) {
-    throw new Error("OpenAI API key not configured");
-  }
-
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "gpt-4.1-mini",
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      temperature: 0.7,
-      max_tokens: 2000,
-    }),
+function getPreviewTemplate(requestId: string): string {
+  const env = Deno.env.get("AI_PROMPT_OUTPUT_1");
+  if (env && env.trim().length > 0) return env;
+  log({
+    fn: FN,
+    request_id: requestId,
+    step: "fallback_preview_prompt",
+    status: "info",
+    message: "Using fallback preview prompt",
   });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`OpenAI API error: ${response.status} - ${errorText}`);
-  }
-
-  const data = await response.json();
-  return data.choices[0].message.content;
+  return FALLBACK_PREVIEW_PROMPT;
 }
 
-serve(async (req: Request): Promise<Response> => {
+Deno.serve(async (req: Request): Promise<Response> => {
+  const requestId = crypto.randomUUID();
   const startTime = Date.now();
 
-   const corsHeaders = getCorsHeaders(req);
-  const responseHeaders = {
-    ...corsHeaders,
-    "Content-Type": "application/json",
-  };
+  const cors = getCorsHeaders(req);
 
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders });
+    return new Response(null, { status: 204, headers: { ...cors, ...noStoreHeaders() } });
+  }
+
+  const headers: Record<string, string> = {
+    ...cors,
+    ...noStoreHeaders(),
+    "Content-Type": "application/json",
+    "x-request-id": requestId,
+    "x-build-tag": BUILD_TAG,
+  };
+
+  // Debug GET (no secrets, no DB)
+  if (req.method === "GET") {
+    return new Response(JSON.stringify({ ok: true, fn: FN, build: BUILD_TAG }), { status: 200, headers });
   }
 
   if (req.method !== "POST") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
-      status: 405,
-      headers: responseHeaders,
-    });
+    return new Response(JSON.stringify({ error: "Method not allowed", build: BUILD_TAG }), { status: 405, headers });
   }
 
   try {
-    const rawBody = await req.json();
-    
-    // Validate request body with Zod
-    const parseResult = requestBodySchema.safeParse(rawBody);
-    
-    if (!parseResult.success) {
-      log({ fn: "generate-preview", ts: new Date().toISOString(), step: "validation", status: "error", message: "Invalid request data", code: 400, duration_ms: Date.now() - startTime });
-      return new Response(
-        JSON.stringify({ error: "Invalid request data", details: parseResult.error.flatten() }),
-        { status: 400, headers: responseHeaders }
-      );
+    const body = await req.json().catch(() => ({}));
+    const leadId = (body.lead_id || "").trim();
+
+    if (!leadId || !uuidRegex.test(leadId)) {
+      log({ fn: FN, request_id: requestId, step: "validate", status: "error", message: "Invalid lead_id", code: 400 });
+      return new Response(JSON.stringify({ error: "Invalid lead ID format", build: BUILD_TAG }), {
+        status: 400,
+        headers,
+      });
     }
 
-    const body = parseResult.data;
-    const leadId = body.lead_id;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceKey) {
+      log({ fn: FN, request_id: requestId, lead_id: leadId, step: "env", status: "error", message: "Missing env" });
+      return new Response(JSON.stringify({ error: "Server misconfigured", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
+    }
 
-    // Initialize Supabase client with service role
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const admin = createClient(supabaseUrl, serviceKey);
 
-    log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "start", status: "info", message: "Processing generate-preview request" });
-
-    // 1. Upsert lead by lead_id (email = NULL initially, no verification)
-    const { error: leadError } = await supabase
+    // lead
+    const { data: lead, error: leadErr } = await admin
       .from("leads")
-      .upsert(
-        {
-          id: leadId,
-          email: null, // Email will be set when user submits it on /preview page
-          source: body.source || null,
-          utm_source: body.utm_source || null,
-          utm_medium: body.utm_medium || null,
-          utm_campaign: body.utm_campaign || null,
-          referrer: body.referrer || null,
-          stage: "wizard_submitted",
-          verified: false,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      );
+      .select("id, deleted_at")
+      .eq("id", leadId)
+      .maybeSingle();
 
-    if (leadError) {
-      log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "lead_upsert", status: "error", message: `Lead upsert failed: ${leadError.message}`, code: 500, duration_ms: Date.now() - startTime });
-      return new Response(
-        JSON.stringify({ error: "Failed to process request" }),
-        { status: 500, headers: responseHeaders }
-      );
+    if (leadErr || !lead || lead.deleted_at) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "fetch_lead",
+        status: "error",
+        message: "Lead not found/deleted",
+        code: 404,
+      });
+      return new Response(JSON.stringify({ error: "Lead not found", build: BUILD_TAG }), { status: 404, headers });
     }
 
-    log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "lead_upserted", status: "info", message: "Lead upserted successfully" });
+    // latest plan
+    const { data: plan, error: planErr } = await admin
+      .from("plans")
+      .select("id, submission_id")
+      .eq("lead_id", leadId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-    // 2. Upsert submission with wizard_data
-    // First check if submission exists for this lead
-    const { data: existingSubmission } = await supabase
+    if (planErr || !plan) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "fetch_plan",
+        status: "error",
+        message: "Plan not found",
+        code: 404,
+      });
+      return new Response(JSON.stringify({ error: "Plan not found", build: BUILD_TAG }), { status: 404, headers });
+    }
+
+    // wizard_data
+    const { data: submission, error: subErr } = await admin
       .from("submissions")
-      .select("id")
-      .eq("lead_id", leadId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .single();
+      .select("wizard_data")
+      .eq("id", plan.submission_id)
+      .maybeSingle();
 
-    let submissionId: string;
-
-    if (existingSubmission) {
-      // Update existing submission
-      const { error: updateSubError } = await supabase
-        .from("submissions")
-        .update({ wizard_data: body.wizard_data })
-        .eq("id", existingSubmission.id);
-
-      if (updateSubError) {
-        log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "submission_update", status: "error", message: `Submission update failed: ${updateSubError.message}`, code: 500, duration_ms: Date.now() - startTime });
-        return new Response(
-          JSON.stringify({ error: "Failed to process request" }),
-          { status: 500, headers: responseHeaders }
-        );
-      }
-      submissionId = existingSubmission.id;
-    } else {
-      // Create new submission
-      const { data: newSubmission, error: insertSubError } = await supabase
-        .from("submissions")
-        .insert({
-          lead_id: leadId,
-          wizard_data: body.wizard_data,
-        })
-        .select("id")
-        .single();
-
-      if (insertSubError || !newSubmission) {
-        log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "submission_insert", status: "error", message: `Submission insert failed: ${insertSubError?.message}`, code: 500, duration_ms: Date.now() - startTime });
-        return new Response(
-          JSON.stringify({ error: "Failed to process request" }),
-          { status: 500, headers: responseHeaders }
-        );
-      }
-      submissionId = newSubmission.id;
+    if (subErr || !submission) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "fetch_submission",
+        status: "error",
+        message: "Submission not found",
+        code: 404,
+      });
+      return new Response(JSON.stringify({ error: "Submission not found", build: BUILD_TAG }), {
+        status: 404,
+        headers,
+      });
     }
 
-    log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "submission_ready", status: "info", message: `Submission ID: ${submissionId}` });
+    const formatted = formatWizardData(submission.wizard_data as WizardData);
+    const systemPrompt = getSystemPrompt(requestId);
+    const userPrompt = getPreviewTemplate(requestId).replace("{wizard_data}", formatted);
 
-    // 3. Check if plan already exists and has preview_output (idempotency check)
-    const { data: existingPlan } = await supabase
-      .from("plans")
-      .select("id, preview_output")
-      .eq("lead_id", leadId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .single();
+    log({ fn: FN, request_id: requestId, lead_id: leadId, step: "openai_request", prompt_length: userPrompt.length });
 
-    // IDEMPOTENCY CHECK: If preview_output already has content (> 100 chars), return cached
-    if (existingPlan?.preview_output && existingPlan.preview_output.length > 100) {
-      log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "cached", status: "info", message: "Preview already exists, returning cached result", duration_ms: Date.now() - startTime });
-      return new Response(
-        JSON.stringify({ ok: true, lead_id: leadId, cached: true }),
-        { status: 200, headers: responseHeaders }
-      );
+    const openaiStart = Date.now();
+    const key = Deno.env.get("OPENAI_API_KEY");
+    if (!key) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "openai_key",
+        status: "error",
+        message: "Missing OPENAI_API_KEY",
+      });
+      return new Response(JSON.stringify({ error: "AI service not configured", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
     }
 
-    let planId: string;
-
-    if (existingPlan) {
-      // Update existing plan's submission_id
-      const { error: updatePlanError } = await supabase
-        .from("plans")
-        .update({ submission_id: submissionId, updated_at: new Date().toISOString() })
-        .eq("id", existingPlan.id);
-
-      if (updatePlanError) {
-        log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "plan_update", status: "error", message: `Plan update failed: ${updatePlanError.message}`, code: 500, duration_ms: Date.now() - startTime });
-        return new Response(
-          JSON.stringify({ error: "Failed to process request" }),
-          { status: 500, headers: responseHeaders }
-        );
-      }
-      planId = existingPlan.id;
-    } else {
-      // Create new plan
-      const { data: newPlan, error: insertPlanError } = await supabase
-        .from("plans")
-        .insert({
-          lead_id: leadId,
-          submission_id: submissionId,
-          prompt_version: "v1",
-        })
-        .select("id")
-        .single();
-
-      if (insertPlanError || !newPlan) {
-        log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "plan_insert", status: "error", message: `Plan insert failed: ${insertPlanError?.message}`, code: 500, duration_ms: Date.now() - startTime });
-        return new Response(
-          JSON.stringify({ error: "Failed to process request" }),
-          { status: 500, headers: responseHeaders }
-        );
-      }
-      planId = newPlan.id;
-    }
-
-    log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "plan_ready", status: "info", message: `Plan ID: ${planId}, generating preview with AI` });
-
-    // 4. Generate preview output with OpenAI
-    const wizardData = body.wizard_data as WizardData;
-    const formattedWizardData = formatWizardData(wizardData);
-    
-    const systemPrompt = getSystemPrompt();
-    const previewPromptTemplate = getPreviewPromptTemplate();
-    const previewPrompt = previewPromptTemplate.replace("{wizard_data}", formattedWizardData);
-    const previewOutput = await generateWithOpenAI(systemPrompt, previewPrompt);
-
-    // 5. Update plan with generated preview_output
-    const { error: finalUpdateError } = await supabase
-      .from("plans")
-      .update({
-        preview_output: previewOutput,
+    const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
         model: "gpt-4.1-mini",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", planId);
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: 0.7,
+        max_tokens: 2000,
+      }),
+    });
 
-    if (finalUpdateError) {
-      log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "plan_output_update", status: "error", message: `Failed to save preview output: ${finalUpdateError.message}`, code: 500, duration_ms: Date.now() - startTime });
-      return new Response(
-        JSON.stringify({ error: "Failed to save generated preview" }),
-        { status: 500, headers: responseHeaders }
-      );
+    const raw = await aiRes.text();
+    if (!aiRes.ok) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "openai_error",
+        status: "error",
+        message: `OpenAI ${aiRes.status}`,
+        code: 500,
+        duration_ms: Date.now() - openaiStart,
+      });
+      return new Response(JSON.stringify({ error: "AI generation failed", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
     }
 
-    log({ fn: "generate-preview", ts: new Date().toISOString(), lead_id: leadId, step: "complete", status: "info", message: "Preview generated successfully", duration_ms: Date.now() - startTime });
+    let content = "";
+    try {
+      content = JSON.parse(raw).choices?.[0]?.message?.content || "";
+    } catch (e) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "openai_parse",
+        status: "error",
+        message: String(e),
+        code: 500,
+      });
+      return new Response(JSON.stringify({ error: "AI response parse failed", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
+    }
+
+    log({
+      fn: FN,
+      request_id: requestId,
+      lead_id: leadId,
+      step: "openai_response",
+      response_length: content.length,
+      duration_ms: Date.now() - openaiStart,
+    });
+
+    // overwrite DB
+    const { error: updErr } = await admin
+      .from("plans")
+      .update({ preview_output: content, updated_at: new Date().toISOString() })
+      .eq("id", plan.id);
+
+    if (updErr) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        lead_id: leadId,
+        step: "update_plan",
+        status: "error",
+        message: "Failed to save preview",
+        code: 500,
+      });
+      return new Response(JSON.stringify({ error: "Failed to save preview", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
+    }
+
+    log({
+      fn: FN,
+      request_id: requestId,
+      lead_id: leadId,
+      step: "complete",
+      status: "info",
+      message: "Preview generated",
+      duration_ms: Date.now() - startTime,
+    });
 
     return new Response(
-      JSON.stringify({ ok: true, lead_id: leadId, cached: false }),
-      { status: 200, headers: responseHeaders }
+      JSON.stringify({
+        success: true,
+        build: BUILD_TAG,
+        mode: "preview",
+        request_id: requestId,
+        plan_id: plan.id,
+        preview_output: content,
+      }),
+      { status: 200, headers },
     );
-
-  } catch (error) {
-    log({ fn: "generate-preview", ts: new Date().toISOString(), step: "unhandled", status: "error", message: String(error), code: 500, duration_ms: Date.now() - startTime });
-    return new Response(
-      JSON.stringify({ error: "Internal server error" }),
-      { status: 500, headers: responseHeaders }
-    );
+  } catch (e) {
+    log({ fn: FN, request_id: requestId, step: "unhandled", status: "error", message: String(e), code: 500 });
+    return new Response(JSON.stringify({ error: "Internal server error", build: BUILD_TAG }), { status: 500, headers });
   }
 });
