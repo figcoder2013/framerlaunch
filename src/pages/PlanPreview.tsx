@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Check, Loader2, Mail } from "lucide-react";
+import { Check, Loader2, Mail, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 type SubmissionState = "idle" | "loading" | "success" | "error" | "email_exists" | "verification_pending";
@@ -23,10 +23,26 @@ interface ErrorData {
   };
 }
 
+type PreviewDebug = {
+  fe_build_tag: string;
+  fe_build_version: string;
+  endpoint: string;
+  ts: string;
+  lead_id: string | null;
+  be_build_tag?: string;
+  be_request_id?: string;
+  http_status?: number;
+  ok?: boolean;
+  preview_len?: number;
+  error?: string | null;
+};
+
 const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
 
-// 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
-const BUILD_TAG = "FL-PREVIEW-V3-DIRECT-2026-02-14-01";
+// 👇 Frontend build identifiers (cache-busting + visibility)
+const FE_BUILD_TAG = "FL-PREVIEW-CANONICAL-2026-02-14-01";
+// Keep FE_BUILD_VERSION stable per deploy; change when you publish a new FE build
+const FE_BUILD_VERSION = FE_BUILD_TAG;
 
 const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   if (!error) return null;
@@ -124,6 +140,15 @@ const PlanPreview = () => {
   const [previewLoading, setPreviewLoading] = useState(true);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
+  const [previewDebug, setPreviewDebug] = useState<PreviewDebug>({
+    fe_build_tag: FE_BUILD_TAG,
+    fe_build_version: FE_BUILD_VERSION,
+    endpoint: "generate-preview",
+    ts: new Date().toISOString(),
+    lead_id: leadIdFromUrl,
+    error: null,
+  });
+
   const supabaseBaseUrl = useMemo(() => {
     return (import.meta.env.VITE_SUPABASE_URL as string | undefined) || FALLBACK_SUPABASE_URL;
   }, []);
@@ -138,74 +163,153 @@ const PlanPreview = () => {
     }
   }, [verifyError]);
 
-  // ✅ Generate preview ONCE per lead, and render DIRECTLY from response
+  const runGeneratePreview = async (leadId: string) => {
+    setPreviewLoading(true);
+    setPreviewError(null);
+    setPreviewContent(null);
+
+    const endpoint = "generate-preview";
+    const url = `${supabaseBaseUrl}/functions/v1/${endpoint}?v=${encodeURIComponent(FE_BUILD_VERSION)}&_ts=${Date.now()}`;
+
+    const dbgBase: PreviewDebug = {
+      fe_build_tag: FE_BUILD_TAG,
+      fe_build_version: FE_BUILD_VERSION,
+      endpoint,
+      ts: new Date().toISOString(),
+      lead_id: leadId,
+      error: null,
+    };
+
+    try {
+      console.log("[Preview] FE_BUILD_TAG:", FE_BUILD_TAG);
+      console.log("[Preview] Calling", endpoint, "for lead:", leadId);
+      console.log("[Preview] URL:", url);
+
+      const res = await fetch(url, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "Cache-Control": "no-cache",
+          Pragma: "no-cache",
+        },
+        body: JSON.stringify({ lead_id: leadId }),
+      });
+
+      const beBuildTag = res.headers.get("x-build-tag") || undefined;
+      const beRequestId = res.headers.get("x-request-id") || undefined;
+
+      const text = await res.text();
+
+      if (!res.ok) {
+        console.error("[Preview] generate-preview failed:", res.status, text);
+
+        setPreviewDebug({
+          ...dbgBase,
+          be_build_tag: beBuildTag,
+          be_request_id: beRequestId,
+          http_status: res.status,
+          ok: false,
+          preview_len: 0,
+          error: `HTTP ${res.status}`,
+        });
+
+        // If legacy endpoints are still being called somewhere, they will return 410.
+        if (res.status === 410) {
+          setPreviewError("A deprecated preview endpoint was called (stale bundle). Please hard refresh (Ctrl+F5).");
+        } else {
+          setPreviewError("Failed to generate preview.");
+        }
+
+        setPreviewLoading(false);
+        return;
+      }
+
+      let data: any = null;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        console.error("[Preview] Could not parse JSON response:", text);
+
+        setPreviewDebug({
+          ...dbgBase,
+          be_build_tag: beBuildTag,
+          be_request_id: beRequestId,
+          http_status: res.status,
+          ok: false,
+          preview_len: 0,
+          error: "Invalid JSON",
+        });
+
+        setPreviewError("Invalid server response.");
+        setPreviewLoading(false);
+        return;
+      }
+
+      const output = typeof data?.preview_output === "string" ? data.preview_output : "";
+      const outLen = output.length;
+
+      if (!output || outLen < 50) {
+        console.error("[Preview] Missing preview_output in response:", data);
+
+        setPreviewDebug({
+          ...dbgBase,
+          be_build_tag: beBuildTag,
+          be_request_id: beRequestId,
+          http_status: res.status,
+          ok: true,
+          preview_len: outLen,
+          error: "Missing preview_output",
+        });
+
+        setPreviewError("Preview content missing.");
+        setPreviewLoading(false);
+        return;
+      }
+
+      setPreviewDebug({
+        ...dbgBase,
+        be_build_tag: beBuildTag || data?.build,
+        be_request_id: beRequestId || data?.request_id,
+        http_status: res.status,
+        ok: true,
+        preview_len: outLen,
+        error: null,
+      });
+
+      setPreviewContent(output);
+      setPreviewLoading(false);
+    } catch (err) {
+      console.error("[Preview] Unexpected error:", err);
+
+      setPreviewDebug({
+        ...dbgBase,
+        ok: false,
+        error: "Network/Runtime error",
+      });
+
+      setPreviewError("Unexpected error during preview generation.");
+      setPreviewLoading(false);
+    }
+  };
+
+  // ✅ Canonical direct-render preview: ONE POST, no polling, no localStorage guard
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) {
       setPreviewLoading(false);
       setPreviewError("Missing lead ID.");
+      setPreviewDebug((d) => ({
+        ...d,
+        lead_id: null,
+        error: "Missing lead ID",
+      }));
       return;
     }
 
-    const alreadyStarted = localStorage.getItem("preview_generation_started");
-    if (alreadyStarted === leadId) return;
-
-    const run = async () => {
-      setPreviewLoading(true);
-      setPreviewError(null);
-      setPreviewContent(null);
-
-      try {
-        console.log("[Preview] BUILD:", BUILD_TAG);
-        console.log("[Preview] Calling generate-preview-v3 for lead:", leadId);
-
-        localStorage.setItem("preview_generation_started", leadId);
-
-        const res = await fetch(`${supabaseBaseUrl}/functions/v1/generate-preview-v3`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({ lead_id: leadId }),
-        });
-
-        const text = await res.text();
-        if (!res.ok) {
-          console.error("[Preview] generate-preview-v3 failed:", res.status, text);
-          setPreviewError("Failed to generate preview.");
-          setPreviewLoading(false);
-          return;
-        }
-
-        let data: any = null;
-        try {
-          data = JSON.parse(text);
-        } catch {
-          console.error("[Preview] Could not parse JSON response:", text);
-          setPreviewError("Invalid server response.");
-          setPreviewLoading(false);
-          return;
-        }
-
-        const output = typeof data?.preview_output === "string" ? data.preview_output : "";
-        if (!output || output.length < 50) {
-          console.error("[Preview] Missing preview_output in response:", data);
-          setPreviewError("Preview content missing.");
-          setPreviewLoading(false);
-          return;
-        }
-
-        setPreviewContent(output);
-        setPreviewLoading(false);
-      } catch (err) {
-        console.error("[Preview] Unexpected error:", err);
-        setPreviewError("Unexpected error during preview generation.");
-        setPreviewLoading(false);
-      }
-    };
-
-    run();
+    runGeneratePreview(leadId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leadIdFromUrl, supabaseBaseUrl]);
 
   useEffect(() => {
@@ -408,8 +512,23 @@ const PlanPreview = () => {
       <div className="h-full w-full max-w-3xl mx-auto px-6 pt-12 md:pt-16">
         <p className="text-xs uppercase tracking-wider text-form-muted mb-2">Website plan preview</p>
 
-        {/* ✅ BUILD TAG */}
-        <p className="text-[10px] text-form-muted mb-6 font-mono">{BUILD_TAG}</p>
+        {/* ✅ FE BUILD TAG */}
+        <p className="text-[10px] text-form-muted mb-2 font-mono">{FE_BUILD_TAG}</p>
+
+        {/* ✅ Debug overlay (dev-friendly, always visible but tiny) */}
+        <div className="mb-6 rounded-lg border border-form-border bg-white/50 px-3 py-2">
+          <div className="text-[10px] font-mono text-form-muted leading-relaxed">
+            <div>fe_build_version: {previewDebug.fe_build_version}</div>
+            <div>endpoint: {previewDebug.endpoint}</div>
+            <div>lead: {previewDebug.lead_id || "—"}</div>
+            <div>be_build: {previewDebug.be_build_tag || "—"}</div>
+            <div>request_id: {previewDebug.be_request_id || "—"}</div>
+            <div>http: {typeof previewDebug.http_status === "number" ? previewDebug.http_status : "—"}</div>
+            <div>preview_len: {typeof previewDebug.preview_len === "number" ? previewDebug.preview_len : "—"}</div>
+            <div>ts: {previewDebug.ts}</div>
+            {previewDebug.error ? <div className="text-destructive">error: {previewDebug.error}</div> : null}
+          </div>
+        </div>
 
         <div className="prose prose-sm max-w-none">
           {previewLoading ? (
@@ -419,8 +538,24 @@ const PlanPreview = () => {
             </div>
           ) : previewError ? (
             <div className="text-form-muted">
-              <p className="mb-2">{previewError}</p>
-              <p className="text-sm">Please refresh this page.</p>
+              <p className="mb-3">{previewError}</p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    if (!leadIdFromUrl) return;
+                    runGeneratePreview(leadIdFromUrl);
+                  }}
+                  className="gap-2"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Retry
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => window.location.reload()} className="gap-2">
+                  Hard refresh
+                </Button>
+              </div>
             </div>
           ) : contentReady ? (
             renderPreviewContent(previewContent!)
