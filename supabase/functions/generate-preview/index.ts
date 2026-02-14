@@ -2,9 +2,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { z } from "https://esm.sh/zod@3.22.4";
 
 const FN = "generate-preview";
-const BUILD_TAG = "generate-preview@2.0.0";
+// 🔥 bump build tag so we can PROVE live deploy
+const BUILD_TAG = "generate-preview@2.0.1-2026-02-14";
 
-// Allowed origins for CORS
 const ALLOWED_ORIGINS = [
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
@@ -53,7 +53,6 @@ function log(entry: LogEntry): void {
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Wizard schema (optional now)
 const wizardDataSchema = z.object({
   name: z.string().min(1).max(200),
   projectType: z.enum(["new", "redesign"]),
@@ -70,7 +69,6 @@ const wizardDataSchema = z.object({
 
 const requestBodySchema = z.object({
   lead_id: z.string().regex(uuidRegex, "Invalid UUID format"),
-  // IMPORTANT: wizard_data is now OPTIONAL to support lead_id-only mode
   wizard_data: wizardDataSchema.optional(),
   source: z.string().max(100).optional(),
   utm_source: z.string().max(100).optional(),
@@ -111,13 +109,11 @@ function formatWizardData(data: WizardData): string {
   if (data.otherFeatures) lines.push(`Additional Features: ${data.otherFeatures}`);
   if (data.contentAvailability) lines.push(`Content Availability: ${data.contentAvailability}`);
   if (data.idealCustomer) lines.push(`Ideal Customer: ${data.idealCustomer}`);
-  // referenceUrl intentionally excluded from AI in your locked spec (keep excluded)
   if (data.additionalNotes) lines.push(`Additional Notes: ${data.additionalNotes}`);
 
   return lines.join("\n");
 }
 
-// Fallback prompts
 const FALLBACK_SYSTEM_PROMPT = `You are an expert Framer website strategist and conversion copywriter.
 You create specific, actionable website plans based on user-provided business info.
 Output MUST be Markdown. Be concrete, avoid generic filler.`;
@@ -175,10 +171,7 @@ async function generateWithOpenAI(
   userPrompt: string,
 ): Promise<string> {
   const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-
-  if (!OPENAI_API_KEY) {
-    throw new Error("Missing OPENAI_API_KEY");
-  }
+  if (!OPENAI_API_KEY) throw new Error("Missing OPENAI_API_KEY");
 
   log({
     fn: FN,
@@ -277,9 +270,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
     "x-build-tag": BUILD_TAG,
   };
 
-  // Debug GET (safe)
+  // ✅ Debug GET (safe) — proves deployment + headers
   if (req.method === "GET") {
-    return new Response(JSON.stringify({ ok: true, fn: FN, build: BUILD_TAG }), { status: 200, headers });
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        fn: FN,
+        build: BUILD_TAG,
+        request_id: requestId,
+        ts: new Date().toISOString(),
+      }),
+      { status: 200, headers },
+    );
   }
 
   if (req.method !== "POST") {
@@ -340,15 +342,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // MODE decision
     const hasWizardData = !!body.wizard_data;
 
-    // If wizard_data is NOT provided, we do pure read-from-DB mode (canonical)
     let wizardData: WizardData | null = null;
     let planId: string | null = null;
 
     if (!hasWizardData) {
-      // lead must exist and not be deleted
       const { data: lead, error: leadErr } = await admin
         .from("leads")
         .select("id, deleted_at")
@@ -372,7 +371,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
         });
       }
 
-      // latest plan for lead
       const { data: plan, error: planErr } = await admin
         .from("plans")
         .select("id, submission_id, preview_output")
@@ -400,7 +398,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
       planId = plan.id;
 
-      // Cached return MUST include preview_output
       if (typeof plan.preview_output === "string" && plan.preview_output.length > 100) {
         log({
           fn: FN,
@@ -427,7 +424,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
         );
       }
 
-      // fetch submission wizard_data
       const { data: submission, error: subErr } = await admin
         .from("submissions")
         .select("wizard_data")
@@ -453,10 +449,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
       wizardData = submission.wizard_data as WizardData;
     } else {
-      // Legacy mode: accept wizard_data, keep your old behaviour but RETURN preview_output
       wizardData = body.wizard_data as WizardData;
 
-      // Ensure lead row exists (safe upsert)
       const { error: leadError } = await admin.from("leads").upsert(
         {
           id: leadId,
@@ -486,14 +480,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         });
         return new Response(
           JSON.stringify({ error: "Failed to process request", build: BUILD_TAG, request_id: requestId }),
-          {
-            status: 500,
-            headers,
-          },
+          { status: 500, headers },
         );
       }
 
-      // Submission: latest by lead, update or insert
       const { data: existingSubmission } = await admin
         .from("submissions")
         .select("id")
@@ -523,10 +513,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           });
           return new Response(
             JSON.stringify({ error: "Failed to process request", build: BUILD_TAG, request_id: requestId }),
-            {
-              status: 500,
-              headers,
-            },
+            { status: 500, headers },
           );
         }
         submissionId = existingSubmission.id;
@@ -550,16 +537,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
           });
           return new Response(
             JSON.stringify({ error: "Failed to process request", build: BUILD_TAG, request_id: requestId }),
-            {
-              status: 500,
-              headers,
-            },
+            { status: 500, headers },
           );
         }
         submissionId = newSubmission.id;
       }
 
-      // Plan: latest by lead, update or insert
       const { data: existingPlan } = await admin
         .from("plans")
         .select("id, preview_output")
@@ -570,7 +553,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
       if (existingPlan?.id) {
         planId = existingPlan.id;
-        // cached return must include preview_output
+
         if (typeof existingPlan.preview_output === "string" && existingPlan.preview_output.length > 100) {
           return new Response(
             JSON.stringify({
@@ -604,10 +587,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           });
           return new Response(
             JSON.stringify({ error: "Failed to process request", build: BUILD_TAG, request_id: requestId }),
-            {
-              status: 500,
-              headers,
-            },
+            { status: 500, headers },
           );
         }
       } else {
@@ -630,24 +610,19 @@ Deno.serve(async (req: Request): Promise<Response> => {
           });
           return new Response(
             JSON.stringify({ error: "Failed to process request", build: BUILD_TAG, request_id: requestId }),
-            {
-              status: 500,
-              headers,
-            },
+            { status: 500, headers },
           );
         }
         planId = newPlan.id;
       }
     }
 
-    // Generate preview
     const formatted = formatWizardData(wizardData || {});
     const systemPrompt = getSystemPrompt(requestId);
     const userPrompt = getPreviewTemplate(requestId).replace("{wizard_data}", formatted);
 
     const previewOutput = await generateWithOpenAI(requestId, leadId, systemPrompt, userPrompt);
 
-    // Save to DB if we have planId
     if (planId) {
       const { error: saveErr } = await admin
         .from("plans")
@@ -667,10 +642,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         });
         return new Response(
           JSON.stringify({ error: "Failed to save preview", build: BUILD_TAG, request_id: requestId }),
-          {
-            status: 500,
-            headers,
-          },
+          { status: 500, headers },
         );
       }
     }
