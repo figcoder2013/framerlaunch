@@ -2,9 +2,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { z } from "https://esm.sh/zod@3.22.4";
 
 const FN = "generate-preview";
-// 🔥 bump build tag so we can PROVE live deploy
-const BUILD_TAG = "generate-preview@2.0.1-2026-02-14";
+const BUILD_TAG = "generate-preview@2.1.0";
 
+// Allowed origins for CORS
 const ALLOWED_ORIGINS = [
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
@@ -45,6 +45,7 @@ interface LogEntry {
   duration_ms?: number;
   prompt_length?: number;
   response_length?: number;
+  details?: Record<string, unknown>;
 }
 
 function log(entry: LogEntry): void {
@@ -70,6 +71,9 @@ const wizardDataSchema = z.object({
 const requestBodySchema = z.object({
   lead_id: z.string().regex(uuidRegex, "Invalid UUID format"),
   wizard_data: wizardDataSchema.optional(),
+  // ✅ NEW: allow bypass cache for debugging
+  force: z.boolean().optional().default(false),
+
   source: z.string().max(100).optional(),
   utm_source: z.string().max(100).optional(),
   utm_medium: z.string().max(100).optional(),
@@ -109,6 +113,7 @@ function formatWizardData(data: WizardData): string {
   if (data.otherFeatures) lines.push(`Additional Features: ${data.otherFeatures}`);
   if (data.contentAvailability) lines.push(`Content Availability: ${data.contentAvailability}`);
   if (data.idealCustomer) lines.push(`Ideal Customer: ${data.idealCustomer}`);
+  // referenceUrl intentionally excluded
   if (data.additionalNotes) lines.push(`Additional Notes: ${data.additionalNotes}`);
 
   return lines.join("\n");
@@ -122,13 +127,15 @@ const FALLBACK_PREVIEW_PROMPT = `Create a PREVIEW version of a website plan.
 Return ONLY the following sections in Markdown:
 
 ## Executive Summary
-2–4 sentences describing what the website should achieve for this business.
+(1) Mention the business name explicitly.
+(2) Include 2 specific details from the Business Description / Additional Notes.
 
 ## Recommended Structure
-A concise outline (pages/sections) appropriate for Framer.
+List the exact sections for the chosen website structure (landing vs multi-page).
+Include any selected features explicitly (e.g., Google Maps).
 
 ## Key Conversion Notes
-3–6 bullet points with concrete conversion recommendations.
+3–6 bullets. Each bullet must reference something specific from the business info.
 
 ## Reflection Question
 Ask ONE short question that helps choose the primary CTA direction.
@@ -270,18 +277,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     "x-build-tag": BUILD_TAG,
   };
 
-  // ✅ Debug GET (safe) — proves deployment + headers
   if (req.method === "GET") {
-    return new Response(
-      JSON.stringify({
-        ok: true,
-        fn: FN,
-        build: BUILD_TAG,
-        request_id: requestId,
-        ts: new Date().toISOString(),
-      }),
-      { status: 200, headers },
-    );
+    return new Response(JSON.stringify({ ok: true, fn: FN, build: BUILD_TAG }), { status: 200, headers });
   }
 
   if (req.method !== "POST") {
@@ -320,6 +317,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const body = parseResult.data;
     const leadId = body.lead_id;
+    const force = body.force === true;
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -373,23 +371,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
       const { data: plan, error: planErr } = await admin
         .from("plans")
-        .select("id, submission_id, preview_output")
+        .select("id, submission_id, preview_output, updated_at")
         .eq("lead_id", leadId)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
 
       if (planErr || !plan) {
-        log({
-          fn: FN,
-          request_id: requestId,
-          ts: new Date().toISOString(),
-          lead_id: leadId,
-          step: "fetch_plan",
-          status: "error",
-          message: "Plan not found",
-          code: 404,
-        });
         return new Response(JSON.stringify({ error: "Plan not found", build: BUILD_TAG, request_id: requestId }), {
           status: 404,
           headers,
@@ -398,7 +386,37 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
       planId = plan.id;
 
-      if (typeof plan.preview_output === "string" && plan.preview_output.length > 100) {
+      const { data: submission, error: subErr } = await admin
+        .from("submissions")
+        .select("wizard_data, updated_at")
+        .eq("id", plan.submission_id)
+        .maybeSingle();
+
+      if (subErr || !submission) {
+        return new Response(
+          JSON.stringify({ error: "Submission not found", build: BUILD_TAG, request_id: requestId }),
+          { status: 404, headers },
+        );
+      }
+
+      const planUpdated = plan.updated_at ? new Date(plan.updated_at).getTime() : 0;
+      const subUpdated = submission.updated_at ? new Date(submission.updated_at).getTime() : 0;
+
+      const hasCache = typeof plan.preview_output === "string" && plan.preview_output.length > 100;
+      const cacheFresh = planUpdated >= subUpdated;
+
+      log({
+        fn: FN,
+        request_id: requestId,
+        ts: new Date().toISOString(),
+        lead_id: leadId,
+        step: "cache_decision",
+        status: "info",
+        message: "Cache evaluation",
+        details: { force, hasCache, cacheFresh, planUpdated, subUpdated },
+      });
+
+      if (!force && hasCache && cacheFresh) {
         log({
           fn: FN,
           request_id: requestId,
@@ -424,197 +442,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         );
       }
 
-      const { data: submission, error: subErr } = await admin
-        .from("submissions")
-        .select("wizard_data")
-        .eq("id", plan.submission_id)
-        .maybeSingle();
-
-      if (subErr || !submission) {
-        log({
-          fn: FN,
-          request_id: requestId,
-          ts: new Date().toISOString(),
-          lead_id: leadId,
-          step: "fetch_submission",
-          status: "error",
-          message: "Submission not found",
-          code: 404,
-        });
-        return new Response(
-          JSON.stringify({ error: "Submission not found", build: BUILD_TAG, request_id: requestId }),
-          { status: 404, headers },
-        );
-      }
-
       wizardData = submission.wizard_data as WizardData;
     } else {
+      // legacy path: if wizard_data is provided, we ALWAYS regenerate (skip cache)
       wizardData = body.wizard_data as WizardData;
-
-      const { error: leadError } = await admin.from("leads").upsert(
-        {
-          id: leadId,
-          email: null,
-          source: body.source || null,
-          utm_source: body.utm_source || null,
-          utm_medium: body.utm_medium || null,
-          utm_campaign: body.utm_campaign || null,
-          referrer: body.referrer || null,
-          stage: "wizard_submitted",
-          verified: false,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" },
-      );
-
-      if (leadError) {
-        log({
-          fn: FN,
-          request_id: requestId,
-          ts: new Date().toISOString(),
-          lead_id: leadId,
-          step: "lead_upsert",
-          status: "error",
-          message: `Lead upsert failed: ${leadError.message}`,
-          code: 500,
-        });
-        return new Response(
-          JSON.stringify({ error: "Failed to process request", build: BUILD_TAG, request_id: requestId }),
-          { status: 500, headers },
-        );
-      }
-
-      const { data: existingSubmission } = await admin
-        .from("submissions")
-        .select("id")
-        .eq("lead_id", leadId)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      let submissionId: string;
-
-      if (existingSubmission?.id) {
-        const { error: updateSubError } = await admin
-          .from("submissions")
-          .update({ wizard_data: wizardData })
-          .eq("id", existingSubmission.id);
-
-        if (updateSubError) {
-          log({
-            fn: FN,
-            request_id: requestId,
-            ts: new Date().toISOString(),
-            lead_id: leadId,
-            step: "submission_update",
-            status: "error",
-            message: `Submission update failed: ${updateSubError.message}`,
-            code: 500,
-          });
-          return new Response(
-            JSON.stringify({ error: "Failed to process request", build: BUILD_TAG, request_id: requestId }),
-            { status: 500, headers },
-          );
-        }
-        submissionId = existingSubmission.id;
-      } else {
-        const { data: newSubmission, error: insertSubError } = await admin
-          .from("submissions")
-          .insert({ lead_id: leadId, wizard_data: wizardData })
-          .select("id")
-          .single();
-
-        if (insertSubError || !newSubmission) {
-          log({
-            fn: FN,
-            request_id: requestId,
-            ts: new Date().toISOString(),
-            lead_id: leadId,
-            step: "submission_insert",
-            status: "error",
-            message: `Submission insert failed: ${insertSubError?.message}`,
-            code: 500,
-          });
-          return new Response(
-            JSON.stringify({ error: "Failed to process request", build: BUILD_TAG, request_id: requestId }),
-            { status: 500, headers },
-          );
-        }
-        submissionId = newSubmission.id;
-      }
-
-      const { data: existingPlan } = await admin
-        .from("plans")
-        .select("id, preview_output")
-        .eq("lead_id", leadId)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (existingPlan?.id) {
-        planId = existingPlan.id;
-
-        if (typeof existingPlan.preview_output === "string" && existingPlan.preview_output.length > 100) {
-          return new Response(
-            JSON.stringify({
-              success: true,
-              cached: true,
-              build: BUILD_TAG,
-              request_id: requestId,
-              mode: "preview",
-              plan_id: planId,
-              preview_output: existingPlan.preview_output,
-            }),
-            { status: 200, headers },
-          );
-        }
-
-        const { error: updatePlanError } = await admin
-          .from("plans")
-          .update({ submission_id: submissionId, updated_at: new Date().toISOString() })
-          .eq("id", planId);
-
-        if (updatePlanError) {
-          log({
-            fn: FN,
-            request_id: requestId,
-            ts: new Date().toISOString(),
-            lead_id: leadId,
-            step: "plan_update",
-            status: "error",
-            message: `Plan update failed: ${updatePlanError.message}`,
-            code: 500,
-          });
-          return new Response(
-            JSON.stringify({ error: "Failed to process request", build: BUILD_TAG, request_id: requestId }),
-            { status: 500, headers },
-          );
-        }
-      } else {
-        const { data: newPlan, error: insertPlanError } = await admin
-          .from("plans")
-          .insert({ lead_id: leadId, submission_id: submissionId, prompt_version: "v1" })
-          .select("id")
-          .single();
-
-        if (insertPlanError || !newPlan) {
-          log({
-            fn: FN,
-            request_id: requestId,
-            ts: new Date().toISOString(),
-            lead_id: leadId,
-            step: "plan_insert",
-            status: "error",
-            message: `Plan insert failed: ${insertPlanError?.message}`,
-            code: 500,
-          });
-          return new Response(
-            JSON.stringify({ error: "Failed to process request", build: BUILD_TAG, request_id: requestId }),
-            { status: 500, headers },
-          );
-        }
-        planId = newPlan.id;
-      }
     }
 
     const formatted = formatWizardData(wizardData || {});
@@ -630,16 +461,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
         .eq("id", planId);
 
       if (saveErr) {
-        log({
-          fn: FN,
-          request_id: requestId,
-          ts: new Date().toISOString(),
-          lead_id: leadId,
-          step: "save_preview",
-          status: "error",
-          message: `Failed to save preview: ${saveErr.message}`,
-          code: 500,
-        });
         return new Response(
           JSON.stringify({ error: "Failed to save preview", build: BUILD_TAG, request_id: requestId }),
           { status: 500, headers },
