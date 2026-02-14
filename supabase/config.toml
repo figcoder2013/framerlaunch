@@ -36,6 +36,21 @@ verify_jwt = false
 [functions.get-preview]
 verify_jwt = false
 
+[functions.get-preview-v2]
+verify_jwt = false
+
+[functions.generate-preview]
+verify_jwt = false
+
+[functions.generate-preview-v2]
+verify_jwt = false
+
+[functions.generate-preview-v3]
+verify_jwt = false
+
+[functions.generate-plan-v2]
+verify_jwt = false
+
 [functions.admin-delete-lead]
 verify_jwt = false
 
@@ -43,13 +58,4 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.admin-restore-lead]
-verify_jwt = false
-
-[functions.generate-preview]
-verify_jwt = false
-
-[functions.get-preview-v2]
-verify_jwt = false
-
-[functions.generate-plan-v2]
 verify_jwt = false
