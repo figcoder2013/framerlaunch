@@ -3,7 +3,7 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 
-const BUILD_TAG = "FL-RESEND-VERIFICATION-2026-02-15-MULTILEAD-01";
+const BUILD_TAG = "FL-RESEND-VERIFICATION-2026-02-15-MULTILEAD-02";
 
 interface ErrorDetails {
   provider_status?: number;
@@ -25,6 +25,7 @@ interface SuccessResponseBody {
   ok: true;
   request_id: string;
   lead_id: string;
+  provider_message_id?: string | null;
 }
 
 const ALLOWED_ORIGINS = [
@@ -96,8 +97,17 @@ function jsonError(
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-function jsonOk(requestId: string, { lead_id }: { lead_id: string }, headers: Record<string, string>): Response {
-  const body: SuccessResponseBody = { ok: true, request_id: requestId, lead_id };
+function jsonOk(
+  requestId: string,
+  { lead_id, provider_message_id }: { lead_id: string; provider_message_id?: string | null },
+  headers: Record<string, string>,
+): Response {
+  const body: SuccessResponseBody = {
+    ok: true,
+    request_id: requestId,
+    lead_id,
+    provider_message_id: provider_message_id ?? null,
+  };
   return new Response(JSON.stringify(body), { status: 200, headers });
 }
 
@@ -241,7 +251,6 @@ serve(async (req: Request): Promise<Response> => {
     let leadId: string | null = parsed.data.lead_id ?? null;
     let normalizedEmail: string | null = parsed.data.email ? parsed.data.email.trim().toLowerCase() : null;
 
-    // Preferred: resend for the specific lead
     if (leadId) {
       const { data: leadRow, error } = await supabase
         .from("leads")
@@ -276,7 +285,6 @@ serve(async (req: Request): Promise<Response> => {
         );
       }
     } else {
-      // Legacy fallback: choose the newest non-deleted lead for that email
       const email = normalizedEmail!;
       const { data: lead, error: lookupError } = await supabase
         .from("leads")
@@ -307,7 +315,6 @@ serve(async (req: Request): Promise<Response> => {
       leadId = lead.id;
     }
 
-    // Rate limit (3 per 60 min per lead)
     const rateLimit = await checkRateLimit(supabase, {
       action: "resend_verification",
       leadId: leadId!,
@@ -353,7 +360,6 @@ serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    // ✅ IMPORTANT: Use SAME link pattern as request-verification
     const verificationLink = `${rawAppUrl}/plan?lead=${encodeURIComponent(leadId!)}&token=${encodeURIComponent(rawToken)}`;
 
     const emailHtml = `
@@ -425,7 +431,7 @@ serve(async (req: Request): Promise<Response> => {
       provider_message_id: providerMessageId,
     });
 
-    return jsonOk(request_id, { lead_id: leadId! }, responseHeaders);
+    return jsonOk(request_id, { lead_id: leadId!, provider_message_id: providerMessageId || null }, responseHeaders);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
     log({
