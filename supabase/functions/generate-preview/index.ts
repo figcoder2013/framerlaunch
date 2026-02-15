@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { z } from "https://esm.sh/zod@3.22.4";
 
 const FN = "generate-preview";
-const BUILD_TAG = "generate-preview@2.1.0-force";
+const BUILD_TAG = "generate-preview@2.1.1-injection-failsafe";
 
 // Allowed origins for CORS
 const ALLOWED_ORIGINS = [
@@ -682,9 +682,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const systemPrompt = getSystemPrompt(requestId);
 
-    // ✅ Hardened placeholder injection (covers common variants)
     const template = getPreviewTemplate(requestId);
 
+    // ✅ Try common placeholders first
     let userPrompt = template
       .replaceAll("{wizard_data}", formatted)
       .replaceAll("{{wizard_data}}", formatted)
@@ -693,8 +693,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .replaceAll("{ wizard_data }", formatted)
       .replaceAll("{{ wizard_data }}", formatted);
 
-    // 🔍 Injection verification warning (does not break flow)
-    if (formatted.length > 0 && !userPrompt.includes(formatted.substring(0, 20))) {
+    // ✅ Fail-safe: if injection didn't happen, append wizard data anyway
+    const injectionLooksSuccessful = formatted.length > 0 && userPrompt.includes(formatted.substring(0, 20));
+
+    if (!injectionLooksSuccessful) {
       log({
         fn: FN,
         request_id: requestId,
@@ -702,9 +704,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
         lead_id: leadId,
         step: "wizard_injection_warning",
         status: "error",
-        message: "Wizard data may NOT have been injected into prompt template",
+        message: "Wizard data may NOT have been injected into prompt template — appending wizard data as fail-safe",
         force,
       });
+
+      userPrompt = userPrompt + `\n\n---\nBusiness Information (Wizard Data):\n${formatted}\n`;
     }
 
     const previewOutput = await generateWithOpenAI(requestId, leadId, systemPrompt, userPrompt, wizardSnippet, force);
