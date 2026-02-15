@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const BUILD_TAG = "FL-REQUEST-VERIFICATION-2026-02-15-EMAIL-MULTILEAD-01";
+const BUILD_TAG = "FL-REQUEST-VERIFICATION-2026-02-15-EMAIL-MULTILEAD-02";
 
 const ALLOWED_ORIGINS = [
   "https://www.framerlaunch.com",
@@ -39,6 +39,8 @@ type Body = {
   referrer?: string;
 };
 
+type SendEmailResult = { ok: true; id?: string; raw?: string } | { ok: false; status?: number; raw?: string };
+
 function sha256Hex(input: string): Promise<string> {
   const enc = new TextEncoder().encode(input);
   return crypto.subtle.digest("SHA-256", enc).then((buf) => {
@@ -55,7 +57,7 @@ async function sendResendEmail(args: {
   apiKey: string;
   subject: string;
   html: string;
-}): Promise<{ ok: true } | { ok: false; status?: number; raw?: string }> {
+}): Promise<SendEmailResult> {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -71,8 +73,21 @@ async function sendResendEmail(args: {
   });
 
   const raw = await res.text();
+
   if (!res.ok) return { ok: false, status: res.status, raw };
-  return { ok: true };
+
+  // Resend returns JSON with an id (best-effort parse)
+  let id: string | undefined = undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && "id" in parsed && typeof (parsed as any).id === "string") {
+      id = (parsed as any).id;
+    }
+  } catch {
+    // raw might not be JSON; that's ok
+  }
+
+  return { ok: true, id, raw };
 }
 
 Deno.serve(async (req) => {
@@ -205,7 +220,6 @@ Deno.serve(async (req) => {
         verification_token_hash: tokenHash,
         token_expires_at: expiresAt.toISOString(),
         stage: "verification_sent",
-        // keep verified as-is; verification endpoint will finalize
         source: body.source ?? lead.source ?? null,
         referrer: body.referrer ?? lead.referrer ?? null,
         updated_at: new Date().toISOString(),
@@ -299,10 +313,30 @@ Deno.serve(async (req) => {
       );
     }
 
-    return new Response(JSON.stringify({ ok: true, request_id: requestId, lead_id: leadId }), {
-      status: 200,
-      headers,
-    });
+    // Helpful server log for tracing deliverability
+    console.log(
+      JSON.stringify({
+        fn: "request-verification",
+        request_id: requestId,
+        lead_id: leadId,
+        normalized_email: email,
+        step: "email_sent",
+        status: "info",
+        message: "Resend accepted email",
+        provider_message_id: sent.id || null,
+        build: BUILD_TAG,
+      }),
+    );
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        request_id: requestId,
+        lead_id: leadId,
+        provider_message_id: sent.id || null,
+      }),
+      { status: 200, headers },
+    );
   } catch {
     return new Response(
       JSON.stringify({ ok: false, request_id: requestId, code: "UNHANDLED", error: "Internal server error" }),
