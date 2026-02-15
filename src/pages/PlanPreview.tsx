@@ -124,11 +124,15 @@ const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   return null;
 };
 
-// Heuristic: detect generic-ish cached output
+// Heuristic: detect obviously generic cached output
 const looksGenericPreview = (text: string): boolean => {
   const t = (text || "").toLowerCase().replace(/\s+/g, " ").trim();
   if (!t) return true;
 
+  // If it's very short, it's probably not the richer personalized preview
+  if (t.length < 1400) return true;
+
+  // Common generic phrasing patterns we repeatedly saw
   const genericPhrases = [
     "your website should clearly communicate",
     "it will serve as a central platform",
@@ -138,12 +142,6 @@ const looksGenericPreview = (text: string): boolean => {
     "meaningful actions",
     "showcase offerings",
     "immediate customer engagement",
-    "usability and clarity",
-    "guide visitors to take",
-    "project context & primary goal",
-    "recommended structure",
-    "key conversion notes",
-    "reflection question",
   ];
 
   let hits = 0;
@@ -151,8 +149,8 @@ const looksGenericPreview = (text: string): boolean => {
     if (t.includes(p)) hits += 1;
   }
 
-  // previously we used hits >= 3 (too strict) → now >= 2
-  return hits >= 2;
+  // If it hits multiple generic phrases, it's likely the old generic cached output
+  return hits >= 3;
 };
 
 const PlanPreview = () => {
@@ -196,7 +194,6 @@ const PlanPreview = () => {
     error: null,
   });
 
-  // One-time auto heal per page load
   const autoRegenAttemptedRef = useRef(false);
 
   const supabaseBaseUrl = useMemo(() => {
@@ -218,14 +215,12 @@ const PlanPreview = () => {
         ok: true;
         output: string;
         cached: boolean;
-        outLen: number;
         debug: PreviewDebug;
       }
     | {
         ok: false;
         output: string;
         cached: boolean;
-        outLen: number;
         debug: PreviewDebug;
         errorMessage: string;
       };
@@ -296,7 +291,7 @@ const PlanPreview = () => {
         setPreviewError(msg);
         setPreviewLoading(false);
 
-        return { ok: false, output: "", cached: false, outLen: 0, debug: dbg, errorMessage: msg };
+        return { ok: false, output: "", cached: false, debug: dbg, errorMessage: msg };
       }
 
       let data: any = null;
@@ -320,14 +315,7 @@ const PlanPreview = () => {
         setPreviewError("Invalid server response.");
         setPreviewLoading(false);
 
-        return {
-          ok: false,
-          output: "",
-          cached: false,
-          outLen: 0,
-          debug: dbg,
-          errorMessage: "Invalid server response.",
-        };
+        return { ok: false, output: "", cached: false, debug: dbg, errorMessage: "Invalid server response." };
       }
 
       const output = typeof data?.preview_output === "string" ? data.preview_output : "";
@@ -352,7 +340,7 @@ const PlanPreview = () => {
         setPreviewError("Preview content missing.");
         setPreviewLoading(false);
 
-        return { ok: false, output: "", cached, outLen, debug: dbg, errorMessage: "Preview content missing." };
+        return { ok: false, output: "", cached, debug: dbg, errorMessage: "Preview content missing." };
       }
 
       const dbg: PreviewDebug = {
@@ -370,7 +358,7 @@ const PlanPreview = () => {
       setPreviewContent(output);
       setPreviewLoading(false);
 
-      return { ok: true, output, cached, outLen, debug: dbg };
+      return { ok: true, output, cached, debug: dbg };
     } catch (err) {
       console.error("[Preview] Unexpected error:", err);
 
@@ -389,7 +377,6 @@ const PlanPreview = () => {
         ok: false,
         output: "",
         cached: false,
-        outLen: 0,
         debug: dbg,
         errorMessage: "Unexpected error during preview generation.",
       };
@@ -397,25 +384,26 @@ const PlanPreview = () => {
   };
 
   const generatePreviewWithAutoHeal = async (leadId: string) => {
+    // Reset per new lead
     autoRegenAttemptedRef.current = false;
 
+    // 1) First call uses URL force flag (normally false)
     const first = await runGeneratePreview(leadId, forceFromUrl);
     if (!first.ok) return;
 
-    // If user explicitly forced, never auto-heal
+    // If user explicitly forced, never auto-heal (avoid surprise extra calls)
     if (forceFromUrl) return;
 
-    // Auto-heal ONLY if cached + suspicious (generic OR short-ish), and only once
-    // Why "short-ish"? Your improved personalized previews tended to be longer (e.g., 3400+).
-    const suspiciousCached = first.cached === true && (looksGenericPreview(first.output) || first.outLen < 3200);
-
-    if (suspiciousCached && !autoRegenAttemptedRef.current) {
+    // 2) Auto-heal ONLY if cached + looks generic, and only once
+    if (first.cached === true && looksGenericPreview(first.output) && !autoRegenAttemptedRef.current) {
       autoRegenAttemptedRef.current = true;
-      console.log("[Preview] Cached output looks suspicious → auto-regenerating with force=1");
+      console.log("[Preview] Cached output looks generic → auto-regenerating with force=1");
+
       await runGeneratePreview(leadId, true);
     }
   };
 
+  // ✅ Canonical direct-render preview: ONE POST, no polling, no localStorage guard
   useEffect(() => {
     const leadId = leadIdFromUrl;
     if (!leadId) {
