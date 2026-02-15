@@ -29,10 +29,13 @@ type PreviewDebug = {
   endpoint: string;
   ts: string;
   lead_id: string | null;
+  force: boolean;
+
   be_build_tag?: string;
   be_request_id?: string;
   http_status?: number;
   ok?: boolean;
+  cached?: boolean;
   preview_len?: number;
   error?: string | null;
 };
@@ -40,7 +43,7 @@ type PreviewDebug = {
 const FALLBACK_SUPABASE_URL = "https://pwhtcwhzoptcyipszbej.supabase.co";
 
 // 👇 Frontend build identifiers (cache-busting + visibility)
-const FE_BUILD_TAG = "FL-PREVIEW-CANONICAL-2026-02-14-01";
+const FE_BUILD_TAG = "FL-PREVIEW-CANONICAL-2026-02-15-02";
 // Keep FE_BUILD_VERSION stable per deploy; change when you publish a new FE build
 const FE_BUILD_VERSION = FE_BUILD_TAG;
 
@@ -127,6 +130,12 @@ const PlanPreview = () => {
   const leadIdFromUrl = searchParams.get("lead");
   const verifyError = searchParams.get("verify");
 
+  // ✅ URL flag: /preview?lead=<uuid>&force=1
+  const forceFromUrl = useMemo(() => {
+    const v = (searchParams.get("force") || "").toLowerCase();
+    return v === "1" || v === "true" || v === "yes";
+  }, [searchParams]);
+
   const [email, setEmail] = useState("");
   const [submissionState, setSubmissionState] = useState<SubmissionState>("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -146,6 +155,7 @@ const PlanPreview = () => {
     endpoint: "generate-preview",
     ts: new Date().toISOString(),
     lead_id: leadIdFromUrl,
+    force: forceFromUrl,
     error: null,
   });
 
@@ -163,13 +173,13 @@ const PlanPreview = () => {
     }
   }, [verifyError]);
 
-  const runGeneratePreview = async (leadId: string) => {
+  const runGeneratePreview = async (leadId: string, force: boolean) => {
     setPreviewLoading(true);
     setPreviewError(null);
     setPreviewContent(null);
 
     const endpoint = "generate-preview";
-    const url = `${supabaseBaseUrl}/functions/v1/${endpoint}?v=${encodeURIComponent(FE_BUILD_VERSION)}&_ts=${Date.now()}`;
+    const url = `${supabaseBaseUrl}/functions/v1/${endpoint}?v=${encodeURIComponent(FE_BUILD_VERSION)}&_ts=${Date.now()}&force=${force ? "1" : "0"}`;
 
     const dbgBase: PreviewDebug = {
       fe_build_tag: FE_BUILD_TAG,
@@ -177,12 +187,13 @@ const PlanPreview = () => {
       endpoint,
       ts: new Date().toISOString(),
       lead_id: leadId,
+      force,
       error: null,
     };
 
     try {
       console.log("[Preview] FE_BUILD_TAG:", FE_BUILD_TAG);
-      console.log("[Preview] Calling", endpoint, "for lead:", leadId);
+      console.log("[Preview] Calling", endpoint, "for lead:", leadId, "force:", force);
       console.log("[Preview] URL:", url);
 
       const res = await fetch(url, {
@@ -194,7 +205,7 @@ const PlanPreview = () => {
           "Cache-Control": "no-cache",
           Pragma: "no-cache",
         },
-        body: JSON.stringify({ lead_id: leadId }),
+        body: JSON.stringify({ lead_id: leadId, force }),
       });
 
       const beBuildTag = res.headers.get("x-build-tag") || undefined;
@@ -211,11 +222,11 @@ const PlanPreview = () => {
           be_request_id: beRequestId,
           http_status: res.status,
           ok: false,
+          cached: false,
           preview_len: 0,
           error: `HTTP ${res.status}`,
         });
 
-        // If legacy endpoints are still being called somewhere, they will return 410.
         if (res.status === 410) {
           setPreviewError("A deprecated preview endpoint was called (stale bundle). Please hard refresh (Ctrl+F5).");
         } else {
@@ -238,6 +249,7 @@ const PlanPreview = () => {
           be_request_id: beRequestId,
           http_status: res.status,
           ok: false,
+          cached: false,
           preview_len: 0,
           error: "Invalid JSON",
         });
@@ -249,6 +261,7 @@ const PlanPreview = () => {
 
       const output = typeof data?.preview_output === "string" ? data.preview_output : "";
       const outLen = output.length;
+      const cached = data?.cached === true;
 
       if (!output || outLen < 50) {
         console.error("[Preview] Missing preview_output in response:", data);
@@ -259,6 +272,7 @@ const PlanPreview = () => {
           be_request_id: beRequestId,
           http_status: res.status,
           ok: true,
+          cached,
           preview_len: outLen,
           error: "Missing preview_output",
         });
@@ -274,6 +288,7 @@ const PlanPreview = () => {
         be_request_id: beRequestId || data?.request_id,
         http_status: res.status,
         ok: true,
+        cached,
         preview_len: outLen,
         error: null,
       });
@@ -286,6 +301,7 @@ const PlanPreview = () => {
       setPreviewDebug({
         ...dbgBase,
         ok: false,
+        cached: false,
         error: "Network/Runtime error",
       });
 
@@ -308,9 +324,9 @@ const PlanPreview = () => {
       return;
     }
 
-    runGeneratePreview(leadId);
+    runGeneratePreview(leadId, forceFromUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leadIdFromUrl, supabaseBaseUrl]);
+  }, [leadIdFromUrl, supabaseBaseUrl, forceFromUrl]);
 
   useEffect(() => {
     if (retryAfterSeconds <= 0) return;
@@ -521,6 +537,8 @@ const PlanPreview = () => {
             <div>fe_build_version: {previewDebug.fe_build_version}</div>
             <div>endpoint: {previewDebug.endpoint}</div>
             <div>lead: {previewDebug.lead_id || "—"}</div>
+            <div>force: {previewDebug.force ? "true" : "false"}</div>
+            <div>cached: {typeof previewDebug.cached === "boolean" ? String(previewDebug.cached) : "—"}</div>
             <div>be_build: {previewDebug.be_build_tag || "—"}</div>
             <div>request_id: {previewDebug.be_request_id || "—"}</div>
             <div>http: {typeof previewDebug.http_status === "number" ? previewDebug.http_status : "—"}</div>
@@ -545,7 +563,7 @@ const PlanPreview = () => {
                   variant="outline"
                   onClick={() => {
                     if (!leadIdFromUrl) return;
-                    runGeneratePreview(leadIdFromUrl);
+                    runGeneratePreview(leadIdFromUrl, forceFromUrl);
                   }}
                   className="gap-2"
                 >
