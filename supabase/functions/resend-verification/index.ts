@@ -3,6 +3,8 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 
+const BUILD_TAG = "FL-RESEND-VERIFICATION-2026-02-15-MULTILEAD-01";
+
 interface ErrorDetails {
   provider_status?: number;
   provider_error?: string;
@@ -34,13 +36,22 @@ const ALLOWED_ORIGINS = [
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     Vary: "Origin",
     "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+      "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Expose-Headers": "x-request-id, x-build-tag",
+  };
+}
+
+function noStoreHeaders(): Record<string, string> {
+  return {
+    "Cache-Control": "no-store, max-age=0",
+    Pragma: "no-cache",
+    Expires: "0",
   };
 }
 
@@ -65,7 +76,13 @@ function log(entry: LogEntry): void {
 }
 
 function createResponseHeaders(corsHeaders: Record<string, string>, requestId: string): Record<string, string> {
-  return { ...corsHeaders, "Content-Type": "application/json", "x-request-id": requestId };
+  return {
+    ...corsHeaders,
+    ...noStoreHeaders(),
+    "Content-Type": "application/json",
+    "x-request-id": requestId,
+    "x-build-tag": BUILD_TAG,
+  };
 }
 
 function jsonError(
@@ -129,14 +146,10 @@ async function checkRateLimit(
 
 const requestSchema = z
   .object({
-    // preferred
     lead_id: z.string().uuid().optional(),
-    // fallback legacy
     email: z.string().email().max(255).optional(),
   })
-  .refine((v) => !!v.lead_id || !!v.email, {
-    message: "Either lead_id or email is required",
-  });
+  .refine((v) => !!v.lead_id || !!v.email, { message: "Either lead_id or email is required" });
 
 function generateToken(): string {
   const tokenBytes = new Uint8Array(32);
@@ -157,10 +170,19 @@ async function hashToken(token: string): Promise<string> {
 serve(async (req: Request): Promise<Response> => {
   const corsHeaders = getCorsHeaders(req);
 
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
+  if (req.method === "OPTIONS")
+    return new Response(null, { status: 204, headers: { ...corsHeaders, ...noStoreHeaders() } });
 
   const request_id = crypto.randomUUID();
   const responseHeaders = createResponseHeaders(corsHeaders, request_id);
+
+  // Optional GET health
+  if (req.method === "GET") {
+    return new Response(JSON.stringify({ ok: true, fn: "resend-verification", build: BUILD_TAG }), {
+      status: 200,
+      headers: responseHeaders,
+    });
+  }
 
   if (req.method !== "POST") {
     return jsonError(
@@ -172,7 +194,7 @@ serve(async (req: Request): Promise<Response> => {
   }
 
   try {
-    const rawBody = await req.json();
+    const rawBody = await req.json().catch(() => ({}));
     const parsed = requestSchema.safeParse(rawBody);
     if (!parsed.success) {
       return jsonError(
@@ -188,7 +210,10 @@ serve(async (req: Request): Promise<Response> => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
-    const appUrl = Deno.env.get("APP_URL");
+    const rawAppUrl = (Deno.env.get("APP_URL") || Deno.env.get("FRONTEND_URL") || "https://framerlaunch.com").replace(
+      /\/$/,
+      "",
+    );
     const rawFromEmail = Deno.env.get("RESEND_FROM_EMAIL");
 
     if (!resendApiKey || resendApiKey.trim() === "") {
@@ -199,14 +224,7 @@ serve(async (req: Request): Promise<Response> => {
         responseHeaders,
       );
     }
-    if (!appUrl || appUrl.trim() === "") {
-      return jsonError(
-        request_id,
-        500,
-        { code: "MISSING_APP_URL", step: "init_config", error: "Application URL not configured" },
-        responseHeaders,
-      );
-    }
+
     const fromEmail = rawFromEmail?.trim() || "";
     const isValidFromEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
     if (!isValidFromEmail) {
@@ -231,20 +249,22 @@ serve(async (req: Request): Promise<Response> => {
         .eq("id", leadId)
         .maybeSingle();
 
-      if (error || !leadRow)
+      if (error || !leadRow) {
         return jsonError(
           request_id,
           404,
           { code: "LEAD_NOT_FOUND", step: "lookup", error: "Lead not found" },
           responseHeaders,
         );
-      if (leadRow.deleted_at)
+      }
+      if (leadRow.deleted_at) {
         return jsonError(
           request_id,
           410,
           { code: "LEAD_DELETED", step: "lookup", error: "Lead deleted" },
           responseHeaders,
         );
+      }
 
       if (!normalizedEmail) normalizedEmail = (leadRow.email || "").trim().toLowerCase();
       if (!normalizedEmail) {
@@ -256,7 +276,7 @@ serve(async (req: Request): Promise<Response> => {
         );
       }
     } else {
-      // Fallback legacy: choose the newest non-deleted lead for that email
+      // Legacy fallback: choose the newest non-deleted lead for that email
       const email = normalizedEmail!;
       const { data: lead, error: lookupError } = await supabase
         .from("leads")
@@ -267,20 +287,22 @@ serve(async (req: Request): Promise<Response> => {
         .limit(1)
         .maybeSingle();
 
-      if (lookupError)
+      if (lookupError) {
         return jsonError(
           request_id,
           500,
           { code: "LOOKUP_FAILED", step: "lookup", error: "Failed to look up email" },
           responseHeaders,
         );
-      if (!lead)
+      }
+      if (!lead) {
         return jsonError(
           request_id,
           404,
           { code: "LEAD_NOT_FOUND", step: "lookup", error: "No active lead found for this email" },
           responseHeaders,
         );
+      }
 
       leadId = lead.id;
     }
@@ -331,7 +353,8 @@ serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    const verificationLink = `${supabaseUrl}/functions/v1/verify-email?token=${encodeURIComponent(rawToken)}`;
+    // ✅ IMPORTANT: Use SAME link pattern as request-verification
+    const verificationLink = `${rawAppUrl}/plan?lead=${encodeURIComponent(leadId!)}&token=${encodeURIComponent(rawToken)}`;
 
     const emailHtml = `
       <!DOCTYPE html>
@@ -354,6 +377,9 @@ serve(async (req: Request): Promise<Response> => {
             </a>
             <p style="font-size: 14px; color: #888888; line-height: 1.5; margin: 24px 0 0 0;">
               This link expires in 24 hours.
+            </p>
+            <p style="font-size: 12px; color: #9ca3af; line-height: 1.5; margin: 16px 0 0 0;">
+              Request ID: ${request_id}
             </p>
           </div>
         </body>
@@ -386,6 +412,7 @@ serve(async (req: Request): Promise<Response> => {
     }
 
     const providerMessageId = (emailData as { id?: string })?.id;
+
     log({
       fn: "resend-verification",
       ts: new Date().toISOString(),
@@ -410,6 +437,7 @@ serve(async (req: Request): Promise<Response> => {
       message: `Unhandled error: ${errorMessage}`,
       code: 500,
     });
+
     return jsonError(
       request_id,
       500,
