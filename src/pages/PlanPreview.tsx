@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Check, Loader2, Mail, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-type SubmissionState = "idle" | "loading" | "success" | "error" | "email_exists" | "verification_pending";
+type SubmissionState = "idle" | "loading" | "success" | "error" | "verification_pending";
 
 interface ErrorData {
   ok?: boolean;
@@ -141,9 +141,6 @@ const looksGenericPreview = (text: string): boolean => {
     "usability and clarity",
     "guide visitors to take",
     "project context & primary goal",
-    "recommended structure",
-    "key conversion notes",
-    "reflection question",
   ];
 
   let hits = 0;
@@ -151,7 +148,6 @@ const looksGenericPreview = (text: string): boolean => {
     if (t.includes(p)) hits += 1;
   }
 
-  // previously we used hits >= 3 (too strict) → now >= 2
   return hits >= 2;
 };
 
@@ -178,8 +174,6 @@ const PlanPreview = () => {
   const [errorMessage, setErrorMessage] = useState("");
   const [debugError, setDebugError] = useState<ErrorData | null>(null);
 
-  const [existingLeadVerified, setExistingLeadVerified] = useState<boolean>(false);
-  const [existingLeadId, setExistingLeadId] = useState<string | null>(null);
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number>(0);
 
   const [previewContent, setPreviewContent] = useState<string | null>(null);
@@ -196,7 +190,6 @@ const PlanPreview = () => {
     error: null,
   });
 
-  // One-time auto heal per page load
   const autoRegenAttemptedRef = useRef(false);
 
   const supabaseBaseUrl = useMemo(() => {
@@ -214,21 +207,8 @@ const PlanPreview = () => {
   }, [verifyError]);
 
   type GeneratePreviewResult =
-    | {
-        ok: true;
-        output: string;
-        cached: boolean;
-        outLen: number;
-        debug: PreviewDebug;
-      }
-    | {
-        ok: false;
-        output: string;
-        cached: boolean;
-        outLen: number;
-        debug: PreviewDebug;
-        errorMessage: string;
-      };
+    | { ok: true; output: string; cached: boolean; outLen: number }
+    | { ok: false; output: string; cached: boolean; outLen: number; errorMessage: string };
 
   const runGeneratePreview = async (leadId: string, force: boolean): Promise<GeneratePreviewResult> => {
     setPreviewLoading(true);
@@ -251,10 +231,6 @@ const PlanPreview = () => {
     };
 
     try {
-      console.log("[Preview] FE_BUILD_TAG:", FE_BUILD_TAG);
-      console.log("[Preview] Calling", endpoint, "for lead:", leadId, "force:", force);
-      console.log("[Preview] URL:", url);
-
       const res = await fetch(url, {
         method: "POST",
         cache: "no-store",
@@ -273,9 +249,7 @@ const PlanPreview = () => {
       const text = await res.text();
 
       if (!res.ok) {
-        console.error("[Preview] generate-preview failed:", res.status, text);
-
-        const dbg: PreviewDebug = {
+        setPreviewDebug({
           ...dbgBase,
           be_build_tag: beBuildTag,
           be_request_id: beRequestId,
@@ -284,9 +258,7 @@ const PlanPreview = () => {
           cached: false,
           preview_len: 0,
           error: `HTTP ${res.status}`,
-        };
-
-        setPreviewDebug(dbg);
+        });
 
         const msg =
           res.status === 410
@@ -296,16 +268,14 @@ const PlanPreview = () => {
         setPreviewError(msg);
         setPreviewLoading(false);
 
-        return { ok: false, output: "", cached: false, outLen: 0, debug: dbg, errorMessage: msg };
+        return { ok: false, output: "", cached: false, outLen: 0, errorMessage: msg };
       }
 
       let data: any = null;
       try {
         data = JSON.parse(text);
       } catch {
-        console.error("[Preview] Could not parse JSON response:", text);
-
-        const dbg: PreviewDebug = {
+        setPreviewDebug({
           ...dbgBase,
           be_build_tag: beBuildTag,
           be_request_id: beRequestId,
@@ -314,20 +284,12 @@ const PlanPreview = () => {
           cached: false,
           preview_len: 0,
           error: "Invalid JSON",
-        };
+        });
 
-        setPreviewDebug(dbg);
         setPreviewError("Invalid server response.");
         setPreviewLoading(false);
 
-        return {
-          ok: false,
-          output: "",
-          cached: false,
-          outLen: 0,
-          debug: dbg,
-          errorMessage: "Invalid server response.",
-        };
+        return { ok: false, output: "", cached: false, outLen: 0, errorMessage: "Invalid server response." };
       }
 
       const output = typeof data?.preview_output === "string" ? data.preview_output : "";
@@ -335,9 +297,7 @@ const PlanPreview = () => {
       const cached = data?.cached === true;
 
       if (!output || outLen < 50) {
-        console.error("[Preview] Missing preview_output in response:", data);
-
-        const dbg: PreviewDebug = {
+        setPreviewDebug({
           ...dbgBase,
           be_build_tag: beBuildTag,
           be_request_id: beRequestId,
@@ -346,16 +306,15 @@ const PlanPreview = () => {
           cached,
           preview_len: outLen,
           error: "Missing preview_output",
-        };
+        });
 
-        setPreviewDebug(dbg);
         setPreviewError("Preview content missing.");
         setPreviewLoading(false);
 
-        return { ok: false, output: "", cached, outLen, debug: dbg, errorMessage: "Preview content missing." };
+        return { ok: false, output: "", cached, outLen, errorMessage: "Preview content missing." };
       }
 
-      const dbg: PreviewDebug = {
+      setPreviewDebug({
         ...dbgBase,
         be_build_tag: beBuildTag || data?.build,
         be_request_id: beRequestId || data?.request_id,
@@ -364,24 +323,20 @@ const PlanPreview = () => {
         cached,
         preview_len: outLen,
         error: null,
-      };
+      });
 
-      setPreviewDebug(dbg);
       setPreviewContent(output);
       setPreviewLoading(false);
 
-      return { ok: true, output, cached, outLen, debug: dbg };
-    } catch (err) {
-      console.error("[Preview] Unexpected error:", err);
-
-      const dbg: PreviewDebug = {
+      return { ok: true, output, cached, outLen };
+    } catch {
+      setPreviewDebug({
         ...dbgBase,
         ok: false,
         cached: false,
         error: "Network/Runtime error",
-      };
+      });
 
-      setPreviewDebug(dbg);
       setPreviewError("Unexpected error during preview generation.");
       setPreviewLoading(false);
 
@@ -390,7 +345,6 @@ const PlanPreview = () => {
         output: "",
         cached: false,
         outLen: 0,
-        debug: dbg,
         errorMessage: "Unexpected error during preview generation.",
       };
     }
@@ -402,16 +356,12 @@ const PlanPreview = () => {
     const first = await runGeneratePreview(leadId, forceFromUrl);
     if (!first.ok) return;
 
-    // If user explicitly forced, never auto-heal
     if (forceFromUrl) return;
 
-    // Auto-heal ONLY if cached + suspicious (generic OR short-ish), and only once
-    // Why "short-ish"? Your improved personalized previews tended to be longer (e.g., 3400+).
     const suspiciousCached = first.cached === true && (looksGenericPreview(first.output) || first.outLen < 3200);
 
     if (suspiciousCached && !autoRegenAttemptedRef.current) {
       autoRegenAttemptedRef.current = true;
-      console.log("[Preview] Cached output looks suspicious → auto-regenerating with force=1");
       await runGeneratePreview(leadId, true);
     }
   };
@@ -421,14 +371,9 @@ const PlanPreview = () => {
     if (!leadId) {
       setPreviewLoading(false);
       setPreviewError("Missing lead ID.");
-      setPreviewDebug((d) => ({
-        ...d,
-        lead_id: null,
-        error: "Missing lead ID",
-      }));
+      setPreviewDebug((d) => ({ ...d, lead_id: null, error: "Missing lead ID" }));
       return;
     }
-
     generatePreviewWithAutoHeal(leadId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leadIdFromUrl, supabaseBaseUrl, forceFromUrl]);
@@ -487,6 +432,7 @@ const PlanPreview = () => {
         const errorData = await extractErrorData(error);
         if (errorData) setDebugError(errorData);
 
+        // If backend rate-limited (already sent), show wait state
         if (errorData?.code === "VERIFICATION_ALREADY_SENT") {
           const retryAfter = errorData.details?.retry_after || 60;
           setRetryAfterSeconds(retryAfter);
@@ -494,10 +440,13 @@ const PlanPreview = () => {
           return;
         }
 
+        // IMPORTANT: we do NOT show the "email exists" branch anymore
+        // If backend still returns EMAIL_EXISTS, treat it as "try again later"
         if (errorData?.code === "EMAIL_EXISTS") {
-          if (errorData.details?.existing_lead_id) setExistingLeadId(errorData.details.existing_lead_id);
-          setExistingLeadVerified(errorData.details?.existing_verified === true);
-          setSubmissionState("email_exists");
+          setErrorMessage(
+            "That email was already used in earlier testing. Please use a different email for now (temporary), while we finalize the backend fix.",
+          );
+          setSubmissionState("error");
           return;
         }
 
@@ -510,58 +459,6 @@ const PlanPreview = () => {
         }
 
         setErrorMessage(`Email verification failed: ${String(error)}`);
-        setSubmissionState("error");
-        return;
-      }
-
-      if (data?.ok) {
-        setSubmissionState("success");
-      } else {
-        setErrorMessage(data?.error || "Something went wrong. Please try again.");
-        setSubmissionState("error");
-      }
-    } catch {
-      setErrorMessage("An unexpected error occurred. Please try again.");
-      setSubmissionState("error");
-    }
-  };
-
-  const handleResendVerification = async () => {
-    if (!existingLeadId) {
-      setErrorMessage("Unable to resend: missing lead reference. Please refresh the page.");
-      setSubmissionState("error");
-      return;
-    }
-
-    setSubmissionState("loading");
-    setErrorMessage("");
-    setDebugError(null);
-
-    try {
-      const normalizedEmail = email.trim().toLowerCase();
-
-      const { data, error } = await supabase.functions.invoke("resend-verification", {
-        body: {
-          lead_id: existingLeadId,
-          email: normalizedEmail,
-          source: "preview_page",
-          referrer: document.referrer || "",
-        },
-      });
-
-      if (error) {
-        const errorData = await extractErrorData(error);
-        if (errorData) setDebugError(errorData);
-
-        if (errorData?.code === "RATE_LIMIT_EXCEEDED") {
-          setErrorMessage("Too many resend attempts. Please try again in an hour.");
-        } else if (errorData?.code === "LEAD_NOT_FOUND") {
-          setErrorMessage("No plan found for this email. Please try a different email.");
-        } else if (errorData?.code && errorData?.step) {
-          setErrorMessage(`Resend failed at: ${errorData.step} (${errorData.code}) — ${errorData.error}`);
-        } else {
-          setErrorMessage("Failed to resend access link. Please try again.");
-        }
         setSubmissionState("error");
         return;
       }
@@ -632,11 +529,8 @@ const PlanPreview = () => {
     <div className="h-screen w-screen overflow-hidden bg-form-surface relative">
       <div className="h-full w-full max-w-3xl mx-auto px-6 pt-12 md:pt-16">
         <p className="text-xs uppercase tracking-wider text-form-muted mb-2">Website plan preview</p>
-
-        {/* ✅ FE BUILD TAG (tiny) */}
         <p className="text-[10px] text-form-muted mb-2 font-mono">{FE_BUILD_TAG}</p>
 
-        {/* ✅ Debug overlay only if &debug=1 */}
         {debugFromUrl ? (
           <div className="mb-6 rounded-lg border border-form-border bg-white/50 px-3 py-2">
             <div className="text-[10px] font-mono text-form-muted leading-relaxed">
@@ -710,42 +604,6 @@ const PlanPreview = () => {
               <p className="text-sm text-form-muted">
                 We've sent a secure link to <strong>{email}</strong>. Click it to unlock your full website plan.
               </p>
-            </div>
-          ) : submissionState === "email_exists" ? (
-            <div className="text-center py-4">
-              <div className="w-12 h-12 bg-warning/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Mail className="w-6 h-6 text-warning" />
-              </div>
-
-              <h3 className="text-lg font-semibold text-form-foreground mb-2">
-                {existingLeadVerified ? "This email already has a plan" : "We found an existing plan for this email"}
-              </h3>
-              <p className="text-sm text-form-muted mb-6">Click below to receive an access link.</p>
-
-              <div className="space-y-3">
-                <Button
-                  type="button"
-                  onClick={handleResendVerification}
-                  className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  Send access link
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setSubmissionState("idle");
-                    setEmail("");
-                    setErrorMessage("");
-                    setDebugError(null);
-                    setExistingLeadVerified(false);
-                    setExistingLeadId(null);
-                  }}
-                  className="w-full text-form-muted hover:text-form-foreground"
-                >
-                  Use a different email
-                </Button>
-              </div>
             </div>
           ) : submissionState === "verification_pending" ? (
             <div className="text-center py-4">
