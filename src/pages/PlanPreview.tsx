@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -124,6 +124,35 @@ const extractErrorData = async (error: unknown): Promise<ErrorData | null> => {
   return null;
 };
 
+// Heuristic: detect obviously generic cached output
+const looksGenericPreview = (text: string): boolean => {
+  const t = (text || "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (!t) return true;
+
+  // If it's very short, it's probably not the richer personalized preview
+  if (t.length < 1400) return true;
+
+  // Common generic phrasing patterns we repeatedly saw
+  const genericPhrases = [
+    "your website should clearly communicate",
+    "it will serve as a central platform",
+    "build credibility",
+    "engage your ideal customers",
+    "future growth opportunities",
+    "meaningful actions",
+    "showcase offerings",
+    "immediate customer engagement",
+  ];
+
+  let hits = 0;
+  for (const p of genericPhrases) {
+    if (t.includes(p)) hits += 1;
+  }
+
+  // If it hits multiple generic phrases, it's likely the old generic cached output
+  return hits >= 3;
+};
+
 const PlanPreview = () => {
   const [searchParams] = useSearchParams();
 
@@ -133,6 +162,12 @@ const PlanPreview = () => {
   // ✅ URL flag: /preview?lead=<uuid>&force=1
   const forceFromUrl = useMemo(() => {
     const v = (searchParams.get("force") || "").toLowerCase();
+    return v === "1" || v === "true" || v === "yes";
+  }, [searchParams]);
+
+  // ✅ Debug flag: show debug overlay only with &debug=1
+  const debugFromUrl = useMemo(() => {
+    const v = (searchParams.get("debug") || "").toLowerCase();
     return v === "1" || v === "true" || v === "yes";
   }, [searchParams]);
 
@@ -159,6 +194,8 @@ const PlanPreview = () => {
     error: null,
   });
 
+  const autoRegenAttemptedRef = useRef(false);
+
   const supabaseBaseUrl = useMemo(() => {
     return (import.meta.env.VITE_SUPABASE_URL as string | undefined) || FALLBACK_SUPABASE_URL;
   }, []);
@@ -173,13 +210,30 @@ const PlanPreview = () => {
     }
   }, [verifyError]);
 
-  const runGeneratePreview = async (leadId: string, force: boolean) => {
+  type GeneratePreviewResult =
+    | {
+        ok: true;
+        output: string;
+        cached: boolean;
+        debug: PreviewDebug;
+      }
+    | {
+        ok: false;
+        output: string;
+        cached: boolean;
+        debug: PreviewDebug;
+        errorMessage: string;
+      };
+
+  const runGeneratePreview = async (leadId: string, force: boolean): Promise<GeneratePreviewResult> => {
     setPreviewLoading(true);
     setPreviewError(null);
     setPreviewContent(null);
 
     const endpoint = "generate-preview";
-    const url = `${supabaseBaseUrl}/functions/v1/${endpoint}?v=${encodeURIComponent(FE_BUILD_VERSION)}&_ts=${Date.now()}&force=${force ? "1" : "0"}`;
+    const url = `${supabaseBaseUrl}/functions/v1/${endpoint}?v=${encodeURIComponent(FE_BUILD_VERSION)}&_ts=${Date.now()}&force=${
+      force ? "1" : "0"
+    }`;
 
     const dbgBase: PreviewDebug = {
       fe_build_tag: FE_BUILD_TAG,
@@ -216,7 +270,7 @@ const PlanPreview = () => {
       if (!res.ok) {
         console.error("[Preview] generate-preview failed:", res.status, text);
 
-        setPreviewDebug({
+        const dbg: PreviewDebug = {
           ...dbgBase,
           be_build_tag: beBuildTag,
           be_request_id: beRequestId,
@@ -225,16 +279,19 @@ const PlanPreview = () => {
           cached: false,
           preview_len: 0,
           error: `HTTP ${res.status}`,
-        });
+        };
 
-        if (res.status === 410) {
-          setPreviewError("A deprecated preview endpoint was called (stale bundle). Please hard refresh (Ctrl+F5).");
-        } else {
-          setPreviewError("Failed to generate preview.");
-        }
+        setPreviewDebug(dbg);
 
+        const msg =
+          res.status === 410
+            ? "A deprecated preview endpoint was called (stale bundle). Please hard refresh (Ctrl+F5)."
+            : "Failed to generate preview.";
+
+        setPreviewError(msg);
         setPreviewLoading(false);
-        return;
+
+        return { ok: false, output: "", cached: false, debug: dbg, errorMessage: msg };
       }
 
       let data: any = null;
@@ -243,7 +300,7 @@ const PlanPreview = () => {
       } catch {
         console.error("[Preview] Could not parse JSON response:", text);
 
-        setPreviewDebug({
+        const dbg: PreviewDebug = {
           ...dbgBase,
           be_build_tag: beBuildTag,
           be_request_id: beRequestId,
@@ -252,11 +309,13 @@ const PlanPreview = () => {
           cached: false,
           preview_len: 0,
           error: "Invalid JSON",
-        });
+        };
 
+        setPreviewDebug(dbg);
         setPreviewError("Invalid server response.");
         setPreviewLoading(false);
-        return;
+
+        return { ok: false, output: "", cached: false, debug: dbg, errorMessage: "Invalid server response." };
       }
 
       const output = typeof data?.preview_output === "string" ? data.preview_output : "";
@@ -266,7 +325,7 @@ const PlanPreview = () => {
       if (!output || outLen < 50) {
         console.error("[Preview] Missing preview_output in response:", data);
 
-        setPreviewDebug({
+        const dbg: PreviewDebug = {
           ...dbgBase,
           be_build_tag: beBuildTag,
           be_request_id: beRequestId,
@@ -275,14 +334,16 @@ const PlanPreview = () => {
           cached,
           preview_len: outLen,
           error: "Missing preview_output",
-        });
+        };
 
+        setPreviewDebug(dbg);
         setPreviewError("Preview content missing.");
         setPreviewLoading(false);
-        return;
+
+        return { ok: false, output: "", cached, debug: dbg, errorMessage: "Preview content missing." };
       }
 
-      setPreviewDebug({
+      const dbg: PreviewDebug = {
         ...dbgBase,
         be_build_tag: beBuildTag || data?.build,
         be_request_id: beRequestId || data?.request_id,
@@ -291,22 +352,54 @@ const PlanPreview = () => {
         cached,
         preview_len: outLen,
         error: null,
-      });
+      };
 
+      setPreviewDebug(dbg);
       setPreviewContent(output);
       setPreviewLoading(false);
+
+      return { ok: true, output, cached, debug: dbg };
     } catch (err) {
       console.error("[Preview] Unexpected error:", err);
 
-      setPreviewDebug({
+      const dbg: PreviewDebug = {
         ...dbgBase,
         ok: false,
         cached: false,
         error: "Network/Runtime error",
-      });
+      };
 
+      setPreviewDebug(dbg);
       setPreviewError("Unexpected error during preview generation.");
       setPreviewLoading(false);
+
+      return {
+        ok: false,
+        output: "",
+        cached: false,
+        debug: dbg,
+        errorMessage: "Unexpected error during preview generation.",
+      };
+    }
+  };
+
+  const generatePreviewWithAutoHeal = async (leadId: string) => {
+    // Reset per new lead
+    autoRegenAttemptedRef.current = false;
+
+    // 1) First call uses URL force flag (normally false)
+    const first = await runGeneratePreview(leadId, forceFromUrl);
+    if (!first.ok) return;
+
+    // If user explicitly forced, never auto-heal (avoid surprise extra calls)
+    if (forceFromUrl) return;
+
+    // 2) Auto-heal ONLY if cached + looks generic, and only once
+    if (first.cached === true && looksGenericPreview(first.output) && !autoRegenAttemptedRef.current) {
+      autoRegenAttemptedRef.current = true;
+      console.log("[Preview] Cached output looks generic → auto-regenerating with force=1");
+
+      await runGeneratePreview(leadId, true);
     }
   };
 
@@ -324,7 +417,7 @@ const PlanPreview = () => {
       return;
     }
 
-    runGeneratePreview(leadId, forceFromUrl);
+    generatePreviewWithAutoHeal(leadId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leadIdFromUrl, supabaseBaseUrl, forceFromUrl]);
 
@@ -528,25 +621,27 @@ const PlanPreview = () => {
       <div className="h-full w-full max-w-3xl mx-auto px-6 pt-12 md:pt-16">
         <p className="text-xs uppercase tracking-wider text-form-muted mb-2">Website plan preview</p>
 
-        {/* ✅ FE BUILD TAG */}
+        {/* ✅ FE BUILD TAG (tiny) */}
         <p className="text-[10px] text-form-muted mb-2 font-mono">{FE_BUILD_TAG}</p>
 
-        {/* ✅ Debug overlay (dev-friendly, always visible but tiny) */}
-        <div className="mb-6 rounded-lg border border-form-border bg-white/50 px-3 py-2">
-          <div className="text-[10px] font-mono text-form-muted leading-relaxed">
-            <div>fe_build_version: {previewDebug.fe_build_version}</div>
-            <div>endpoint: {previewDebug.endpoint}</div>
-            <div>lead: {previewDebug.lead_id || "—"}</div>
-            <div>force: {previewDebug.force ? "true" : "false"}</div>
-            <div>cached: {typeof previewDebug.cached === "boolean" ? String(previewDebug.cached) : "—"}</div>
-            <div>be_build: {previewDebug.be_build_tag || "—"}</div>
-            <div>request_id: {previewDebug.be_request_id || "—"}</div>
-            <div>http: {typeof previewDebug.http_status === "number" ? previewDebug.http_status : "—"}</div>
-            <div>preview_len: {typeof previewDebug.preview_len === "number" ? previewDebug.preview_len : "—"}</div>
-            <div>ts: {previewDebug.ts}</div>
-            {previewDebug.error ? <div className="text-destructive">error: {previewDebug.error}</div> : null}
+        {/* ✅ Debug overlay only if &debug=1 */}
+        {debugFromUrl ? (
+          <div className="mb-6 rounded-lg border border-form-border bg-white/50 px-3 py-2">
+            <div className="text-[10px] font-mono text-form-muted leading-relaxed">
+              <div>fe_build_version: {previewDebug.fe_build_version}</div>
+              <div>endpoint: {previewDebug.endpoint}</div>
+              <div>lead: {previewDebug.lead_id || "—"}</div>
+              <div>force: {previewDebug.force ? "true" : "false"}</div>
+              <div>cached: {typeof previewDebug.cached === "boolean" ? String(previewDebug.cached) : "—"}</div>
+              <div>be_build: {previewDebug.be_build_tag || "—"}</div>
+              <div>request_id: {previewDebug.be_request_id || "—"}</div>
+              <div>http: {typeof previewDebug.http_status === "number" ? previewDebug.http_status : "—"}</div>
+              <div>preview_len: {typeof previewDebug.preview_len === "number" ? previewDebug.preview_len : "—"}</div>
+              <div>ts: {previewDebug.ts}</div>
+              {previewDebug.error ? <div className="text-destructive">error: {previewDebug.error}</div> : null}
+            </div>
           </div>
-        </div>
+        ) : null}
 
         <div className="prose prose-sm max-w-none">
           {previewLoading ? (
@@ -563,7 +658,7 @@ const PlanPreview = () => {
                   variant="outline"
                   onClick={() => {
                     if (!leadIdFromUrl) return;
-                    runGeneratePreview(leadIdFromUrl, forceFromUrl);
+                    generatePreviewWithAutoHeal(leadIdFromUrl);
                   }}
                   className="gap-2"
                 >
