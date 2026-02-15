@@ -681,7 +681,31 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const wizardSnippet = snippet(formatted);
 
     const systemPrompt = getSystemPrompt(requestId);
-    const userPrompt = getPreviewTemplate(requestId).replace("{wizard_data}", formatted);
+
+    // ✅ Hardened placeholder injection (covers common variants)
+    const template = getPreviewTemplate(requestId);
+
+    let userPrompt = template
+      .replaceAll("{wizard_data}", formatted)
+      .replaceAll("{{wizard_data}}", formatted)
+      .replaceAll("{WIZARD_DATA}", formatted)
+      .replaceAll("{{WIZARD_DATA}}", formatted)
+      .replaceAll("{ wizard_data }", formatted)
+      .replaceAll("{{ wizard_data }}", formatted);
+
+    // 🔍 Injection verification warning (does not break flow)
+    if (formatted.length > 0 && !userPrompt.includes(formatted.substring(0, 20))) {
+      log({
+        fn: FN,
+        request_id: requestId,
+        ts: new Date().toISOString(),
+        lead_id: leadId,
+        step: "wizard_injection_warning",
+        status: "error",
+        message: "Wizard data may NOT have been injected into prompt template",
+        force,
+      });
+    }
 
     const previewOutput = await generateWithOpenAI(requestId, leadId, systemPrompt, userPrompt, wizardSnippet, force);
 
