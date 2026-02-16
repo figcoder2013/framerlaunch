@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const BUILD_TAG = "FL-REQUEST-VERIFICATION-2026-02-15-EMAIL-MULTILEAD-02";
+const BUILD_TAG = "FL-REQUEST-VERIFICATION-2026-02-16-VERIFY-EMAIL-01";
 
 const ALLOWED_ORIGINS = [
   "https://www.framerlaunch.com",
@@ -22,14 +22,6 @@ function getCorsHeaders(req: Request): Record<string, string> {
   };
 }
 
-function noStoreHeaders(): Record<string, string> {
-  return {
-    "Cache-Control": "no-store, max-age=0",
-    Pragma: "no-cache",
-    Expires: "0",
-  };
-}
-
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Body = {
@@ -38,8 +30,6 @@ type Body = {
   source?: string;
   referrer?: string;
 };
-
-type SendEmailResult = { ok: true; id?: string; raw?: string } | { ok: false; status?: number; raw?: string };
 
 function sha256Hex(input: string): Promise<string> {
   const enc = new TextEncoder().encode(input);
@@ -57,7 +47,7 @@ async function sendResendEmail(args: {
   apiKey: string;
   subject: string;
   html: string;
-}): Promise<SendEmailResult> {
+}): Promise<{ ok: true; provider_message_id?: string } | { ok: false; status?: number; raw?: string }> {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -73,21 +63,16 @@ async function sendResendEmail(args: {
   });
 
   const raw = await res.text();
-
   if (!res.ok) return { ok: false, status: res.status, raw };
 
-  // Resend returns JSON with an id (best-effort parse)
-  let id: string | undefined = undefined;
+  // Resend returns JSON with id
   try {
     const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && "id" in parsed && typeof (parsed as any).id === "string") {
-      id = (parsed as any).id;
-    }
+    const id = parsed?.id || parsed?.data?.id;
+    return { ok: true, provider_message_id: typeof id === "string" ? id : undefined };
   } catch {
-    // raw might not be JSON; that's ok
+    return { ok: true };
   }
-
-  return { ok: true, id, raw };
 }
 
 Deno.serve(async (req) => {
@@ -95,16 +80,14 @@ Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
   const headers = {
     ...corsHeaders,
-    ...noStoreHeaders(),
     "Content-Type": "application/json",
     "x-request-id": requestId,
     "x-build-tag": BUILD_TAG,
   };
 
-  if (req.method === "OPTIONS")
-    return new Response(null, { status: 204, headers: { ...corsHeaders, ...noStoreHeaders() } });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
 
-  // Optional GET health
+  // Safe debug GET
   if (req.method === "GET") {
     return new Response(JSON.stringify({ ok: true, fn: "request-verification", build: BUILD_TAG }), {
       status: 200,
@@ -126,72 +109,41 @@ Deno.serve(async (req) => {
     const email = (body.email || "").trim().toLowerCase();
 
     if (!leadId || !UUID_REGEX.test(leadId)) {
-      return new Response(
-        JSON.stringify({ ok: false, request_id: requestId, code: "INVALID_LEAD_ID", error: "Invalid lead_id" }),
-        {
-          status: 400,
-          headers,
-        },
-      );
+      return new Response(JSON.stringify({ ok: false, code: "INVALID_LEAD_ID", error: "Invalid lead_id" }), {
+        status: 400,
+        headers,
+      });
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!email || !emailRegex.test(email) || email.length > 255) {
-      return new Response(
-        JSON.stringify({ ok: false, request_id: requestId, code: "INVALID_EMAIL", error: "Invalid email" }),
-        {
-          status: 400,
-          headers,
-        },
-      );
+      return new Response(JSON.stringify({ ok: false, code: "INVALID_EMAIL", error: "Invalid email" }), {
+        status: 400,
+        headers,
+      });
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    if (!supabaseUrl || !serviceKey) {
-      return new Response(
-        JSON.stringify({
-          ok: false,
-          request_id: requestId,
-          code: "MISSING_SUPABASE_ENV",
-          error: "Server misconfigured",
-        }),
-        {
-          status: 500,
-          headers,
-        },
-      );
-    }
-
     const admin = createClient(supabaseUrl, serviceKey);
 
-    const { data: lead, error: leadErr } = await admin
-      .from("leads")
-      .select("id, email, verified, deleted_at, source, referrer")
-      .eq("id", leadId)
-      .maybeSingle();
+    const { data: lead, error: leadErr } = await admin.from("leads").select("*").eq("id", leadId).maybeSingle();
 
     if (leadErr) {
-      return new Response(
-        JSON.stringify({ ok: false, request_id: requestId, code: "LEAD_FETCH_FAILED", error: "Failed to fetch lead" }),
-        {
-          status: 500,
-          headers,
-        },
-      );
+      return new Response(JSON.stringify({ ok: false, code: "LEAD_FETCH_FAILED", error: "Failed to fetch lead" }), {
+        status: 500,
+        headers,
+      });
     }
     if (!lead || lead.deleted_at) {
-      return new Response(
-        JSON.stringify({ ok: false, request_id: requestId, code: "LEAD_NOT_FOUND", error: "Lead not found" }),
-        {
-          status: 404,
-          headers,
-        },
-      );
+      return new Response(JSON.stringify({ ok: false, code: "LEAD_NOT_FOUND", error: "Lead not found" }), {
+        status: 404,
+        headers,
+      });
     }
 
-    // ✅ ONLY RULE: Lead email immutability (one lead = one email)
-    // ✅ Multi-project rule stays: same email can exist on MANY leads (no EMAIL_EXISTS)
+    // ✅ Multi-lead rule: same email can be used for multiple projects
+    // BUT lead email is immutable once set (protect against cross-binding)
     if (lead.email && lead.email !== email) {
       return new Response(
         JSON.stringify({
@@ -228,56 +180,30 @@ Deno.serve(async (req) => {
       .is("deleted_at", null);
 
     if (updateErr) {
-      return new Response(
-        JSON.stringify({
-          ok: false,
-          request_id: requestId,
-          code: "LEAD_UPDATE_FAILED",
-          error: "Failed to update lead",
-        }),
-        {
-          status: 500,
-          headers,
-        },
-      );
+      return new Response(JSON.stringify({ ok: false, code: "LEAD_UPDATE_FAILED", error: "Failed to update lead" }), {
+        status: 500,
+        headers,
+      });
     }
 
     const apiKey = Deno.env.get("RESEND_API_KEY") || "";
-    const from = Deno.env.get("RESEND_FROM_EMAIL") || "";
+    const fromEmail = (Deno.env.get("RESEND_FROM_EMAIL") || "").trim();
+
     if (!apiKey) {
       return new Response(
-        JSON.stringify({
-          ok: false,
-          request_id: requestId,
-          code: "MISSING_RESEND_API_KEY",
-          error: "Missing RESEND_API_KEY",
-        }),
-        {
-          status: 500,
-          headers,
-        },
+        JSON.stringify({ ok: false, code: "MISSING_RESEND_API_KEY", error: "Missing RESEND_API_KEY" }),
+        { status: 500, headers },
       );
     }
-    if (!from) {
+    if (!fromEmail) {
       return new Response(
-        JSON.stringify({
-          ok: false,
-          request_id: requestId,
-          code: "MISSING_RESEND_FROM_EMAIL",
-          error: "Missing RESEND_FROM_EMAIL",
-        }),
-        {
-          status: 500,
-          headers,
-        },
+        JSON.stringify({ ok: false, code: "MISSING_RESEND_FROM_EMAIL", error: "Missing RESEND_FROM_EMAIL" }),
+        { status: 500, headers },
       );
     }
 
-    const appUrl = (Deno.env.get("APP_URL") || Deno.env.get("FRONTEND_URL") || "https://framerlaunch.com").replace(
-      /\/$/,
-      "",
-    );
-    const verifyLink = `${appUrl}/plan?lead=${encodeURIComponent(leadId)}&token=${encodeURIComponent(rawToken)}`;
+    // ✅ CRITICAL FIX: send user to verify-email (which mints plan token + redirects to /plan)
+    const verifyLink = `${supabaseUrl}/functions/v1/verify-email?token=${encodeURIComponent(rawToken)}`;
 
     const subject = "Your FramerLaunch access link";
     const html = `
@@ -294,6 +220,9 @@ Deno.serve(async (req) => {
         <p style="margin:18px 0 0;color:#6b7280;font-size:12px;">Request ID: ${requestId}</p>
       </div>
     `;
+
+    // ✅ Put display name back: "FramerLaunch <hello@...>"
+    const from = `FramerLaunch <${fromEmail}>`;
 
     const sent = await sendResendEmail({ to: email, from, apiKey, subject, html });
 
@@ -313,37 +242,19 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Helpful server log for tracing deliverability
-    console.log(
-      JSON.stringify({
-        fn: "request-verification",
-        request_id: requestId,
-        lead_id: leadId,
-        normalized_email: email,
-        step: "email_sent",
-        status: "info",
-        message: "Resend accepted email",
-        provider_message_id: sent.id || null,
-        build: BUILD_TAG,
-      }),
-    );
-
     return new Response(
       JSON.stringify({
         ok: true,
         request_id: requestId,
         lead_id: leadId,
-        provider_message_id: sent.id || null,
+        provider_message_id: sent.provider_message_id || null,
       }),
       { status: 200, headers },
     );
   } catch {
-    return new Response(
-      JSON.stringify({ ok: false, request_id: requestId, code: "UNHANDLED", error: "Internal server error" }),
-      {
-        status: 500,
-        headers,
-      },
-    );
+    return new Response(JSON.stringify({ ok: false, code: "UNHANDLED", error: "Internal server error" }), {
+      status: 500,
+      headers,
+    });
   }
 });
