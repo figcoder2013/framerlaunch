@@ -3,7 +3,7 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { z } from "https://esm.sh/zod@3.22.4";
 
-const BUILD_TAG = "FL-RESEND-VERIFICATION-2026-02-15-MULTILEAD-02";
+const BUILD_TAG = "FL-RESEND-VERIFICATION-2026-02-16-VERIFY-EMAIL-01";
 
 interface ErrorDetails {
   provider_status?: number;
@@ -25,7 +25,7 @@ interface SuccessResponseBody {
   ok: true;
   request_id: string;
   lead_id: string;
-  provider_message_id?: string | null;
+  provider_message_id?: string;
 }
 
 const ALLOWED_ORIGINS = [
@@ -42,17 +42,9 @@ function getCorsHeaders(req: Request): Record<string, string> {
     "Access-Control-Allow-Origin": allowedOrigin,
     Vary: "Origin",
     "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+      "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     "Access-Control-Expose-Headers": "x-request-id, x-build-tag",
-  };
-}
-
-function noStoreHeaders(): Record<string, string> {
-  return {
-    "Cache-Control": "no-store, max-age=0",
-    Pragma: "no-cache",
-    Expires: "0",
   };
 }
 
@@ -67,9 +59,6 @@ interface LogEntry {
   message: string;
   code?: number;
   provider_message_id?: string;
-  provider_status?: number;
-  provider_error?: string;
-  token_hash_prefix?: string;
 }
 
 function log(entry: LogEntry): void {
@@ -77,13 +66,7 @@ function log(entry: LogEntry): void {
 }
 
 function createResponseHeaders(corsHeaders: Record<string, string>, requestId: string): Record<string, string> {
-  return {
-    ...corsHeaders,
-    ...noStoreHeaders(),
-    "Content-Type": "application/json",
-    "x-request-id": requestId,
-    "x-build-tag": BUILD_TAG,
-  };
+  return { ...corsHeaders, "Content-Type": "application/json", "x-request-id": requestId, "x-build-tag": BUILD_TAG };
 }
 
 function jsonError(
@@ -99,15 +82,11 @@ function jsonError(
 
 function jsonOk(
   requestId: string,
-  { lead_id, provider_message_id }: { lead_id: string; provider_message_id?: string | null },
+  { lead_id, provider_message_id }: { lead_id: string; provider_message_id?: string },
   headers: Record<string, string>,
 ): Response {
-  const body: SuccessResponseBody = {
-    ok: true,
-    request_id: requestId,
-    lead_id,
-    provider_message_id: provider_message_id ?? null,
-  };
+  const body: SuccessResponseBody = { ok: true, request_id: requestId, lead_id };
+  if (provider_message_id) body.provider_message_id = provider_message_id;
   return new Response(JSON.stringify(body), { status: 200, headers });
 }
 
@@ -159,7 +138,9 @@ const requestSchema = z
     lead_id: z.string().uuid().optional(),
     email: z.string().email().max(255).optional(),
   })
-  .refine((v) => !!v.lead_id || !!v.email, { message: "Either lead_id or email is required" });
+  .refine((v) => !!v.lead_id || !!v.email, {
+    message: "Either lead_id or email is required",
+  });
 
 function generateToken(): string {
   const tokenBytes = new Uint8Array(32);
@@ -180,13 +161,12 @@ async function hashToken(token: string): Promise<string> {
 serve(async (req: Request): Promise<Response> => {
   const corsHeaders = getCorsHeaders(req);
 
-  if (req.method === "OPTIONS")
-    return new Response(null, { status: 204, headers: { ...corsHeaders, ...noStoreHeaders() } });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
 
   const request_id = crypto.randomUUID();
   const responseHeaders = createResponseHeaders(corsHeaders, request_id);
 
-  // Optional GET health
+  // Safe debug GET
   if (req.method === "GET") {
     return new Response(JSON.stringify({ ok: true, fn: "resend-verification", build: BUILD_TAG }), {
       status: 200,
@@ -204,7 +184,7 @@ serve(async (req: Request): Promise<Response> => {
   }
 
   try {
-    const rawBody = await req.json().catch(() => ({}));
+    const rawBody = await req.json();
     const parsed = requestSchema.safeParse(rawBody);
     if (!parsed.success) {
       return jsonError(
@@ -220,11 +200,7 @@ serve(async (req: Request): Promise<Response> => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
-    const rawAppUrl = (Deno.env.get("APP_URL") || Deno.env.get("FRONTEND_URL") || "https://framerlaunch.com").replace(
-      /\/$/,
-      "",
-    );
-    const rawFromEmail = Deno.env.get("RESEND_FROM_EMAIL");
+    const rawFromEmail = (Deno.env.get("RESEND_FROM_EMAIL") || "").trim();
 
     if (!resendApiKey || resendApiKey.trim() === "") {
       return jsonError(
@@ -234,9 +210,7 @@ serve(async (req: Request): Promise<Response> => {
         responseHeaders,
       );
     }
-
-    const fromEmail = rawFromEmail?.trim() || "";
-    const isValidFromEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail);
+    const isValidFromEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawFromEmail);
     if (!isValidFromEmail) {
       return jsonError(
         request_id,
@@ -258,22 +232,20 @@ serve(async (req: Request): Promise<Response> => {
         .eq("id", leadId)
         .maybeSingle();
 
-      if (error || !leadRow) {
+      if (error || !leadRow)
         return jsonError(
           request_id,
           404,
           { code: "LEAD_NOT_FOUND", step: "lookup", error: "Lead not found" },
           responseHeaders,
         );
-      }
-      if (leadRow.deleted_at) {
+      if (leadRow.deleted_at)
         return jsonError(
           request_id,
           410,
           { code: "LEAD_DELETED", step: "lookup", error: "Lead deleted" },
           responseHeaders,
         );
-      }
 
       if (!normalizedEmail) normalizedEmail = (leadRow.email || "").trim().toLowerCase();
       if (!normalizedEmail) {
@@ -295,22 +267,20 @@ serve(async (req: Request): Promise<Response> => {
         .limit(1)
         .maybeSingle();
 
-      if (lookupError) {
+      if (lookupError)
         return jsonError(
           request_id,
           500,
           { code: "LOOKUP_FAILED", step: "lookup", error: "Failed to look up email" },
           responseHeaders,
         );
-      }
-      if (!lead) {
+      if (!lead)
         return jsonError(
           request_id,
           404,
           { code: "LEAD_NOT_FOUND", step: "lookup", error: "No active lead found for this email" },
           responseHeaders,
         );
-      }
 
       leadId = lead.id;
     }
@@ -360,42 +330,28 @@ serve(async (req: Request): Promise<Response> => {
       );
     }
 
-    const verificationLink = `${rawAppUrl}/plan?lead=${encodeURIComponent(leadId!)}&token=${encodeURIComponent(rawToken)}`;
+    // ✅ CRITICAL FIX: always point to verify-email (mints plan token + redirects to /plan)
+    const verificationLink = `${supabaseUrl}/functions/v1/verify-email?token=${encodeURIComponent(rawToken)}`;
 
     const emailHtml = `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        </head>
-        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 40px 20px; background-color: #f5f5f5;">
-          <div style="max-width: 480px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; padding: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
-            <h1 style="font-size: 24px; font-weight: 600; color: #1a1a1a; margin: 0 0 16px 0;">
-              Your website plan is ready
-            </h1>
-            <p style="font-size: 16px; color: #4a4a4a; line-height: 1.6; margin: 0 0 24px 0;">
-              Click the button below to unlock your full personalized website plan.
-            </p>
-            <a href="${verificationLink}"
-               style="display: inline-block; padding: 14px 28px; background-color: #000000; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 500; font-size: 16px;">
-              View My Plan
-            </a>
-            <p style="font-size: 14px; color: #888888; line-height: 1.5; margin: 24px 0 0 0;">
-              This link expires in 24 hours.
-            </p>
-            <p style="font-size: 12px; color: #9ca3af; line-height: 1.5; margin: 16px 0 0 0;">
-              Request ID: ${request_id}
-            </p>
-          </div>
-        </body>
-      </html>
+      <div style="font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; line-height: 1.5;">
+        <h2 style="margin:0 0 12px;">Unlock your full website plan</h2>
+        <p style="margin:0 0 16px;">Click the button below to open your plan. This link can be used once and expires in 24 hours.</p>
+        <p style="margin:0 0 20px;">
+          <a href="${verificationLink}" style="display:inline-block;padding:12px 16px;background:#111827;color:#ffffff;text-decoration:none;border-radius:10px;">
+            Open my plan
+          </a>
+        </p>
+        <p style="margin:0 0 6px;color:#6b7280;font-size:12px;">If the button doesn’t work, copy and paste this link:</p>
+        <p style="margin:0;color:#111827;font-size:12px;word-break:break-all;">${verificationLink}</p>
+        <p style="margin:18px 0 0;color:#6b7280;font-size:12px;">Request ID: ${request_id}</p>
+      </div>
     `;
 
     const { data: emailData, error: emailError } = await resend.emails.send({
-      from: `FramerLaunch <${fromEmail}>`,
+      from: `FramerLaunch <${rawFromEmail}>`,
       to: [normalizedEmail!],
-      subject: "Your FramerLaunch plan is ready",
+      subject: "Your FramerLaunch access link",
       html: emailHtml,
     });
 
@@ -431,7 +387,7 @@ serve(async (req: Request): Promise<Response> => {
       provider_message_id: providerMessageId,
     });
 
-    return jsonOk(request_id, { lead_id: leadId!, provider_message_id: providerMessageId || null }, responseHeaders);
+    return jsonOk(request_id, { lead_id: leadId!, provider_message_id: providerMessageId }, responseHeaders);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
     log({
@@ -443,7 +399,6 @@ serve(async (req: Request): Promise<Response> => {
       message: `Unhandled error: ${errorMessage}`,
       code: 500,
     });
-
     return jsonError(
       request_id,
       500,
