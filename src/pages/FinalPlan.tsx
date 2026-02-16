@@ -15,7 +15,9 @@ interface Message {
 }
 
 // 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
-const BUILD_TAG = "FL-FINAL-PLAN-BUILD-2026-02-13-01";
+const BUILD_TAG = "FL-FINAL-PLAN-BUILD-2026-02-16-OUTPUT1-FIX-01";
+
+const MIN_TEXT_LEN = 50;
 
 const FinalPlan = () => {
   const [searchParams] = useSearchParams();
@@ -55,15 +57,12 @@ const FinalPlan = () => {
     return `${base}?${params.toString()}`;
   };
 
-  // ✅ "simple" fetch: NO cache: "no-store", NO Cache-Control/Pragma headers
-  // We already bust cache via &_ts=...
+  // ✅ "simple" fetch: Accept json only
   const fetchJson = async (url: string, signal?: AbortSignal) => {
     const res = await fetch(url, {
       method: "GET",
       signal,
-      headers: {
-        Accept: "application/json",
-      },
+      headers: { Accept: "application/json" },
     });
     return res;
   };
@@ -79,6 +78,13 @@ const FinalPlan = () => {
       body: JSON.stringify(body),
     });
     return res;
+  };
+
+  const safeText = (v: unknown): string => (typeof v === "string" ? v : "");
+
+  const hasMeaningfulText = (v: unknown, minLen = MIN_TEXT_LEN) => {
+    const s = safeText(v).trim();
+    return s.length >= minLen;
   };
 
   // Load plan on mount
@@ -130,8 +136,15 @@ const FinalPlan = () => {
 
         let data = await response.json();
 
-        // 2) If not generated yet, generate then re-fetch
-        if (!data?.plan?.is_generated) {
+        // ✅ Determine if full plan is generated WITHOUT relying on `is_generated`
+        const previewOutput = safeText(data?.plan?.preview_output);
+        const fullOutput = safeText(data?.plan?.full_output);
+        const finalOutput = safeText(data?.plan?.final_output);
+
+        const hasFull = hasMeaningfulText(fullOutput) || hasMeaningfulText(finalOutput);
+
+        // 2) If full plan not generated yet, generate then re-fetch
+        if (!hasFull) {
           setGeneratingPlan(true);
 
           const genRes = await postJson(
@@ -161,23 +174,47 @@ const FinalPlan = () => {
 
           data = await refreshRes.json();
           setGeneratingPlan(false);
+        } else {
+          setGeneratingPlan(false);
         }
 
-        // 3) Build message history
+        // Re-read after potential re-fetch
+        const preview2 = safeText(data?.plan?.preview_output);
+        const full2 = safeText(data?.plan?.full_output);
+        const final2 = safeText(data?.plan?.final_output);
+
+        // 3) Build message history:
+        // ✅ Output 1 = preview_output (always first)
+        // ✅ Output 2 = full_output OR final_output (second, if exists)
         const initial: Message[] = [];
 
-        if (data?.plan?.full_output) {
-          initial.push({ role: "assistant", content: data.plan.full_output });
+        if (hasMeaningfulText(preview2)) {
+          initial.push({ role: "assistant", content: preview2 });
+        } else if (hasMeaningfulText(full2)) {
+          // fallback only if preview missing (should not happen, but safe)
+          initial.push({ role: "assistant", content: full2 });
+        } else if (hasMeaningfulText(final2)) {
+          initial.push({ role: "assistant", content: final2 });
         }
 
+        // If refinement exists, show it (user then assistant)
         if (data?.refinement) {
           initial.push(
-            { role: "user", content: data.refinement.user_input },
-            { role: "assistant", content: data.refinement.ai_output },
+            { role: "user", content: safeText(data.refinement.user_input) },
+            { role: "assistant", content: safeText(data.refinement.ai_output) },
           );
           setHasReplied(true);
         } else {
           setHasReplied(false);
+        }
+
+        // Show full plan after preview if it exists (and not already shown by refinement)
+        // Priority: final_output > full_output
+        const output2 = hasMeaningfulText(final2) ? final2 : full2;
+
+        // Avoid duplicating if output2 equals preview or is empty
+        if (hasMeaningfulText(output2) && output2.trim() !== preview2.trim()) {
+          initial.push({ role: "assistant", content: output2 });
         }
 
         setMessages(initial);
@@ -245,7 +282,7 @@ const FinalPlan = () => {
       }
 
       const data = await response.json();
-      setMessages((prev) => [...prev, { role: "assistant", content: data.ai_output }]);
+      setMessages((prev) => [...prev, { role: "assistant", content: safeText(data.ai_output) }]);
       setHasReplied(true);
     } catch (error) {
       console.error("Error submitting refinement:", error);
