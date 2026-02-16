@@ -1,22 +1,32 @@
 
 
-## Redeploy Two Edge Functions
+## Add Animated Shader Background to Hero Section
 
-Deploy the latest code for `request-verification` and `resend-verification` without any file changes.
+### Dependencies to Install
+- `three` (version `>=0.133`)
+- `@react-three/fiber` (version `^8.18`)
 
-### Steps
+### New File: `src/components/HeroBackground.tsx`
 
-1. Deploy both functions simultaneously using the deployment tool
-2. Verify each endpoint via GET request
-3. Confirm build tags match:
-   - `request-verification` -> `FL-REQUEST-VERIFICATION-2026-02-16-VERIFY-EMAIL-01`
-   - `resend-verification` -> `FL-RESEND-VERIFICATION-2026-02-16-VERIFY-EMAIL-01`
-4. If tags do not match, redeploy once more
+A standalone, reusable WebGL shader background component with these exact specifications:
 
-### What will NOT be touched
+- Starts with `"use client";`
+- Wrapper div: `<div aria-hidden="true" className="absolute inset-0 z-0 pointer-events-none select-none">`
+- Canvas configured with orthographic camera, `dpr={[1, 2]}`, `gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}`, `style={{ background: "transparent" }}`
+- Contains only the `ShaderPlane` internal component and the two GLSL shader strings (unchanged from the provided code)
+- Uniforms: `u_time` (half-speed elapsed time), `u_resolution` (viewport vec3)
+- No text, buttons, layout containers, margins, padding, or z-index other than z-0
+- Export default `HeroBackground`
 
-- No files created, modified, or deleted
-- No database, RLS, secrets, or env var changes
-- No other edge functions redeployed
-- No frontend changes
+### Modify: `src/components/HeroSection.tsx`
+
+- Import `HeroBackground`
+- Change `<section>` className to include `relative overflow-hidden` (currently has no `relative` or `overflow-hidden`)
+- Add `<HeroBackground />` as first child inside `<section>`
+- Wrap existing content (heading div, MultiStepForm, subtitle paragraph) in `<div className="relative z-10">`
+
+### What Will NOT Change
+- Shader logic (used as-is from provided code)
+- Database, edge functions, secrets, env vars, RLS
+- No other files modified
 
