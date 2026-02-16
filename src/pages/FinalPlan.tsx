@@ -15,7 +15,7 @@ interface Message {
 }
 
 // 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
-const BUILD_TAG = "FL-FINAL-PLAN-BUILD-2026-02-16-OUTPUT1-FIX-01";
+const BUILD_TAG = "FL-FINAL-PLAN-BUILD-2026-02-16-OUTPUT1-DUP-SCROLLFIX-01";
 
 const MIN_TEXT_LEN = 50;
 
@@ -44,20 +44,20 @@ const FinalPlan = () => {
   // Prevent double-run in React StrictMode (dev)
   const didLoadRef = useRef(false);
 
+  // ✅ Controls scroll behavior
+  const isInitialRenderScrollRef = useRef(true);
+  const shouldAutoScrollToBottomRef = useRef(false);
+
   const buildGetPlanUrl = (lead: string, token: string, plan?: string | null) => {
     const base = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/get-plan`;
     const params = new URLSearchParams();
     params.set("lead", lead);
     params.set("token", token);
     if (plan) params.set("plan", plan);
-
-    // cache-buster (backend ignores unknown params)
     params.set("_ts", Date.now().toString());
-
     return `${base}?${params.toString()}`;
   };
 
-  // ✅ "simple" fetch: Accept json only
   const fetchJson = async (url: string, signal?: AbortSignal) => {
     const res = await fetch(url, {
       method: "GET",
@@ -137,14 +137,12 @@ const FinalPlan = () => {
         let data = await response.json();
 
         // ✅ Determine if full plan is generated WITHOUT relying on `is_generated`
-        const previewOutput = safeText(data?.plan?.preview_output);
-        const fullOutput = safeText(data?.plan?.full_output);
-        const finalOutput = safeText(data?.plan?.final_output);
-
-        const hasFull = hasMeaningfulText(fullOutput) || hasMeaningfulText(finalOutput);
+        const fullOutput0 = safeText(data?.plan?.full_output);
+        const finalOutput0 = safeText(data?.plan?.final_output);
+        const hasFull0 = hasMeaningfulText(fullOutput0) || hasMeaningfulText(finalOutput0);
 
         // 2) If full plan not generated yet, generate then re-fetch
-        if (!hasFull) {
+        if (!hasFull0) {
           setGeneratingPlan(true);
 
           const genRes = await postJson(
@@ -179,43 +177,45 @@ const FinalPlan = () => {
         }
 
         // Re-read after potential re-fetch
-        const preview2 = safeText(data?.plan?.preview_output);
-        const full2 = safeText(data?.plan?.full_output);
-        const final2 = safeText(data?.plan?.final_output);
+        const preview = safeText(data?.plan?.preview_output);
+        const full = safeText(data?.plan?.full_output);
+        const final = safeText(data?.plan?.final_output);
+
+        const refinementUser = safeText(data?.refinement?.user_input);
+        const refinementAi = safeText(data?.refinement?.ai_output);
+        const hasRefinement = hasMeaningfulText(refinementUser) && hasMeaningfulText(refinementAi);
 
         // 3) Build message history:
-        // ✅ Output 1 = preview_output (always first)
-        // ✅ Output 2 = full_output OR final_output (second, if exists)
+        // ✅ Output 1 = preview_output (only ONE)
+        // ✅ If refinement exists: show refinement messages, and DO NOT append full/final (prevents "old Output 1")
+        // ✅ If no refinement: show output2 from final/full (optional)
         const initial: Message[] = [];
 
-        if (hasMeaningfulText(preview2)) {
-          initial.push({ role: "assistant", content: preview2 });
-        } else if (hasMeaningfulText(full2)) {
-          // fallback only if preview missing (should not happen, but safe)
-          initial.push({ role: "assistant", content: full2 });
-        } else if (hasMeaningfulText(final2)) {
-          initial.push({ role: "assistant", content: final2 });
+        if (hasMeaningfulText(preview)) {
+          initial.push({ role: "assistant", content: preview });
+        } else if (hasMeaningfulText(full)) {
+          // safety fallback
+          initial.push({ role: "assistant", content: full });
+        } else if (hasMeaningfulText(final)) {
+          initial.push({ role: "assistant", content: final });
         }
 
-        // If refinement exists, show it (user then assistant)
-        if (data?.refinement) {
-          initial.push(
-            { role: "user", content: safeText(data.refinement.user_input) },
-            { role: "assistant", content: safeText(data.refinement.ai_output) },
-          );
+        if (hasRefinement) {
+          initial.push({ role: "user", content: refinementUser }, { role: "assistant", content: refinementAi });
           setHasReplied(true);
         } else {
           setHasReplied(false);
+
+          // Only show output2 when there is NO refinement yet
+          const output2 = hasMeaningfulText(final) ? final : full;
+          if (hasMeaningfulText(output2) && output2.trim() !== preview.trim()) {
+            initial.push({ role: "assistant", content: output2 });
+          }
         }
 
-        // Show full plan after preview if it exists (and not already shown by refinement)
-        // Priority: final_output > full_output
-        const output2 = hasMeaningfulText(final2) ? final2 : full2;
-
-        // Avoid duplicating if output2 equals preview or is empty
-        if (hasMeaningfulText(output2) && output2.trim() !== preview2.trim()) {
-          initial.push({ role: "assistant", content: output2 });
-        }
+        // ✅ On initial load: user should start reading from top
+        isInitialRenderScrollRef.current = true;
+        shouldAutoScrollToBottomRef.current = false;
 
         setMessages(initial);
         setPlanLoading(false);
@@ -233,10 +233,22 @@ const FinalPlan = () => {
     return () => controller.abort();
   }, [leadId, planId, planToken]);
 
-  // Scroll to bottom when messages change
+  // ✅ Scroll behavior:
+  // - first render: scroll to TOP
+  // - afterwards: scroll to bottom ONLY when we explicitly request it (send/refinement etc.)
   useEffect(() => {
-    if (chatContainerRef.current) {
-      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    const el = chatContainerRef.current;
+    if (!el) return;
+
+    if (isInitialRenderScrollRef.current) {
+      el.scrollTop = 0;
+      isInitialRenderScrollRef.current = false;
+      return;
+    }
+
+    if (shouldAutoScrollToBottomRef.current) {
+      el.scrollTop = el.scrollHeight;
+      shouldAutoScrollToBottomRef.current = false;
     }
   }, [messages]);
 
@@ -246,6 +258,10 @@ const FinalPlan = () => {
     setIsSubmittingRefinement(true);
 
     const trimmedMessage = userMessage.trim();
+
+    // ✅ user just interacted: auto-scroll to bottom
+    shouldAutoScrollToBottomRef.current = true;
+
     setMessages((prev) => [...prev, { role: "user", content: trimmedMessage }]);
     setUserMessage("");
 
@@ -282,6 +298,10 @@ const FinalPlan = () => {
       }
 
       const data = await response.json();
+
+      // ✅ auto-scroll to bottom for assistant reply
+      shouldAutoScrollToBottomRef.current = true;
+
       setMessages((prev) => [...prev, { role: "assistant", content: safeText(data.ai_output) }]);
       setHasReplied(true);
     } catch (error) {
