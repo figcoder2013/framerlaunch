@@ -1,43 +1,22 @@
 
 
-## Create `edge-health` Edge Function
+## Redeploy Two Edge Functions
 
-A lightweight health-check endpoint at `supabase/functions/edge-health/index.ts`.
+Deploy the latest code for `request-verification` and `resend-verification` without any file changes.
 
-### Behavior
+### Steps
 
-- **OPTIONS** returns 204 with CORS + no-store headers
-- **GET / POST** returns 200 with JSON: `{ ok, fn, build, request_id, method, ts }`
-- Any other method returns 405
+1. Deploy both functions simultaneously using the deployment tool
+2. Verify each endpoint via GET request
+3. Confirm build tags match:
+   - `request-verification` -> `FL-REQUEST-VERIFICATION-2026-02-16-VERIFY-EMAIL-01`
+   - `resend-verification` -> `FL-RESEND-VERIFICATION-2026-02-16-VERIFY-EMAIL-01`
+4. If tags do not match, redeploy once more
 
-### Response headers (all responses)
+### What will NOT be touched
 
-| Header | Value |
-|--------|-------|
-| `x-build-tag` | `edge-health@1.0.0` |
-| `x-request-id` | UUID per request |
-| `Cache-Control` | `no-store, max-age=0` |
-| `Pragma` | `no-cache` |
-| `Expires` | `0` |
-
-### CORS
-
-- Dynamic origin matching: `framerlaunch.com`, `www.framerlaunch.com`, `framerlaunch.lovable.app`, `FRONTEND_URL` env
-- `Access-Control-Allow-Headers`: `authorization, x-client-info, apikey, content-type, cache-control, pragma` + Supabase client headers
-- `Access-Control-Expose-Headers`: `x-build-tag, x-request-id`
-
-### Files
-
-| File | Action |
-|------|--------|
-| `supabase/functions/edge-health/index.ts` | Create |
-| `supabase/config.toml` | Auto-updated (`verify_jwt = false`) |
-
-No other files touched.
-
-### Technical notes
-
-- `Deno.serve()` pattern
-- No database calls, no secrets needed
-- Pure liveness check
+- No files created, modified, or deleted
+- No database, RLS, secrets, or env var changes
+- No other edge functions redeployed
+- No frontend changes
 
