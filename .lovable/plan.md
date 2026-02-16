@@ -1,32 +1,30 @@
 
 
-## Add Animated Shader Background to Hero Section
+## Change Primary Green Color from #06FF00 to #1EB281
 
-### Dependencies to Install
-- `three` (version `>=0.133`)
-- `@react-three/fiber` (version `^8.18`)
+### What Changes
 
-### New File: `src/components/HeroBackground.tsx`
+**File: `src/index.css`** -- 8 replacements of `118 100% 50%` with `160 71% 41%`:
 
-A standalone, reusable WebGL shader background component with these exact specifications:
+| Variable | Location | Old (HSL) | New (HSL) |
+|---|---|---|---|
+| `--primary` | `:root` | `118 100% 50%` | `160 71% 41%` |
+| `--ring` | `:root` | `118 100% 50%` | `160 71% 41%` |
+| `--sidebar-primary` | `:root` | `118 100% 50%` | `160 71% 41%` |
+| `--sidebar-ring` | `:root` | `118 100% 50%` | `160 71% 41%` |
+| `--primary` | `.dark` | `118 100% 50%` | `160 71% 41%` |
+| `--ring` | `.dark` | `118 100% 50%` | `160 71% 41%` |
+| `--sidebar-primary` | `.dark` | `118 100% 50%` | `160 71% 41%` |
+| `--sidebar-ring` | `.dark` | `118 100% 50%` | `160 71% 41%` |
 
-- Starts with `"use client";`
-- Wrapper div: `<div aria-hidden="true" className="absolute inset-0 z-0 pointer-events-none select-none">`
-- Canvas configured with orthographic camera, `dpr={[1, 2]}`, `gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}`, `style={{ background: "transparent" }}`
-- Contains only the `ShaderPlane` internal component and the two GLSL shader strings (unchanged from the provided code)
-- Uniforms: `u_time` (half-speed elapsed time), `u_resolution` (viewport vec3)
-- No text, buttons, layout containers, margins, padding, or z-index other than z-0
-- Export default `HeroBackground`
-
-### Modify: `src/components/HeroSection.tsx`
-
-- Import `HeroBackground`
-- Change `<section>` className to include `relative overflow-hidden` (currently has no `relative` or `overflow-hidden`)
-- Add `<HeroBackground />` as first child inside `<section>`
-- Wrap existing content (heading div, MultiStepForm, subtitle paragraph) in `<div className="relative z-10">`
+The comment `/* #06FF00 */` will be updated to `/* #1EB281 */`.
 
 ### What Will NOT Change
-- Shader logic (used as-is from provided code)
-- Database, edge functions, secrets, env vars, RLS
-- No other files modified
+- Shader `baseColor` in `HeroBackground.tsx` (this is a separate GLSL color, not tied to CSS variables -- we can sync it separately if desired)
+- No database, edge functions, or other files modified
 
+### Visual Impact
+The new color (#1EB281) is a softer, more teal-green compared to the previous neon green. It will affect all buttons, links, focus rings, sidebar highlights, and any element using the `primary` color token.
+
+### Technical Details
+HSL conversion of #1EB281: `hsl(160, 71%, 41%)` -- written as `160 71% 41%` in the CSS variable format used by shadcn/ui.
