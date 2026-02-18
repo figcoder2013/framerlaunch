@@ -1,30 +1,33 @@
 
+## Sakrij "Go to Form" dugme na mobilnom
 
-## Change Primary Green Color from #06FF00 to #1EB281
+### Promjena
 
-### What Changes
+**File: `src/components/FloatingButton.tsx`** -- jedna linija
 
-**File: `src/index.css`** -- 8 replacements of `118 100% 50%` with `160 71% 41%`:
+Dodati `hidden md:block` na `className` dugmeta:
 
-| Variable | Location | Old (HSL) | New (HSL) |
-|---|---|---|---|
-| `--primary` | `:root` | `118 100% 50%` | `160 71% 41%` |
-| `--ring` | `:root` | `118 100% 50%` | `160 71% 41%` |
-| `--sidebar-primary` | `:root` | `118 100% 50%` | `160 71% 41%` |
-| `--sidebar-ring` | `:root` | `118 100% 50%` | `160 71% 41%` |
-| `--primary` | `.dark` | `118 100% 50%` | `160 71% 41%` |
-| `--ring` | `.dark` | `118 100% 50%` | `160 71% 41%` |
-| `--sidebar-primary` | `.dark` | `118 100% 50%` | `160 71% 41%` |
-| `--sidebar-ring` | `.dark` | `118 100% 50%` | `160 71% 41%` |
+- `hidden` -- sakriva element na svim veličinama (default: mobile)
+- `md:block` -- prikazuje ga od 768px naviše (tablet + desktop)
 
-The comment `/* #06FF00 */` will be updated to `/* #1EB281 */`.
+### Prije / Poslije
 
-### What Will NOT Change
-- Shader `baseColor` in `HeroBackground.tsx` (this is a separate GLSL color, not tied to CSS variables -- we can sync it separately if desired)
-- No database, edge functions, or other files modified
+Trenutno:
+```
+className="fixed bottom-6 right-6 z-40 px-6 py-3 rounded-full ..."
+```
 
-### Visual Impact
-The new color (#1EB281) is a softer, more teal-green compared to the previous neon green. It will affect all buttons, links, focus rings, sidebar highlights, and any element using the `primary` color token.
+Novo:
+```
+className="hidden md:block fixed bottom-6 right-6 z-40 px-6 py-3 rounded-full ..."
+```
 
-### Technical Details
-HSL conversion of #1EB281: `hsl(160, 71%, 41%)` -- written as `160 71% 41%` in the CSS variable format used by shadcn/ui.
+### Rezultat
+
+| Ekran | Vidljivost |
+|---|---|
+| Mobile (< 768px) | Sakriven |
+| Tablet (≥ 768px) | Vidljiv |
+| Desktop (≥ 1024px) | Vidljiv |
+
+Nema promjena u logici, samo vizuelno skrivanje putem Tailwind breakpoint klase.
