@@ -1,33 +1,36 @@
 
-## Sakrij "Go to Form" dugme na mobilnom
+## Ukloni animiranu pozadinu, zamijeni sa crnom bojom
 
-### Promjena
+### Sta se mijenja
 
-**File: `src/components/FloatingButton.tsx`** -- jedna linija
+Samo **jedan file**: `src/components/HeroSection.tsx`
 
-Dodati `hidden md:block` na `className` dugmeta:
+#### 1. Ukloni `<HeroBackground />` komponentu i njen import
 
-- `hidden` -- sakriva element na svim veličinama (default: mobile)
-- `md:block` -- prikazuje ga od 768px naviše (tablet + desktop)
+Linija 2 (`import HeroBackground from "./HeroBackground"`) i linija 7 (`<HeroBackground />`) se brisu.
+
+#### 2. Dodaj crnu pozadinu direktno na `<section>`
+
+Dodat `bg-black` na postojeci `className` u `<section>` tagu.
 
 ### Prije / Poslije
 
-Trenutno:
+Prije:
 ```
-className="fixed bottom-6 right-6 z-40 px-6 py-3 rounded-full ..."
-```
-
-Novo:
-```
-className="hidden md:block fixed bottom-6 right-6 z-40 px-6 py-3 rounded-full ..."
+<section className="relative overflow-hidden min-h-screen ...">
+  <HeroBackground />
+  <div className="relative z-10">
 ```
 
-### Rezultat
+Poslije:
+```
+<section className="relative overflow-hidden min-h-screen bg-black ...">
+  <div className="relative z-10">
+```
 
-| Ekran | Vidljivost |
-|---|---|
-| Mobile (< 768px) | Sakriven |
-| Tablet (≥ 768px) | Vidljiv |
-| Desktop (≥ 1024px) | Vidljiv |
+### Sta se NE mijenja
 
-Nema promjena u logici, samo vizuelno skrivanje putem Tailwind breakpoint klase.
+- `HeroBackground.tsx` fajl ostaje u projektu (ne brise se)
+- Sav sadrzaj Hero sekcije (h1, h2, forma, paragraph) -- netaknuto
+- Sve ostale komponente i stranice -- netaknuto
+- Nikakva logika, routing, edge funkcije -- netaknuto
