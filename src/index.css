@@ -5,7 +5,7 @@
 /*
 FramerLaunch UI System — Apple Minimal (LOCKED)
 Light default
-Dark via data-theme="dark"
+Dark via data-theme="dark" (and compatible with .dark)
 */
 
 @layer base {
@@ -24,7 +24,6 @@ Dark via data-theme="dark"
     --popover-foreground: 240 6% 12%;
 
     /* Apple Blue Accent */
-
     --primary: 211 100% 50%; /* #007AFF */
     --primary-foreground: 0 0% 100%;
 
@@ -44,23 +43,19 @@ Dark via data-theme="dark"
     --radius: 0.75rem;
 
     /* Wizard Sheet */
-
     --form-surface: 0 0% 100%;
     --form-foreground: 240 6% 12%;
     --form-border: 240 6% 91%;
     --form-muted: 240 4% 46%;
 
     /* Navbar Glass */
-
     --glass-bg: 0 0% 100% / 0.7;
     --glass-border: 240 6% 91%;
   }
 
-  html[data-theme="dark"] {
-    /* =========================
-       APPLE DARK MODE
-       ========================= */
-
+  /* Dark mode tokens (supports both data-theme and Tailwind's .dark class) */
+  html[data-theme="dark"],
+  .dark {
     --background: 0 0% 0%; /* #000000 */
     --foreground: 0 0% 100%;
 
@@ -107,37 +102,28 @@ Dark via data-theme="dark"
 
   body {
     @apply bg-background text-foreground;
-
     font-family:
       Inter,
       system-ui,
       -apple-system,
       sans-serif;
-
     -webkit-font-smoothing: antialiased;
-
     text-rendering: optimizeLegibility;
   }
 }
 
 @layer utilities {
   /* NAVBAR GLASS */
-
   .glass-effect {
     background: hsl(var(--glass-bg));
-
     backdrop-filter: blur(20px);
-
     border: 1px solid hsl(var(--glass-border));
   }
 
   /* WIZARD SHEET */
-
   .form-surface {
     background: hsl(var(--form-surface));
-
     color: hsl(var(--form-foreground));
-
     border: 1px solid hsl(var(--form-border));
   }
 }
