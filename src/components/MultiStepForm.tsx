@@ -21,7 +21,23 @@ type FormData = {
   additionalNotes: string;
 };
 
-const featureOptions = ["Blog", "Maps", "Showcase", "Booking"];
+/**
+ * UI labels stay Apple-spec (Blog/Maps/Showcase/Booking),
+ * but values sent to backend remain the ORIGINAL strings
+ * to avoid breaking Edge function / prompt mapping.
+ */
+const featureOptions: Array<{ label: string; value: string }> = [
+  { label: "Blog", value: "Blog or educational content" },
+  { label: "Maps", value: "Google Maps" },
+  { label: "Showcase", value: "Product or service showcase" },
+  { label: "Booking", value: "Booking" },
+];
+
+const CONTENT_AVAILABILITY_OPTIONS: Array<{ label: string; value: string }> = [
+  { label: "I have content", value: "Yes, I have text and visuals" },
+  { label: "Some content", value: "I have some content, but it needs improvement" },
+  { label: "Need content", value: "No, I'll need help with content" },
+];
 
 const MultiStepForm = () => {
   const navigate = useNavigate();
@@ -43,15 +59,11 @@ const MultiStepForm = () => {
     additionalNotes: "",
   });
 
-  // Reflect theme attribute changes (so subtle tints match light/dark)
   const [isDark, setIsDark] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
 
-    const read = () => {
-      setIsDark(root.getAttribute("data-theme") === "dark");
-    };
-
+    const read = () => setIsDark(root.getAttribute("data-theme") === "dark");
     read();
 
     const obs = new MutationObserver(read);
@@ -71,12 +83,12 @@ const MultiStepForm = () => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const toggleFeature = (feature: string) => {
+  const toggleFeature = (featureValue: string) => {
     setFormData((prev) => ({
       ...prev,
-      features: prev.features.includes(feature)
-        ? prev.features.filter((f) => f !== feature)
-        : [...prev.features, feature],
+      features: prev.features.includes(featureValue)
+        ? prev.features.filter((f) => f !== featureValue)
+        : [...prev.features, featureValue],
     }));
   };
 
@@ -91,14 +103,12 @@ const MultiStepForm = () => {
   const handleSubmit = async () => {
     setIsSubmitting(true);
 
-    // Reuse existing lead_id or generate new one
     let leadId = localStorage.getItem("preview_lead_id");
     if (!leadId) {
       leadId = crypto.randomUUID();
       localStorage.setItem("preview_lead_id", leadId);
     }
 
-    // Store wizard data for fallback
     localStorage.setItem("wizard_data", JSON.stringify(formData));
 
     try {
@@ -112,7 +122,6 @@ const MultiStepForm = () => {
       });
     } catch (error) {
       console.error("Generate preview error:", error);
-      // Continue anyway - graceful degradation
     }
 
     navigate("/analysis");
@@ -144,17 +153,14 @@ const MultiStepForm = () => {
   return (
     <div className="w-full max-w-[760px] mx-auto">
       <div className="form-surface rounded-[20px] overflow-hidden" style={{ boxShadow: sheetShadow }}>
-        {/* Fixed-height sheet (all breakpoints): internal scroll happens only in body */}
         <div className="flex flex-col h-[clamp(520px,72dvh,740px)]">
-          {/* Header (sticky inside sheet) */}
+          {/* Header */}
           <div className="flex-shrink-0 bg-[hsl(var(--form-surface))]">
             <div className="px-6 md:px-10 pt-6 md:pt-8">
-              {/* Microcopy (LOCKED placement) */}
               <div className="text-[14px] leading-[20px] font-medium text-muted-foreground">
                 ✦ AI-generated • Free • No commitment
               </div>
 
-              {/* Step / percent row */}
               <div className="mt-4 flex items-center justify-between">
                 <span className="text-[14px] leading-[20px] font-medium text-foreground">
                   Step {step} of {TOTAL_STEPS}
@@ -162,7 +168,6 @@ const MultiStepForm = () => {
                 <span className="text-[14px] leading-[20px] font-normal text-muted-foreground">{progressLabel}</span>
               </div>
 
-              {/* Progress bar (LOCKED inset style) */}
               <div className="mt-3">
                 <div className="h-1 rounded-full bg-[hsl(var(--border))] overflow-hidden">
                   <div
@@ -176,11 +181,10 @@ const MultiStepForm = () => {
               </div>
             </div>
 
-            {/* Divider under the whole header block (LOCKED) */}
             <div className="mt-6 border-b border-[hsl(var(--border))]" />
           </div>
 
-          {/* Body (only scrollable area) */}
+          {/* Body */}
           <div className="flex-1 overflow-y-auto px-6 md:px-10 py-6 md:py-8">
             {step === 1 && <Step1 formData={formData} updateField={updateField} />}
             {step === 2 && <Step2 formData={formData} updateField={updateField} />}
@@ -196,7 +200,7 @@ const MultiStepForm = () => {
             {step === 5 && <Step5 formData={formData} updateField={updateField} />}
           </div>
 
-          {/* Footer (sticky inside sheet) */}
+          {/* Footer */}
           <div className="flex-shrink-0 bg-[hsl(var(--form-surface))] border-t border-[hsl(var(--border))]">
             <div className="px-6 md:px-10 py-4 flex items-center justify-between">
               {step > 1 ? (
@@ -292,9 +296,11 @@ const Segmented = ({
   options: Array<{ label: string; value: string }>;
   onChange: (v: string) => void;
 }) => {
+  const colsClass = options.length === 3 ? "grid-cols-3" : "grid-cols-2";
+
   return (
     <div className="p-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--secondary))]">
-      <div className="grid grid-cols-2 gap-1">
+      <div className={`grid ${colsClass} gap-1`}>
         {options.map((opt) => {
           const active = value === opt.value;
           return (
@@ -413,7 +419,7 @@ const Step3 = ({
   toggleFeature,
   selectedTint,
 }: StepProps & {
-  toggleFeature: (feature: string) => void;
+  toggleFeature: (featureValue: string) => void;
   selectedTint: string;
 }) => (
   <div className="space-y-6 animate-fade-in">
@@ -421,29 +427,22 @@ const Step3 = ({
       <StepTitle>Website features</StepTitle>
 
       <div className="grid grid-cols-2 gap-3">
-        {featureOptions.map((feature) => {
-          const active = formData.features.includes(feature);
+        {featureOptions.map((opt) => {
+          const active = formData.features.includes(opt.value);
           return (
             <button
-              key={feature}
+              key={opt.value}
               type="button"
-              onClick={() => toggleFeature(feature)}
+              onClick={() => toggleFeature(opt.value)}
               aria-pressed={active}
-              className="
-                h-11
-                rounded-xl
-                border
-                text-[14px] font-medium
-                transition-colors
-                hover:bg-[hsl(var(--secondary))]
-              "
+              className="h-11 rounded-xl border text-[14px] font-medium transition-colors hover:bg-[hsl(var(--secondary))]"
               style={{
                 borderColor: active ? "rgb(0,122,255)" : "hsl(var(--border))",
                 backgroundColor: active ? selectedTint : "transparent",
-                color: active ? "hsl(var(--foreground))" : "hsl(var(--foreground))",
+                color: "hsl(var(--foreground))",
               }}
             >
-              {feature}
+              {opt.label}
             </button>
           );
         })}
@@ -474,11 +473,7 @@ const Step3 = ({
       <Segmented
         value={formData.contentAvailability}
         onChange={(v) => updateField("contentAvailability", v)}
-        options={[
-          { label: "I have content", value: "I have content" },
-          { label: "Some content", value: "Some content" },
-          { label: "Need content", value: "Need content" },
-        ]}
+        options={CONTENT_AVAILABILITY_OPTIONS}
       />
     </div>
   </div>
@@ -544,7 +539,6 @@ const Step5 = ({ formData, updateField }: StepProps) => (
           focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
         "
       />
-
       <Helper>Ready to generate your website plan! Click the button below to start the AI analysis.</Helper>
     </div>
   </div>
