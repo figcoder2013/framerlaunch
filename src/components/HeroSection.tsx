@@ -1,17 +1,18 @@
+import HeroBackground from "./HeroBackground";
 import MultiStepForm from "./MultiStepForm";
 
 const HeroSection = () => {
   return (
     <section className="relative overflow-hidden min-h-[100dvh] bg-background">
-      {/* NOTE (LOCKED spec):
-          Mesh background is added later (Hero only) after sheet layout is finalized.
-          Wizard sheet must remain 100% solid.
-      */}
+      {/* Hero-only background layers */}
+      <div className="absolute inset-0 z-0">
+        <HeroBackground />
+      </div>
 
-      <div className="relative z-10 mx-auto max-w-[1100px] px-4 md:px-6">
+      <div className="relative mx-auto max-w-[1100px] px-4 md:px-6">
         <div className="min-h-[100dvh] pt-24 md:pt-28 pb-4 md:pb-16 flex flex-col">
-          {/* Top zone (always visible) */}
-          <div className="text-center flex-shrink-0">
+          {/* Top zone (z=2) */}
+          <div className="relative z-20 text-center flex-shrink-0">
             <h1 className="text-[36px] leading-[44px] md:text-[56px] md:leading-[64px] font-semibold tracking-[-0.02em] text-foreground">
               Generate your AI website plan
             </h1>
@@ -21,8 +22,8 @@ const HeroSection = () => {
             </p>
           </div>
 
-          {/* Bottom zone (wizard product sheet) */}
-          <div className="flex-1 flex items-end justify-center mt-6 md:mt-12 pb-3 md:pb-0">
+          {/* Bottom zone (wizard sheet z=3) */}
+          <div className="relative z-30 flex-1 flex items-end justify-center mt-6 md:mt-12 pb-3 md:pb-0">
             <div className="w-full">
               <MultiStepForm />
             </div>
