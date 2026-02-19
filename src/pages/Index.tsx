@@ -8,7 +8,6 @@ import FAQ from "@/components/FAQ";
 import FramerTemplates from "@/components/FramerTemplates";
 import ContactSection from "@/components/ContactSection";
 import Footer from "@/components/Footer";
-import FloatingButton from "@/components/FloatingButton";
 
 const Index = () => {
   return (
@@ -23,7 +22,6 @@ const Index = () => {
       <FramerTemplates />
       <ContactSection />
       <Footer />
-      <FloatingButton />
     </div>
   );
 };
