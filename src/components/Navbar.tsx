@@ -23,9 +23,11 @@ const Navbar = () => {
 
     if (theme === "dark") {
       root.setAttribute("data-theme", "dark");
+      root.classList.add("dark");
       localStorage.setItem(THEME_STORAGE_KEY, "dark");
     } else {
       root.removeAttribute("data-theme");
+      root.classList.remove("dark");
       localStorage.setItem(THEME_STORAGE_KEY, "light");
     }
   }, [theme]);
