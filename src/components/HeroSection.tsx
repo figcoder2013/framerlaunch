@@ -1,10 +1,8 @@
 import MultiStepForm from "./MultiStepForm";
-import HeroBackground from "./HeroBackground";
 
 const HeroSection = () => {
   return (
-    <section className="relative overflow-hidden min-h-screen flex flex-col justify-center pt-20 md:pt-24 pb-12 px-4">
-      <HeroBackground />
+    <section className="relative overflow-hidden min-h-screen flex flex-col justify-center pt-20 md:pt-24 pb-12 px-4 bg-black">
       <div className="relative z-10">
         <div className="container mx-auto max-w-4xl text-center mb-8 md:mb-12">
           <h1 className="text-3xl md:text-5xl lg:text-6xl font-bold text-foreground mb-4 md:mb-6 leading-tight">
