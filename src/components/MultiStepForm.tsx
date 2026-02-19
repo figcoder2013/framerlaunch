@@ -22,9 +22,8 @@ type FormData = {
 };
 
 /**
- * UI labels stay Apple-spec (Blog/Maps/Showcase/Booking),
- * but values sent to backend remain the ORIGINAL strings
- * to avoid breaking Edge function / prompt mapping.
+ * IMPORTANT: Values sent to backend remain ORIGINAL strings (functional stability).
+ * UI labels can be short, but values MUST stay the same.
  */
 const featureOptions: Array<{ label: string; value: string }> = [
   { label: "Blog", value: "Blog or educational content" },
@@ -59,6 +58,7 @@ const MultiStepForm = () => {
     additionalNotes: "",
   });
 
+  // Theme detection (UI only)
   const [isDark, setIsDark] = useState(false);
   useEffect(() => {
     const root = document.documentElement;
@@ -72,12 +72,17 @@ const MultiStepForm = () => {
     return () => obs.disconnect();
   }, []);
 
+  // Subtle selected tint (LOCKED)
   const selectedTint = useMemo(() => (isDark ? "rgba(0,122,255,0.14)" : "rgba(0,122,255,0.08)"), [isDark]);
 
+  // Stronger shadow for contrast against background
   const sheetShadow = useMemo(
-    () => (isDark ? "0 20px 60px rgba(0,0,0,0.5)" : "0 20px 60px rgba(0,0,0,0.08)"),
+    () => (isDark ? "0 24px 70px rgba(0,0,0,0.62)" : "0 24px 70px rgba(0,0,0,0.10)"),
     [isDark],
   );
+
+  // Field surfaces need contrast vs sheet
+  const fieldBg = useMemo(() => (isDark ? "rgba(255,255,255,0.06)" : "rgba(29,29,31,0.04)"), [isDark]);
 
   const updateField = <K extends keyof FormData>(field: K, value: FormData[K]) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -152,15 +157,20 @@ const MultiStepForm = () => {
 
   return (
     <div className="w-full max-w-[760px] mx-auto">
-      <div className="form-surface rounded-[20px] overflow-hidden" style={{ boxShadow: sheetShadow }}>
+      <div
+        className="form-surface rounded-[20px] overflow-hidden ring-1 ring-[hsl(var(--border))]"
+        style={{ boxShadow: sheetShadow }}
+      >
         <div className="flex flex-col h-[clamp(520px,72dvh,740px)]">
-          {/* Header */}
+          {/* Header (sticky inside sheet) */}
           <div className="flex-shrink-0 bg-[hsl(var(--form-surface))]">
             <div className="px-6 md:px-10 pt-6 md:pt-8">
-              <div className="text-[14px] leading-[20px] font-medium text-muted-foreground">
+              {/* Microcopy (CENTERED as requested) */}
+              <div className="text-center text-[14px] leading-[20px] font-medium text-muted-foreground">
                 ✦ AI-generated • Free • No commitment
               </div>
 
+              {/* Step / percent row */}
               <div className="mt-4 flex items-center justify-between">
                 <span className="text-[14px] leading-[20px] font-medium text-foreground">
                   Step {step} of {TOTAL_STEPS}
@@ -168,6 +178,7 @@ const MultiStepForm = () => {
                 <span className="text-[14px] leading-[20px] font-normal text-muted-foreground">{progressLabel}</span>
               </div>
 
+              {/* Progress bar (inset) */}
               <div className="mt-3">
                 <div className="h-1 rounded-full bg-[hsl(var(--border))] overflow-hidden">
                   <div
@@ -181,26 +192,28 @@ const MultiStepForm = () => {
               </div>
             </div>
 
+            {/* Divider under header block */}
             <div className="mt-6 border-b border-[hsl(var(--border))]" />
           </div>
 
-          {/* Body */}
+          {/* Body (only scroll area) */}
           <div className="flex-1 overflow-y-auto px-6 md:px-10 py-6 md:py-8">
-            {step === 1 && <Step1 formData={formData} updateField={updateField} />}
-            {step === 2 && <Step2 formData={formData} updateField={updateField} />}
+            {step === 1 && <Step1 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
+            {step === 2 && <Step2 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
             {step === 3 && (
               <Step3
                 formData={formData}
                 updateField={updateField}
                 toggleFeature={toggleFeature}
                 selectedTint={selectedTint}
+                fieldBg={fieldBg}
               />
             )}
-            {step === 4 && <Step4 formData={formData} updateField={updateField} />}
-            {step === 5 && <Step5 formData={formData} updateField={updateField} />}
+            {step === 4 && <Step4 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
+            {step === 5 && <Step5 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
           </div>
 
-          {/* Footer */}
+          {/* Footer (sticky inside sheet) */}
           <div className="flex-shrink-0 bg-[hsl(var(--form-surface))] border-t border-[hsl(var(--border))]">
             <div className="px-6 md:px-10 py-4 flex items-center justify-between">
               {step > 1 ? (
@@ -209,7 +222,7 @@ const MultiStepForm = () => {
                   onClick={prevStep}
                   className="text-[14px] font-medium text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  Back
+                  Previous step
                 </button>
               ) : (
                 <div />
@@ -273,6 +286,9 @@ const MultiStepForm = () => {
 type StepProps = {
   formData: FormData;
   updateField: <K extends keyof FormData>(field: K, value: FormData[K]) => void;
+  fieldBg: string;
+  toggleFeature?: (featureValue: string) => void;
+  selectedTint?: string;
 };
 
 const Label = ({ children }: { children: React.ReactNode }) => (
@@ -287,6 +303,11 @@ const StepTitle = ({ children }: { children: React.ReactNode }) => (
   <div className="text-[18px] leading-[24px] font-semibold text-foreground">{children}</div>
 );
 
+/**
+ * Segmented:
+ * - 2 options => 2 columns always
+ * - 3 options => stacked on mobile, single row on desktop (fix #6)
+ */
 const Segmented = ({
   value,
   options,
@@ -296,11 +317,11 @@ const Segmented = ({
   options: Array<{ label: string; value: string }>;
   onChange: (v: string) => void;
 }) => {
-  const colsClass = options.length === 3 ? "grid-cols-3" : "grid-cols-2";
+  const isThree = options.length === 3;
 
   return (
     <div className="p-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--secondary))]">
-      <div className={`grid ${colsClass} gap-1`}>
+      <div className={`grid gap-1 ${isThree ? "grid-cols-1 md:grid-cols-3" : "grid-cols-2"}`}>
         {options.map((opt) => {
           const active = value === opt.value;
           return (
@@ -324,7 +345,7 @@ const Segmented = ({
   );
 };
 
-const Step1 = ({ formData, updateField }: StepProps) => (
+const Step1 = ({ formData, updateField, fieldBg }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>Name</StepTitle>
@@ -335,12 +356,12 @@ const Step1 = ({ formData, updateField }: StepProps) => (
         placeholder="Your business or personal name"
         className="
           h-[52px]
-          bg-transparent
           border-[hsl(var(--border))]
           text-foreground
           placeholder:text-muted-foreground
           focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
         "
+        style={{ backgroundColor: fieldBg }}
       />
     </div>
 
@@ -366,19 +387,19 @@ const Step1 = ({ formData, updateField }: StepProps) => (
           placeholder="https://yourwebsite.com"
           className="
             h-[52px]
-            bg-transparent
             border-[hsl(var(--border))]
             text-foreground
             placeholder:text-muted-foreground
             focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
           "
+          style={{ backgroundColor: fieldBg }}
         />
       </div>
     )}
   </div>
 );
 
-const Step2 = ({ formData, updateField }: StepProps) => (
+const Step2 = ({ formData, updateField, fieldBg }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>What does your business do?</StepTitle>
@@ -390,12 +411,12 @@ const Step2 = ({ formData, updateField }: StepProps) => (
         className="
           resize-none
           min-h-[140px] md:min-h-[160px]
-          bg-transparent
           border-[hsl(var(--border))]
           text-foreground
           placeholder:text-muted-foreground
           focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
         "
+        style={{ backgroundColor: fieldBg }}
       />
     </div>
 
@@ -413,19 +434,12 @@ const Step2 = ({ formData, updateField }: StepProps) => (
   </div>
 );
 
-const Step3 = ({
-  formData,
-  updateField,
-  toggleFeature,
-  selectedTint,
-}: StepProps & {
-  toggleFeature: (featureValue: string) => void;
-  selectedTint: string;
-}) => (
+const Step3 = ({ formData, updateField, toggleFeature, selectedTint, fieldBg }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>Website features</StepTitle>
 
+      {/* Features chips as 2x2 grid (LOCKED #7) */}
       <div className="grid grid-cols-2 gap-3">
         {featureOptions.map((opt) => {
           const active = formData.features.includes(opt.value);
@@ -433,12 +447,12 @@ const Step3 = ({
             <button
               key={opt.value}
               type="button"
-              onClick={() => toggleFeature(opt.value)}
+              onClick={() => toggleFeature?.(opt.value)}
               aria-pressed={active}
               className="h-11 rounded-xl border text-[14px] font-medium transition-colors hover:bg-[hsl(var(--secondary))]"
               style={{
                 borderColor: active ? "rgb(0,122,255)" : "hsl(var(--border))",
-                backgroundColor: active ? selectedTint : "transparent",
+                backgroundColor: active ? selectedTint : fieldBg,
                 color: "hsl(var(--foreground))",
               }}
             >
@@ -459,12 +473,12 @@ const Step3 = ({
         className="
           resize-none
           min-h-[100px] md:min-h-[120px]
-          bg-transparent
           border-[hsl(var(--border))]
           text-foreground
           placeholder:text-muted-foreground
           focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
         "
+        style={{ backgroundColor: fieldBg }}
       />
     </div>
 
@@ -479,7 +493,7 @@ const Step3 = ({
   </div>
 );
 
-const Step4 = ({ formData, updateField }: StepProps) => (
+const Step4 = ({ formData, updateField, fieldBg }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>Target audience</StepTitle>
@@ -491,12 +505,12 @@ const Step4 = ({ formData, updateField }: StepProps) => (
         className="
           resize-none
           min-h-[160px] md:min-h-[180px]
-          bg-transparent
           border-[hsl(var(--border))]
           text-foreground
           placeholder:text-muted-foreground
           focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
         "
+        style={{ backgroundColor: fieldBg }}
       />
     </div>
 
@@ -510,18 +524,18 @@ const Step4 = ({ formData, updateField }: StepProps) => (
         placeholder="https://example.com"
         className="
           h-[52px]
-          bg-transparent
           border-[hsl(var(--border))]
           text-foreground
           placeholder:text-muted-foreground
           focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
         "
+        style={{ backgroundColor: fieldBg }}
       />
     </div>
   </div>
 );
 
-const Step5 = ({ formData, updateField }: StepProps) => (
+const Step5 = ({ formData, updateField, fieldBg }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>Additional notes (optional)</StepTitle>
@@ -532,12 +546,12 @@ const Step5 = ({ formData, updateField }: StepProps) => (
         className="
           resize-none
           min-h-[200px] md:min-h-[240px]
-          bg-transparent
           border-[hsl(var(--border))]
           text-foreground
           placeholder:text-muted-foreground
           focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
         "
+        style={{ backgroundColor: fieldBg }}
       />
       <Helper>Ready to generate your website plan! Click the button below to start the AI analysis.</Helper>
     </div>
