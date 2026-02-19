@@ -1,13 +1,9 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Progress } from "@/components/ui/progress";
-import { Check } from "lucide-react";
 
 const TOTAL_STEPS = 5;
 
@@ -25,17 +21,14 @@ type FormData = {
   additionalNotes: string;
 };
 
-const featureOptions = [
-  "Booking",
-  "Product or service showcase",
-  "Google Maps",
-  "Blog or educational content",
-];
+const featureOptions = ["Blog", "Maps", "Showcase", "Booking"];
 
 const MultiStepForm = () => {
   const navigate = useNavigate();
+
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [formData, setFormData] = useState<FormData>({
     name: "",
     projectType: "new",
@@ -49,6 +42,30 @@ const MultiStepForm = () => {
     referenceUrl: "",
     additionalNotes: "",
   });
+
+  // Reflect theme attribute changes (so subtle tints match light/dark)
+  const [isDark, setIsDark] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+
+    const read = () => {
+      setIsDark(root.getAttribute("data-theme") === "dark");
+    };
+
+    read();
+
+    const obs = new MutationObserver(read);
+    obs.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+
+    return () => obs.disconnect();
+  }, []);
+
+  const selectedTint = useMemo(() => (isDark ? "rgba(0,122,255,0.14)" : "rgba(0,122,255,0.08)"), [isDark]);
+
+  const sheetShadow = useMemo(
+    () => (isDark ? "0 20px 60px rgba(0,0,0,0.5)" : "0 20px 60px rgba(0,0,0,0.08)"),
+    [isDark],
+  );
 
   const updateField = <K extends keyof FormData>(field: K, value: FormData[K]) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -73,17 +90,17 @@ const MultiStepForm = () => {
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
-    
+
     // Reuse existing lead_id or generate new one
     let leadId = localStorage.getItem("preview_lead_id");
     if (!leadId) {
       leadId = crypto.randomUUID();
       localStorage.setItem("preview_lead_id", leadId);
     }
-    
+
     // Store wizard data for fallback
     localStorage.setItem("wizard_data", JSON.stringify(formData));
-    
+
     try {
       await supabase.functions.invoke("generate-preview", {
         body: {
@@ -97,7 +114,7 @@ const MultiStepForm = () => {
       console.error("Generate preview error:", error);
       // Continue anyway - graceful degradation
     }
-    
+
     navigate("/analysis");
     setIsSubmitting(false);
   };
@@ -122,133 +139,233 @@ const MultiStepForm = () => {
   };
 
   const progressValue = (step / TOTAL_STEPS) * 100;
+  const progressLabel = `${Math.round(progressValue)}% complete`;
 
   return (
-    <div id="hero-form" className="w-full max-w-2xl mx-auto bg-form-surface rounded-2xl shadow-2xl p-6 md:p-10">
-      {/* Progress Indicator */}
-      <div className="mb-8">
-        <div className="flex justify-between items-center mb-3">
-          <span className="text-sm font-medium text-form-foreground">
-            Step {step} of {TOTAL_STEPS}
-          </span>
-          <span className="text-sm text-form-muted">{Math.round(progressValue)}% complete</span>
-        </div>
-        <Progress value={progressValue} className="h-2 bg-form-border [&>div]:bg-primary" />
-      </div>
+    <div className="w-full max-w-[760px] mx-auto">
+      <div className="form-surface rounded-[20px] overflow-hidden" style={{ boxShadow: sheetShadow }}>
+        {/* Fixed-height sheet (all breakpoints): internal scroll happens only in body */}
+        <div className="flex flex-col h-[clamp(520px,72dvh,740px)]">
+          {/* Header (sticky inside sheet) */}
+          <div className="flex-shrink-0 bg-[hsl(var(--form-surface))]">
+            <div className="px-6 md:px-10 pt-6 md:pt-8">
+              {/* Microcopy (LOCKED placement) */}
+              <div className="text-[14px] leading-[20px] font-medium text-muted-foreground">
+                ✦ AI-generated • Free • No commitment
+              </div>
 
-      {/* Step Content */}
-      <div className="min-h-[320px] md:min-h-[360px]">
-        {step === 1 && <Step1 formData={formData} updateField={updateField} />}
-        {step === 2 && <Step2 formData={formData} updateField={updateField} />}
-        {step === 3 && <Step3 formData={formData} updateField={updateField} toggleFeature={toggleFeature} />}
-        {step === 4 && <Step4 formData={formData} updateField={updateField} />}
-        {step === 5 && <Step5 formData={formData} updateField={updateField} />}
-      </div>
+              {/* Step / percent row */}
+              <div className="mt-4 flex items-center justify-between">
+                <span className="text-[14px] leading-[20px] font-medium text-foreground">
+                  Step {step} of {TOTAL_STEPS}
+                </span>
+                <span className="text-[14px] leading-[20px] font-normal text-muted-foreground">{progressLabel}</span>
+              </div>
 
-      {/* Navigation */}
-      <div className="mt-8 flex items-center justify-between">
-        {step > 1 ? (
-          <button
-            onClick={prevStep}
-            className="text-sm text-form-muted hover:text-form-foreground transition-colors"
-          >
-            ← Previous step
-          </button>
-        ) : (
-          <div />
-        )}
+              {/* Progress bar (LOCKED inset style) */}
+              <div className="mt-3">
+                <div className="h-1 rounded-full bg-[hsl(var(--border))] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[hsl(var(--primary))]"
+                    style={{
+                      width: `${progressValue}%`,
+                      transition: "width 240ms cubic-bezier(0.4,0,0.2,1)",
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
 
-        {step < TOTAL_STEPS ? (
-          <Button
-            onClick={nextStep}
-            disabled={!canProceed()}
-            className={`bg-primary text-primary-foreground hover:bg-primary/90 ${step === 1 ? "mx-auto" : ""}`}
-          >
-            Next step
-          </Button>
-        ) : (
-          <Button
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Generating...
-              </>
-            ) : (
-              "Generate my website plan"
+            {/* Divider under the whole header block (LOCKED) */}
+            <div className="mt-6 border-b border-[hsl(var(--border))]" />
+          </div>
+
+          {/* Body (only scrollable area) */}
+          <div className="flex-1 overflow-y-auto px-6 md:px-10 py-6 md:py-8">
+            {step === 1 && <Step1 formData={formData} updateField={updateField} />}
+            {step === 2 && <Step2 formData={formData} updateField={updateField} />}
+            {step === 3 && (
+              <Step3
+                formData={formData}
+                updateField={updateField}
+                toggleFeature={toggleFeature}
+                selectedTint={selectedTint}
+              />
             )}
-          </Button>
-        )}
+            {step === 4 && <Step4 formData={formData} updateField={updateField} />}
+            {step === 5 && <Step5 formData={formData} updateField={updateField} />}
+          </div>
+
+          {/* Footer (sticky inside sheet) */}
+          <div className="flex-shrink-0 bg-[hsl(var(--form-surface))] border-t border-[hsl(var(--border))]">
+            <div className="px-6 md:px-10 py-4 flex items-center justify-between">
+              {step > 1 ? (
+                <button
+                  type="button"
+                  onClick={prevStep}
+                  className="text-[14px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  Back
+                </button>
+              ) : (
+                <div />
+              )}
+
+              {step < TOTAL_STEPS ? (
+                <button
+                  type="button"
+                  onClick={nextStep}
+                  disabled={!canProceed()}
+                  className="
+                    inline-flex items-center justify-center
+                    h-12 px-5
+                    rounded-xl
+                    bg-[hsl(var(--primary))]
+                    text-white
+                    text-[16px] font-medium
+                    hover:opacity-90 active:opacity-80
+                    disabled:opacity-40 disabled:cursor-not-allowed
+                    transition-opacity
+                  "
+                >
+                  Continue
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={isSubmitting}
+                  className="
+                    inline-flex items-center justify-center
+                    h-12 px-5
+                    rounded-xl
+                    bg-[hsl(var(--primary))]
+                    text-white
+                    text-[16px] font-medium
+                    hover:opacity-90 active:opacity-80
+                    disabled:opacity-60 disabled:cursor-not-allowed
+                    transition-opacity
+                  "
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Generating…
+                    </>
+                  ) : (
+                    "Generate my website plan"
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
 };
+
 // Step Components
 type StepProps = {
   formData: FormData;
   updateField: <K extends keyof FormData>(field: K, value: FormData[K]) => void;
-  toggleFeature?: (feature: string) => void;
+};
+
+const Label = ({ children }: { children: React.ReactNode }) => (
+  <div className="text-[14px] leading-[20px] font-medium text-foreground">{children}</div>
+);
+
+const Helper = ({ children }: { children: React.ReactNode }) => (
+  <div className="text-[14px] leading-[20px] font-normal text-muted-foreground">{children}</div>
+);
+
+const StepTitle = ({ children }: { children: React.ReactNode }) => (
+  <div className="text-[18px] leading-[24px] font-semibold text-foreground">{children}</div>
+);
+
+const Segmented = ({
+  value,
+  options,
+  onChange,
+}: {
+  value: string;
+  options: Array<{ label: string; value: string }>;
+  onChange: (v: string) => void;
+}) => {
+  return (
+    <div className="p-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--secondary))]">
+      <div className="grid grid-cols-2 gap-1">
+        {options.map((opt) => {
+          const active = value === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => onChange(opt.value)}
+              className={[
+                "h-11 rounded-lg text-[14px] font-medium transition-colors",
+                active
+                  ? "bg-[hsl(var(--background))] text-foreground border border-[hsl(var(--border))]"
+                  : "text-muted-foreground hover:text-foreground",
+              ].join(" ")}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 };
 
 const Step1 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
-    {/* Name Field */}
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-form-foreground">Name</h3>
-      <p className="text-sm text-form-muted">
-        Enter your business name or your full name if you're building a personal brand.
-      </p>
+    <div className="space-y-3">
+      <StepTitle>Name</StepTitle>
+      <Helper>Enter your business name or your full name if you're building a personal brand.</Helper>
       <Input
         value={formData.name}
         onChange={(e) => updateField("name", e.target.value)}
         placeholder="Your business or personal name"
-        className="bg-white border-form-border text-form-foreground placeholder:text-form-muted focus:ring-primary"
+        className="
+          h-[52px]
+          bg-transparent
+          border-[hsl(var(--border))]
+          text-foreground
+          placeholder:text-muted-foreground
+          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
+        "
       />
     </div>
 
-    {/* Project Type Toggle */}
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-form-foreground">What are we working on?</h3>
-      <p className="text-sm text-form-muted">
-        This helps us understand whether we're improving an existing website or starting from scratch.
-      </p>
-      <div className="flex gap-2 p-1 bg-form-border/30 rounded-lg">
-        <button
-          onClick={() => updateField("projectType", "new")}
-          className={`flex-1 py-2.5 px-4 rounded-md text-sm font-medium transition-all ${
-            formData.projectType === "new"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-form-muted hover:text-form-foreground"
-          }`}
-        >
-          New website
-        </button>
-        <button
-          onClick={() => updateField("projectType", "redesign")}
-          className={`flex-1 py-2.5 px-4 rounded-md text-sm font-medium transition-all ${
-            formData.projectType === "redesign"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-form-muted hover:text-form-foreground"
-          }`}
-        >
-          Redesign my website
-        </button>
-      </div>
+    <div className="space-y-3">
+      <Label>Project type</Label>
+      <Segmented
+        value={formData.projectType}
+        onChange={(v) => updateField("projectType", v as FormData["projectType"])}
+        options={[
+          { label: "New website", value: "new" },
+          { label: "Redesign", value: "redesign" },
+        ]}
+      />
     </div>
 
-    {/* Conditional URL Field */}
     {formData.projectType === "redesign" && (
-      <div className="space-y-2 animate-fade-in">
-        <h3 className="text-lg font-semibold text-form-foreground">Website URL</h3>
+      <div className="space-y-3 animate-fade-in">
+        <Label>Website URL</Label>
         <Input
           type="url"
           value={formData.websiteUrl}
           onChange={(e) => updateField("websiteUrl", e.target.value)}
           placeholder="https://yourwebsite.com"
-          className="bg-white border-form-border text-form-foreground placeholder:text-form-muted focus:ring-primary"
+          className="
+            h-[52px]
+            bg-transparent
+            border-[hsl(var(--border))]
+            text-foreground
+            placeholder:text-muted-foreground
+            focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
+          "
         />
       </div>
     )}
@@ -257,144 +374,153 @@ const Step1 = ({ formData, updateField }: StepProps) => (
 
 const Step2 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
-    {/* Business Description */}
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-form-foreground">What does your business do?</h3>
-      <p className="text-sm text-form-muted">
-        Describe your business in detail so we can generate a more accurate and relevant website plan.
-      </p>
+    <div className="space-y-3">
+      <StepTitle>What does your business do?</StepTitle>
+      <Helper>Describe what you offer, who it’s for, and what your website should clearly communicate.</Helper>
       <Textarea
         value={formData.businessDescription}
         onChange={(e) => updateField("businessDescription", e.target.value)}
-        placeholder="Briefly explain who you help, what you offer, and what your website should clearly communicate to visitors."
-        className="min-h-[120px] bg-white border-form-border text-form-foreground placeholder:text-form-muted focus:ring-primary resize-none"
+        placeholder="Explain who you help, what you offer, and the main outcome customers get."
+        className="
+          resize-none
+          min-h-[140px] md:min-h-[160px]
+          bg-transparent
+          border-[hsl(var(--border))]
+          text-foreground
+          placeholder:text-muted-foreground
+          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
+        "
       />
     </div>
 
-    {/* Website Structure Toggle */}
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-form-foreground">Website structure</h3>
-      <div className="flex gap-2 p-1 bg-form-border/30 rounded-lg">
-        <button
-          onClick={() => updateField("websiteStructure", "landing")}
-          className={`flex-1 py-2.5 px-4 rounded-md text-sm font-medium transition-all ${
-            formData.websiteStructure === "landing"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-form-muted hover:text-form-foreground"
-          }`}
-        >
-          Landing page
-        </button>
-        <button
-          onClick={() => updateField("websiteStructure", "multipage")}
-          className={`flex-1 py-2.5 px-4 rounded-md text-sm font-medium transition-all ${
-            formData.websiteStructure === "multipage"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-form-muted hover:text-form-foreground"
-          }`}
-        >
-          Multi-page website
-        </button>
-      </div>
+    <div className="space-y-3">
+      <Label>Website structure (optional)</Label>
+      <Segmented
+        value={formData.websiteStructure}
+        onChange={(v) => updateField("websiteStructure", v as FormData["websiteStructure"])}
+        options={[
+          { label: "Landing Page", value: "landing" },
+          { label: "Multi-page website", value: "multipage" },
+        ]}
+      />
     </div>
   </div>
 );
 
-const Step3 = ({ formData, updateField, toggleFeature }: StepProps) => (
+const Step3 = ({
+  formData,
+  updateField,
+  toggleFeature,
+  selectedTint,
+}: StepProps & {
+  toggleFeature: (feature: string) => void;
+  selectedTint: string;
+}) => (
   <div className="space-y-6 animate-fade-in">
-    {/* Feature Tiles */}
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-form-foreground">Website features</h3>
+    <div className="space-y-3">
+      <StepTitle>Website features</StepTitle>
+
       <div className="grid grid-cols-2 gap-3">
-        {featureOptions.map((feature) => (
-          <button
-            key={feature}
-            onClick={() => toggleFeature?.(feature)}
-            className={`p-4 rounded-lg border-2 text-left text-sm font-medium transition-all ${
-              formData.features.includes(feature)
-                ? "border-primary bg-primary/10 text-form-foreground"
-                : "border-form-border bg-white text-form-muted hover:border-form-muted"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              {formData.features.includes(feature) && (
-                <Check className="w-4 h-4 text-primary" />
-              )}
+        {featureOptions.map((feature) => {
+          const active = formData.features.includes(feature);
+          return (
+            <button
+              key={feature}
+              type="button"
+              onClick={() => toggleFeature(feature)}
+              aria-pressed={active}
+              className="
+                h-11
+                rounded-xl
+                border
+                text-[14px] font-medium
+                transition-colors
+                hover:bg-[hsl(var(--secondary))]
+              "
+              style={{
+                borderColor: active ? "rgb(0,122,255)" : "hsl(var(--border))",
+                backgroundColor: active ? selectedTint : "transparent",
+                color: active ? "hsl(var(--foreground))" : "hsl(var(--foreground))",
+              }}
+            >
               {feature}
-            </span>
-          </button>
-        ))}
+            </button>
+          );
+        })}
       </div>
     </div>
 
-    {/* Other Features */}
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-form-foreground">Other (optional)</h3>
+    <div className="space-y-3">
+      <Label>Other (optional)</Label>
+      <Helper>Add anything not listed (gallery, embedded video, custom sections, integrations, etc.).</Helper>
       <Textarea
         value={formData.otherFeatures}
         onChange={(e) => updateField("otherFeatures", e.target.value)}
-        placeholder="Any other features you need?"
-        className="min-h-[60px] bg-white border-form-border text-form-foreground placeholder:text-form-muted focus:ring-primary resize-none"
+        placeholder="Type any specific feature you need…"
+        className="
+          resize-none
+          min-h-[100px] md:min-h-[120px]
+          bg-transparent
+          border-[hsl(var(--border))]
+          text-foreground
+          placeholder:text-muted-foreground
+          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
+        "
       />
     </div>
 
-    {/* Content Availability */}
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-form-foreground">Content availability</h3>
-      <p className="text-sm text-form-muted">
-        This helps us understand how ready your project is and adjust the plan accordingly.
-      </p>
-      <RadioGroup
+    <div className="space-y-3">
+      <Label>Content availability</Label>
+      <Segmented
         value={formData.contentAvailability}
-        onValueChange={(value) => updateField("contentAvailability", value)}
-        className="space-y-2"
-      >
-        {[
-          "Yes, I have text and visuals",
-          "I have some content, but it needs improvement",
-          "No, I'll need help with content",
-        ].map((option) => (
-          <label
-            key={option}
-            className="flex items-center gap-3 p-3 rounded-lg border border-form-border bg-white cursor-pointer hover:border-form-muted transition-colors"
-          >
-            <RadioGroupItem value={option} className="border-form-border text-primary" />
-            <span className="text-sm text-form-foreground">{option}</span>
-          </label>
-        ))}
-      </RadioGroup>
+        onChange={(v) => updateField("contentAvailability", v)}
+        options={[
+          { label: "I have content", value: "I have content" },
+          { label: "Some content", value: "Some content" },
+          { label: "Need content", value: "Need content" },
+        ]}
+      />
     </div>
   </div>
 );
 
 const Step4 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
-    {/* Ideal Customer */}
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-form-foreground">Ideal customer</h3>
-      <p className="text-sm text-form-muted">
-        Describe who your ideal visitor is and what motivates them to choose you.
-      </p>
+    <div className="space-y-3">
+      <StepTitle>Target audience</StepTitle>
+      <Helper>Who is this website for, and what matters most to them?</Helper>
       <Textarea
         value={formData.idealCustomer}
         onChange={(e) => updateField("idealCustomer", e.target.value)}
-        placeholder="Briefly describe your ideal customer and the main reason they would choose your business."
-        className="min-h-[100px] bg-white border-form-border text-form-foreground placeholder:text-form-muted focus:ring-primary resize-none"
+        placeholder="Describe your ideal visitor, their context, and what would convince them."
+        className="
+          resize-none
+          min-h-[160px] md:min-h-[180px]
+          bg-transparent
+          border-[hsl(var(--border))]
+          text-foreground
+          placeholder:text-muted-foreground
+          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
+        "
       />
     </div>
 
-    {/* Reference URL */}
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-form-foreground">Reference website (optional)</h3>
-      <p className="text-sm text-form-muted">
-        This link helps us understand your style and preferences.
-      </p>
+    <div className="space-y-3">
+      <Label>Reference website (optional)</Label>
+      <Helper>Share a link you like. This is for style direction only.</Helper>
       <Input
         type="url"
         value={formData.referenceUrl}
         onChange={(e) => updateField("referenceUrl", e.target.value)}
         placeholder="https://example.com"
-        className="bg-white border-form-border text-form-foreground placeholder:text-form-muted focus:ring-primary"
+        className="
+          h-[52px]
+          bg-transparent
+          border-[hsl(var(--border))]
+          text-foreground
+          placeholder:text-muted-foreground
+          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
+        "
       />
     </div>
   </div>
@@ -402,24 +528,24 @@ const Step4 = ({ formData, updateField }: StepProps) => (
 
 const Step5 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
-    {/* Additional Notes */}
-    <div className="space-y-2">
-      <h3 className="text-lg font-semibold text-form-foreground">Additional notes (optional)</h3>
-      <p className="text-sm text-form-muted">
-        Share any specific ideas, constraints, or details that weren't covered in the previous steps.
-      </p>
+    <div className="space-y-3">
+      <StepTitle>Additional notes (optional)</StepTitle>
       <Textarea
         value={formData.additionalNotes}
         onChange={(e) => updateField("additionalNotes", e.target.value)}
-        placeholder="Any additional information you'd like to share..."
-        className="min-h-[160px] bg-white border-form-border text-form-foreground placeholder:text-form-muted focus:ring-primary resize-none"
+        placeholder="Any extra context, constraints, or ideas…"
+        className="
+          resize-none
+          min-h-[200px] md:min-h-[240px]
+          bg-transparent
+          border-[hsl(var(--border))]
+          text-foreground
+          placeholder:text-muted-foreground
+          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
+        "
       />
-    </div>
 
-    <div className="p-4 rounded-lg bg-primary/10 border border-primary/20">
-      <p className="text-sm text-form-foreground">
-        Ready to generate your website plan! Click the button below to start the AI analysis.
-      </p>
+      <Helper>Ready to generate your website plan! Click the button below to start the AI analysis.</Helper>
     </div>
   </div>
 );
