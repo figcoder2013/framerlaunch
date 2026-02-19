@@ -1,123 +1,77 @@
-"use client";
+import { useEffect, useState } from "react";
 
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
-import * as THREE from "three";
+const HeroBackground = () => {
+  const [isDark, setIsDark] = useState(false);
 
-const vertexShader = `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = vec4(position, 1.0);
-  }
-`;
+  useEffect(() => {
+    const root = document.documentElement;
 
-const fragmentShader = `
-  precision highp float;
+    const read = () => {
+      setIsDark(root.getAttribute("data-theme") === "dark");
+    };
 
-  varying vec2 vUv;
-  uniform float u_time;
-  uniform vec3 u_resolution;
+    read();
 
-  vec2 toPolar(vec2 p) {
-      float r = length(p);
-      float a = atan(p.y, p.x);
-      return vec2(r, a);
-  }
+    const obs = new MutationObserver(read);
+    obs.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
 
-  void mainImage(out vec4 fragColor, in vec2 fragCoord) {
-      vec2 p = 6.0 * ((fragCoord.xy - 0.5 * u_resolution.xy) / u_resolution.y);
+    return () => obs.disconnect();
+  }, []);
 
-      vec2 polar = toPolar(p);
-      float r = polar.x;
-
-      vec2 i = p;
-      float c = 0.0;
-      float rot = r + u_time + p.x * 0.100;
-
-      for (float n = 0.0; n < 4.0; n++) {
-          float rr = r + 0.15 * sin(u_time*0.7 + float(n) + r*2.0);
-          p *= mat2(
-              cos(rot - sin(u_time / 10.0)), sin(rot),
-              -sin(cos(rot) - u_time / 10.0), cos(rot)
-          ) * -0.25;
-
-          float t = r - u_time / (n + 30.0);
-          i -= p + sin(t - i.y) + rr;
-
-          c += 2.2 / length(vec2(
-              (sin(i.x + t) / 0.15),
-              (cos(i.y + t) / 0.15)
-          ));
+  const meshBackground = isDark
+    ? {
+        backgroundImage: `
+          radial-gradient(900px 600px at 20% 10%, rgba(0,122,255,0.55) 0%, rgba(0,122,255,0.00) 60%),
+          radial-gradient(800px 520px at 80% 20%, rgba(10,132,255,0.35) 0%, rgba(10,132,255,0.00) 60%),
+          radial-gradient(900px 700px at 70% 85%, rgba(28,28,30,0.70) 0%, rgba(28,28,30,0.00) 65%),
+          radial-gradient(1000px 800px at 15% 90%, rgba(0,0,0,0.90) 0%, rgba(0,0,0,0.00) 70%)
+        `,
+        backgroundColor: "#000000",
       }
+    : {
+        backgroundImage: `
+          radial-gradient(900px 600px at 20% 10%, rgba(0,122,255,0.28) 0%, rgba(0,122,255,0.00) 60%),
+          radial-gradient(820px 540px at 85% 25%, rgba(229,229,234,0.85) 0%, rgba(229,229,234,0.00) 62%),
+          radial-gradient(980px 760px at 65% 90%, rgba(245,245,247,1.00) 0%, rgba(245,245,247,0.00) 70%),
+          radial-gradient(1000px 800px at 10% 85%, rgba(255,255,255,1.00) 0%, rgba(255,255,255,0.00) 72%)
+        `,
+        backgroundColor: "#FFFFFF",
+      };
 
-      c /= 8.0;
-
-      vec3 baseColor = vec3(0.2, 0.7, 0.5);
-      vec3 finalColor = baseColor * smoothstep(0.0, 1.0, c * 0.6);
-
-      fragColor = vec4(finalColor, 1.0);
-  }
-
-  void main() {
-      vec4 fragColor;
-      vec2 fragCoord = vUv * u_resolution.xy;
-      mainImage(fragColor, fragCoord);
-      gl_FragColor = fragColor;
-  }
-`;
-
-const ShaderPlane = () => {
-  const meshRef = useRef<THREE.Mesh>(null);
-  const { size } = useThree();
-
-  const uniforms = useMemo(
-    () => ({
-      u_time: { value: 0 },
-      u_resolution: { value: new THREE.Vector3(1, 1, 1) },
-    }),
-    []
-  );
-
-  useFrame((state) => {
-    if (!meshRef.current) return;
-    const material = meshRef.current.material as THREE.ShaderMaterial;
-    material.uniforms.u_time.value = state.clock.elapsedTime * 0.5;
-    material.uniforms.u_resolution.value.set(size.width, size.height, 1.0);
-  });
-
-  const shaderArgs = useMemo(
-    () => ({
-      vertexShader,
-      fragmentShader,
-      uniforms,
-    }),
-    [uniforms]
-  );
+  const overlayStyle = isDark
+    ? {
+        background: "rgba(0,0,0,0.45)",
+        filter: "blur(40px)",
+      }
+    : {
+        background: "rgba(255,255,255,0.65)",
+        filter: "blur(40px)",
+      };
 
   return (
-    <mesh ref={meshRef}>
-      <planeGeometry args={[2, 2]} />
-      <primitive object={new THREE.ShaderMaterial(shaderArgs)} attach="material" />
-    </mesh>
+    <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
+      <style>{`
+        @keyframes flMeshMove {
+          0%   { transform: translate3d(0px, 0px, 0px) scale(1); }
+          50%  { transform: translate3d(-18px, 10px, 0px) scale(1.03); }
+          100% { transform: translate3d(14px, -12px, 0px) scale(1.01); }
+        }
+      `}</style>
+
+      {/* Mesh (z=0) */}
+      <div
+        className="absolute inset-0"
+        style={{
+          ...meshBackground,
+          animation: "flMeshMove 18s ease-in-out infinite",
+          willChange: "transform",
+        }}
+      />
+
+      {/* Overlay (z=1) */}
+      <div className="absolute inset-0" style={overlayStyle} />
+    </div>
   );
 };
 
-export default function HeroBackground() {
-  return (
-    <div
-      aria-hidden="true"
-      className="absolute inset-0 z-0 pointer-events-none select-none"
-    >
-      <Canvas
-        orthographic
-        camera={{ position: [0, 0, 1], zoom: 1 }}
-        dpr={[1, 2]}
-        gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-        style={{ background: "transparent" }}
-      >
-        <ShaderPlane />
-      </Canvas>
-    </div>
-  );
-}
+export default HeroBackground;
