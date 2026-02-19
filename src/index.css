@@ -2,99 +2,97 @@
 @tailwind components;
 @tailwind utilities;
 
-/* FramerLaunch Design System - Deep Green Palette */
+/*
+FramerLaunch UI System — Apple Minimal (LOCKED)
+Light default
+Dark via data-theme="dark"
+*/
 
 @layer base {
   :root {
-    /* Deep green palette */
-    --background: 110 50% 2%; /* #040903 */
-    --foreground: 0 0% 98%;
+    /* =========================
+       APPLE LIGHT MODE
+       ========================= */
 
-    --card: 110 50% 2%;
-    --card-foreground: 0 0% 98%;
+    --background: 0 0% 100%; /* #FFFFFF */
+    --foreground: 240 6% 12%; /* #1D1D1F */
 
-    --popover: 110 50% 2%;
-    --popover-foreground: 0 0% 98%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 6% 12%;
 
-    /* Neon green accent */
-    --primary: 160 71% 41%; /* #1EB281 */
-    --primary-foreground: 110 50% 2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 6% 12%;
 
-    --secondary: 110 30% 8%;
-    --secondary-foreground: 0 0% 98%;
+    /* Apple Blue Accent */
 
-    --muted: 110 20% 10%;
-    --muted-foreground: 110 10% 60%;
+    --primary: 211 100% 50%; /* #007AFF */
+    --primary-foreground: 0 0% 100%;
 
-    --accent: 120 100% 20%; /* #006400 */
-    --accent-foreground: 0 0% 98%;
+    --secondary: 240 5% 96%; /* #F5F5F7 */
+    --secondary-foreground: 240 6% 12%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 46%; /* #6E6E73 */
 
-    --border: 110 20% 15%;
-    --input: 110 20% 15%;
-    --ring: 160 71% 41%;
+    --accent: 211 100% 50%;
+    --accent-foreground: 0 0% 100%;
 
-    --radius: 0.5rem;
+    --border: 240 6% 91%; /* #E5E5EA */
+    --input: 240 6% 91%;
+    --ring: 211 100% 50%;
 
-    /* Form surface - Apple-like light */
-    --form-surface: 0 0% 98%; /* #fafafa */
-    --form-foreground: 110 30% 15%;
-    --form-border: 110 10% 70%;
-    --form-muted: 110 5% 50%;
+    --radius: 0.75rem;
 
-    /* Glass effect */
-    --glass-bg: 110 50% 2% / 0.8;
-    --glass-border: 110 20% 20%;
+    /* Wizard Sheet */
 
-    --sidebar-background: 110 50% 2%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 160 71% 41%;
-    --sidebar-primary-foreground: 110 50% 2%;
-    --sidebar-accent: 110 30% 8%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 110 20% 15%;
-    --sidebar-ring: 160 71% 41%;
+    --form-surface: 0 0% 100%;
+    --form-foreground: 240 6% 12%;
+    --form-border: 240 6% 91%;
+    --form-muted: 240 4% 46%;
+
+    /* Navbar Glass */
+
+    --glass-bg: 0 0% 100% / 0.7;
+    --glass-border: 240 6% 91%;
   }
 
-  .dark {
-    --background: 110 50% 2%;
-    --foreground: 0 0% 98%;
+  html[data-theme="dark"] {
+    /* =========================
+       APPLE DARK MODE
+       ========================= */
 
-    --card: 110 50% 2%;
-    --card-foreground: 0 0% 98%;
+    --background: 0 0% 0%; /* #000000 */
+    --foreground: 0 0% 100%;
 
-    --popover: 110 50% 2%;
-    --popover-foreground: 0 0% 98%;
+    --card: 0 0% 4%; /* #0A0A0A */
+    --card-foreground: 0 0% 100%;
 
-    --primary: 160 71% 41%;
-    --primary-foreground: 110 50% 2%;
+    --popover: 0 0% 4%;
+    --popover-foreground: 0 0% 100%;
 
-    --secondary: 110 30% 8%;
-    --secondary-foreground: 0 0% 98%;
+    --primary: 211 100% 50%;
+    --primary-foreground: 0 0% 100%;
 
-    --muted: 110 20% 10%;
-    --muted-foreground: 110 10% 60%;
+    --secondary: 0 0% 4%;
+    --secondary-foreground: 0 0% 100%;
 
-    --accent: 120 100% 20%;
-    --accent-foreground: 0 0% 98%;
+    --muted: 0 0% 7%;
+    --muted-foreground: 240 5% 65%; /* #A1A1A6 */
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
+    --accent: 211 100% 50%;
+    --accent-foreground: 0 0% 100%;
 
-    --border: 110 20% 15%;
-    --input: 110 20% 15%;
-    --ring: 160 71% 41%;
+    --border: 0 0% 12%; /* #1F1F1F */
+    --input: 0 0% 12%;
+    --ring: 211 100% 50%;
 
-    --sidebar-background: 110 50% 2%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 160 71% 41%;
-    --sidebar-primary-foreground: 110 50% 2%;
-    --sidebar-accent: 110 30% 8%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 110 20% 15%;
-    --sidebar-ring: 160 71% 41%;
+    --form-surface: 0 0% 4%;
+    --form-foreground: 0 0% 100%;
+    --form-border: 0 0% 12%;
+    --form-muted: 240 5% 65%;
+
+    --glass-bg: 0 0% 0% / 0.7;
+    --glass-border: 0 0% 12%;
   }
 }
 
@@ -103,22 +101,43 @@
     @apply border-border;
   }
 
-  body {
-    @apply bg-background text-foreground;
-  }
-
-  /* Smooth scrolling */
   html {
     scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+
+    font-family:
+      Inter,
+      system-ui,
+      -apple-system,
+      sans-serif;
+
+    -webkit-font-smoothing: antialiased;
+
+    text-rendering: optimizeLegibility;
   }
 }
 
 @layer utilities {
+  /* NAVBAR GLASS */
+
   .glass-effect {
-    @apply bg-background/80 backdrop-blur-md border border-glass-border;
+    background: hsl(var(--glass-bg));
+
+    backdrop-filter: blur(20px);
+
+    border: 1px solid hsl(var(--glass-border));
   }
 
+  /* WIZARD SHEET */
+
   .form-surface {
-    @apply bg-form-surface text-form-foreground;
+    background: hsl(var(--form-surface));
+
+    color: hsl(var(--form-foreground));
+
+    border: 1px solid hsl(var(--form-border));
   }
 }
