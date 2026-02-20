@@ -18,37 +18,42 @@ const HeroBackground = () => {
     return () => obs.disconnect();
   }, []);
 
-  // Light: base is #F5F5F7 so the wizard sheet (#FFF) has clear contrast.
+  /**
+   * Goal:
+   * - Light: keep base #F5F5F7 (so sheet #FFF pops), but make the blue accent clearly visible.
+   * - Dark: keep base #000 (so sheet #0A0A0A pops), add visible blue glow, and reduce overlay darkness
+   *   so background doesn't collapse into the sheet.
+   */
   const meshBackground = isDark
     ? {
         backgroundImage: `
-          radial-gradient(900px 600px at 20% 10%, rgba(0,122,255,0.55) 0%, rgba(0,122,255,0.00) 60%),
-          radial-gradient(800px 520px at 80% 20%, rgba(10,132,255,0.35) 0%, rgba(10,132,255,0.00) 60%),
-          radial-gradient(900px 700px at 70% 85%, rgba(28,28,30,0.70) 0%, rgba(28,28,30,0.00) 65%),
-          radial-gradient(1000px 800px at 15% 90%, rgba(0,0,0,0.90) 0%, rgba(0,0,0,0.00) 70%)
+          radial-gradient(900px 600px at 18% 12%, rgba(0,122,255,0.75) 0%, rgba(0,122,255,0.00) 62%),
+          radial-gradient(820px 560px at 82% 18%, rgba(10,132,255,0.50) 0%, rgba(10,132,255,0.00) 64%),
+          radial-gradient(1000px 760px at 70% 88%, rgba(28,28,30,0.55) 0%, rgba(28,28,30,0.00) 70%),
+          radial-gradient(1000px 800px at 14% 88%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.00) 74%)
         `,
         backgroundColor: "#000000",
       }
     : {
         backgroundImage: `
-          radial-gradient(900px 600px at 20% 10%, rgba(0,122,255,0.24) 0%, rgba(0,122,255,0.00) 60%),
-          radial-gradient(820px 540px at 85% 25%, rgba(229,229,234,0.90) 0%, rgba(229,229,234,0.00) 62%),
-          radial-gradient(980px 760px at 65% 90%, rgba(245,245,247,1.00) 0%, rgba(245,245,247,0.00) 70%),
-          radial-gradient(1000px 800px at 10% 85%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.00) 72%)
+          radial-gradient(900px 600px at 18% 12%, rgba(0,122,255,0.42) 0%, rgba(0,122,255,0.00) 64%),
+          radial-gradient(820px 560px at 86% 22%, rgba(229,229,234,0.95) 0%, rgba(229,229,234,0.00) 64%),
+          radial-gradient(980px 760px at 64% 90%, rgba(245,245,247,1.00) 0%, rgba(245,245,247,0.00) 72%),
+          radial-gradient(1000px 800px at 12% 88%, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.00) 76%)
         `,
         backgroundColor: "#F5F5F7",
       };
 
-  // Overlay controls “subtle visibility” while keeping the wizard solid.
-  // Light overlay uses #F5F5F7 (NOT pure white) to preserve contrast vs the sheet.
-  // Dark overlay slightly stronger to make sheet separation clearer.
+  // Overlay controls subtlety without affecting the sheet.
+  // Light: slightly less opaque so blue is visible.
+  // Dark: significantly less opaque so background doesn't become same as sheet.
   const overlayStyle = isDark
     ? {
-        background: "rgba(0,0,0,0.60)",
+        background: "rgba(0,0,0,0.38)",
         filter: "blur(40px)",
       }
     : {
-        background: "rgba(245,245,247,0.88)",
+        background: "rgba(245,245,247,0.78)",
         filter: "blur(40px)",
       };
 
