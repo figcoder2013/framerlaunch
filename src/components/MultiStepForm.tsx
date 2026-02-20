@@ -23,7 +23,7 @@ type FormData = {
 
 /**
  * IMPORTANT: Values sent to backend remain ORIGINAL strings (functional stability).
- * UI labels can be short, but values MUST stay the same.
+ * UI labels are short, but values MUST stay the same.
  */
 const featureOptions: Array<{ label: string; value: string }> = [
   { label: "Blog", value: "Blog or educational content" },
@@ -72,17 +72,20 @@ const MultiStepForm = () => {
     return () => obs.disconnect();
   }, []);
 
-  // Subtle selected tint (LOCKED)
+  // Selected tint (LOCKED)
   const selectedTint = useMemo(() => (isDark ? "rgba(0,122,255,0.14)" : "rgba(0,122,255,0.08)"), [isDark]);
 
-  // Stronger shadow for contrast against background
+  // Sheet separation from hero bg
   const sheetShadow = useMemo(
-    () => (isDark ? "0 24px 70px rgba(0,0,0,0.62)" : "0 24px 70px rgba(0,0,0,0.10)"),
+    () => (isDark ? "0 26px 80px rgba(0,0,0,0.70)" : "0 26px 80px rgba(0,0,0,0.14)"),
     [isDark],
   );
 
-  // Field surfaces need contrast vs sheet
-  const fieldBg = useMemo(() => (isDark ? "rgba(255,255,255,0.06)" : "rgba(29,29,31,0.04)"), [isDark]);
+  // Field surface contrast vs sheet
+  const fieldBg = useMemo(() => (isDark ? "#111111" : "#F5F5F7"), [isDark]);
+
+  // Chips default surface (slightly different than inputs for hierarchy)
+  const chipBg = useMemo(() => (isDark ? "#0D0D0D" : "#FFFFFF"), [isDark]);
 
   const updateField = <K extends keyof FormData>(field: K, value: FormData[K]) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -162,15 +165,14 @@ const MultiStepForm = () => {
         style={{ boxShadow: sheetShadow }}
       >
         <div className="flex flex-col h-[clamp(520px,72dvh,740px)]">
-          {/* Header (sticky inside sheet) */}
+          {/* Header */}
           <div className="flex-shrink-0 bg-[hsl(var(--form-surface))]">
             <div className="px-6 md:px-10 pt-6 md:pt-8">
-              {/* Microcopy (CENTERED as requested) */}
+              {/* Microcopy centered */}
               <div className="text-center text-[14px] leading-[20px] font-medium text-muted-foreground">
                 ✦ AI-generated • Free • No commitment
               </div>
 
-              {/* Step / percent row */}
               <div className="mt-4 flex items-center justify-between">
                 <span className="text-[14px] leading-[20px] font-medium text-foreground">
                   Step {step} of {TOTAL_STEPS}
@@ -178,7 +180,6 @@ const MultiStepForm = () => {
                 <span className="text-[14px] leading-[20px] font-normal text-muted-foreground">{progressLabel}</span>
               </div>
 
-              {/* Progress bar (inset) */}
               <div className="mt-3">
                 <div className="h-1 rounded-full bg-[hsl(var(--border))] overflow-hidden">
                   <div
@@ -192,11 +193,10 @@ const MultiStepForm = () => {
               </div>
             </div>
 
-            {/* Divider under header block */}
             <div className="mt-6 border-b border-[hsl(var(--border))]" />
           </div>
 
-          {/* Body (only scroll area) */}
+          {/* Body */}
           <div className="flex-1 overflow-y-auto px-6 md:px-10 py-6 md:py-8">
             {step === 1 && <Step1 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
             {step === 2 && <Step2 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
@@ -207,13 +207,14 @@ const MultiStepForm = () => {
                 toggleFeature={toggleFeature}
                 selectedTint={selectedTint}
                 fieldBg={fieldBg}
+                chipBg={chipBg}
               />
             )}
             {step === 4 && <Step4 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
             {step === 5 && <Step5 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
           </div>
 
-          {/* Footer (sticky inside sheet) */}
+          {/* Footer */}
           <div className="flex-shrink-0 bg-[hsl(var(--form-surface))] border-t border-[hsl(var(--border))]">
             <div className="px-6 md:px-10 py-4 flex items-center justify-between">
               {step > 1 ? (
@@ -287,8 +288,6 @@ type StepProps = {
   formData: FormData;
   updateField: <K extends keyof FormData>(field: K, value: FormData[K]) => void;
   fieldBg: string;
-  toggleFeature?: (featureValue: string) => void;
-  selectedTint?: string;
 };
 
 const Label = ({ children }: { children: React.ReactNode }) => (
@@ -303,11 +302,6 @@ const StepTitle = ({ children }: { children: React.ReactNode }) => (
   <div className="text-[18px] leading-[24px] font-semibold text-foreground">{children}</div>
 );
 
-/**
- * Segmented:
- * - 2 options => 2 columns always
- * - 3 options => stacked on mobile, single row on desktop (fix #6)
- */
 const Segmented = ({
   value,
   options,
@@ -434,12 +428,23 @@ const Step2 = ({ formData, updateField, fieldBg }: StepProps) => (
   </div>
 );
 
-const Step3 = ({ formData, updateField, toggleFeature, selectedTint, fieldBg }: StepProps) => (
+const Step3 = ({
+  formData,
+  updateField,
+  toggleFeature,
+  selectedTint,
+  fieldBg,
+  chipBg,
+}: StepProps & {
+  toggleFeature: (featureValue: string) => void;
+  selectedTint: string;
+  chipBg: string;
+}) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>Website features</StepTitle>
 
-      {/* Features chips as 2x2 grid (LOCKED #7) */}
+      {/* Features chips as 2x2 grid */}
       <div className="grid grid-cols-2 gap-3">
         {featureOptions.map((opt) => {
           const active = formData.features.includes(opt.value);
@@ -447,12 +452,12 @@ const Step3 = ({ formData, updateField, toggleFeature, selectedTint, fieldBg }: 
             <button
               key={opt.value}
               type="button"
-              onClick={() => toggleFeature?.(opt.value)}
+              onClick={() => toggleFeature(opt.value)}
               aria-pressed={active}
               className="h-11 rounded-xl border text-[14px] font-medium transition-colors hover:bg-[hsl(var(--secondary))]"
               style={{
                 borderColor: active ? "rgb(0,122,255)" : "hsl(var(--border))",
-                backgroundColor: active ? selectedTint : fieldBg,
+                backgroundColor: active ? selectedTint : chipBg,
                 color: "hsl(var(--foreground))",
               }}
             >
