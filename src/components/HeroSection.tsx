@@ -1,44 +1,59 @@
-import HeroBackground from "./HeroBackground";
-import MultiStepForm from "./MultiStepForm";
+import { useEffect, useState } from "react";
 
-const HeroSection = () => {
+const HeroBackground = () => {
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+
+    const read = () => {
+      setIsDark(root.getAttribute("data-theme") === "dark");
+    };
+
+    read();
+
+    const obs = new MutationObserver(read);
+    obs.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+
+    return () => obs.disconnect();
+  }, []);
+
+  // ULTRA obvious aura + visual badge (temporary proof)
+  const bgStyle = isDark
+    ? {
+        backgroundColor: "#000000",
+        backgroundImage: `
+          radial-gradient(900px 700px at 50% 60%, rgba(0,122,255,0.75) 0%, rgba(0,122,255,0.00) 70%),
+          radial-gradient(700px 520px at 18% 14%, rgba(0,122,255,0.55) 0%, rgba(0,122,255,0.00) 62%),
+          radial-gradient(700px 520px at 82% 16%, rgba(10,132,255,0.42) 0%, rgba(10,132,255,0.00) 64%)
+        `,
+      }
+    : {
+        backgroundColor: "#F5F5F7",
+        backgroundImage: `
+          radial-gradient(900px 700px at 50% 60%, rgba(0,122,255,0.42) 0%, rgba(0,122,255,0.00) 72%),
+          radial-gradient(700px 520px at 18% 14%, rgba(0,122,255,0.36) 0%, rgba(0,122,255,0.00) 68%),
+          radial-gradient(700px 520px at 82% 16%, rgba(0,122,255,0.26) 0%, rgba(0,122,255,0.00) 70%)
+        `,
+      };
+
   return (
-    <section
-      className="
-        relative overflow-hidden
-        min-h-[100dvh]
-        pt-20 md:pt-24
-        pb-10
-      "
-    >
-      {/* Hero background (mesh + overlay) */}
-      <div className="absolute inset-0 z-0">
-        <HeroBackground />
+    <div className="absolute inset-0">
+      {/* This badge MUST be visible if the component renders */}
+      <div className="absolute top-3 left-3 z-[9999] px-2 py-1 rounded-md text-[12px] font-semibold bg-white text-black">
+        HERO BG ACTIVE
       </div>
 
-      {/* Content */}
-      <div className="relative z-10">
-        <div className="container mx-auto max-w-[1100px] px-4">
-          {/* Top zone: Navbar already fixed; this is the hero header */}
-          <div className="text-center pt-6 md:pt-10">
-            <h1 className="text-[36px] leading-[44px] md:text-[56px] md:leading-[64px] font-semibold tracking-[-0.02em] text-foreground">
-              Generate your AI website plan
-            </h1>
-            <p className="mt-4 text-[20px] leading-[32px] font-normal text-muted-foreground">
-              Answer a few questions. Get a clear plan instantly.
-            </p>
-          </div>
-
-          {/* Wizard sheet */}
-          <div className="mt-10 md:mt-12 flex justify-center">
-            <div className="w-full max-w-[760px]">
-              <MultiStepForm />
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+      <div className="absolute inset-0" style={bgStyle} />
+      <div
+        className="absolute inset-0"
+        style={{
+          background: isDark ? "rgba(0,0,0,0.20)" : "rgba(245,245,247,0.55)",
+          filter: "blur(30px)",
+        }}
+      />
+    </div>
   );
 };
 
-export default HeroSection;
+export default HeroBackground;
