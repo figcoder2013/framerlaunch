@@ -42,7 +42,7 @@ Dark via data-theme="dark" (and compatible with .dark)
 
     --radius: 0.75rem;
 
-    /* Wizard Sheet */
+    /* Wizard Sheet (legacy tokens used by current UI) */
     --form-surface: 0 0% 100%;
     --form-foreground: 240 6% 12%;
     --form-border: 240 6% 91%;
@@ -51,6 +51,21 @@ Dark via data-theme="dark" (and compatible with .dark)
     /* Navbar Glass */
     --glass-bg: 0 0% 100% / 0.7;
     --glass-border: 240 6% 91%;
+
+    /* =========================
+       Wizard-only tokens (new)
+       Keep these isolated to avoid breaking existing UI.
+       ========================= */
+    --wiz-surface: #ffffff;
+    --wiz-surface-2: #f5f5f7;
+    --wiz-divider: #e5e5ea;
+    --wiz-input-bg: #f5f5f7;
+
+    --wiz-text: #1d1d1f;
+    --wiz-muted: #6e6e73;
+    --wiz-track: #e5e5ea;
+
+    --wiz-border: rgba(0, 0, 0, 0.08);
   }
 
   /* Dark mode tokens (supports both data-theme and Tailwind's .dark class) */
@@ -88,6 +103,20 @@ Dark via data-theme="dark" (and compatible with .dark)
 
     --glass-bg: 0 0% 0% / 0.7;
     --glass-border: 0 0% 12%;
+
+    /* =========================
+       Wizard-only tokens (Dark) — matches your redesign
+       ========================= */
+    --wiz-surface: #161a1e; /* header/footer + base */
+    --wiz-surface-2: #1b2026; /* content surface (solid, slightly lifted) */
+    --wiz-divider: #333333; /* 1px dividers */
+    --wiz-input-bg: #333333; /* inputs + segmented track */
+
+    --wiz-text: #f5f5f5; /* primary text */
+    --wiz-muted: #a5a5a5; /* helper/placeholder/secondary */
+    --wiz-track: #333333; /* progress track */
+
+    --wiz-border: rgba(255, 255, 255, 0.06); /* subtle outer border */
   }
 }
 
@@ -120,7 +149,7 @@ Dark via data-theme="dark" (and compatible with .dark)
     border: 1px solid hsl(var(--glass-border));
   }
 
-  /* WIZARD SHEET */
+  /* WIZARD SHEET (legacy helper used by older UI) */
   .form-surface {
     background: hsl(var(--form-surface));
     color: hsl(var(--form-foreground));
