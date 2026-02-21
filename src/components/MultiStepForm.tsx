@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -57,35 +57,6 @@ const MultiStepForm = () => {
     referenceUrl: "",
     additionalNotes: "",
   });
-
-  // Theme detection (UI only)
-  const [isDark, setIsDark] = useState(false);
-  useEffect(() => {
-    const root = document.documentElement;
-
-    const read = () => setIsDark(root.getAttribute("data-theme") === "dark");
-    read();
-
-    const obs = new MutationObserver(read);
-    obs.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
-
-    return () => obs.disconnect();
-  }, []);
-
-  // Selected tint (LOCKED)
-  const selectedTint = useMemo(() => (isDark ? "rgba(0,122,255,0.14)" : "rgba(0,122,255,0.08)"), [isDark]);
-
-  // Sheet separation from hero bg
-  const sheetShadow = useMemo(
-    () => (isDark ? "0 26px 80px rgba(0,0,0,0.70)" : "0 26px 80px rgba(0,0,0,0.14)"),
-    [isDark],
-  );
-
-  // Field surface contrast vs sheet
-  const fieldBg = useMemo(() => (isDark ? "#111111" : "#F5F5F7"), [isDark]);
-
-  // Chips default surface (slightly different than inputs for hierarchy)
-  const chipBg = useMemo(() => (isDark ? "#0D0D0D" : "#FFFFFF"), [isDark]);
 
   const updateField = <K extends keyof FormData>(field: K, value: FormData[K]) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -161,31 +132,39 @@ const MultiStepForm = () => {
   return (
     <div className="w-full max-w-[760px] mx-auto">
       <div
-        className="form-surface rounded-[20px] overflow-hidden ring-1 ring-[hsl(var(--border))]"
-        style={{ boxShadow: sheetShadow }}
+        className="rounded-[20px] overflow-hidden"
+        style={{
+          background: "var(--wiz-surface)",
+          border: "1px solid var(--wiz-border)",
+          boxShadow: "0 26px 80px rgba(0,0,0,0.70)",
+        }}
       >
         <div className="flex flex-col h-[clamp(520px,72dvh,740px)]">
           {/* Header */}
-          <div className="flex-shrink-0 bg-[hsl(var(--form-surface))]">
+          <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
             <div className="px-6 md:px-10 pt-6 md:pt-8">
-              {/* Microcopy centered */}
-              <div className="text-center text-[14px] leading-[20px] font-medium text-muted-foreground">
+              {/* Microcopy centered (keep symbol style as existing UI) */}
+              <div className="text-center text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-text)" }}>
                 ✦ AI-generated • Free • No commitment
               </div>
 
               <div className="mt-4 flex items-center justify-between">
-                <span className="text-[14px] leading-[20px] font-medium text-foreground">
+                <span className="text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-text)" }}>
                   Step {step} of {TOTAL_STEPS}
                 </span>
-                <span className="text-[14px] leading-[20px] font-normal text-muted-foreground">{progressLabel}</span>
+                <span className="text-[14px] leading-[20px] font-normal" style={{ color: "var(--wiz-muted)" }}>
+                  {progressLabel}
+                </span>
               </div>
 
+              {/* Progress (inset) */}
               <div className="mt-3">
-                <div className="h-1 rounded-full bg-[hsl(var(--border))] overflow-hidden">
+                <div className="h-1 rounded-full overflow-hidden" style={{ background: "var(--wiz-track)" }}>
                   <div
-                    className="h-full rounded-full bg-[hsl(var(--primary))]"
+                    className="h-full rounded-full"
                     style={{
                       width: `${progressValue}%`,
+                      background: "hsl(var(--primary))",
                       transition: "width 240ms cubic-bezier(0.4,0,0.2,1)",
                     }}
                   />
@@ -193,35 +172,34 @@ const MultiStepForm = () => {
               </div>
             </div>
 
-            <div className="mt-6 border-b border-[hsl(var(--border))]" />
+            {/* Divider (inset) */}
+            <div className="mt-6 mx-6 md:mx-10" style={{ borderBottom: "1px solid var(--wiz-divider)" }} />
           </div>
 
           {/* Body */}
-          <div className="flex-1 overflow-y-auto px-6 md:px-10 py-6 md:py-8">
-            {step === 1 && <Step1 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
-            {step === 2 && <Step2 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
-            {step === 3 && (
-              <Step3
-                formData={formData}
-                updateField={updateField}
-                toggleFeature={toggleFeature}
-                selectedTint={selectedTint}
-                fieldBg={fieldBg}
-                chipBg={chipBg}
-              />
-            )}
-            {step === 4 && <Step4 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
-            {step === 5 && <Step5 formData={formData} updateField={updateField} fieldBg={fieldBg} />}
+          <div
+            className="flex-1 overflow-y-auto px-6 md:px-10 py-6 md:py-8"
+            style={{ background: "var(--wiz-surface-2)" }}
+          >
+            {step === 1 && <Step1 formData={formData} updateField={updateField} />}
+            {step === 2 && <Step2 formData={formData} updateField={updateField} />}
+            {step === 3 && <Step3 formData={formData} updateField={updateField} toggleFeature={toggleFeature} />}
+            {step === 4 && <Step4 formData={formData} updateField={updateField} />}
+            {step === 5 && <Step5 formData={formData} updateField={updateField} />}
           </div>
 
           {/* Footer */}
-          <div className="flex-shrink-0 bg-[hsl(var(--form-surface))] border-t border-[hsl(var(--border))]">
+          <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
+            {/* Divider (inset) */}
+            <div className="mx-6 md:mx-10" style={{ borderTop: "1px solid var(--wiz-divider)" }} />
+
             <div className="px-6 md:px-10 py-4 flex items-center justify-between">
               {step > 1 ? (
                 <button
                   type="button"
                   onClick={prevStep}
-                  className="text-[14px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  className="text-[14px] font-medium transition-colors"
+                  style={{ color: "var(--wiz-muted)" }}
                 >
                   Previous step
                 </button>
@@ -236,15 +214,16 @@ const MultiStepForm = () => {
                   disabled={!canProceed()}
                   className="
                     inline-flex items-center justify-center
-                    h-12 px-5
-                    rounded-xl
-                    bg-[hsl(var(--primary))]
-                    text-white
+                    h-12 px-6
+                    rounded-full
                     text-[16px] font-medium
-                    hover:opacity-90 active:opacity-80
                     disabled:opacity-40 disabled:cursor-not-allowed
                     transition-opacity
                   "
+                  style={{
+                    background: "hsl(var(--primary))",
+                    color: "var(--wiz-text)",
+                  }}
                 >
                   Continue
                 </button>
@@ -255,15 +234,16 @@ const MultiStepForm = () => {
                   disabled={isSubmitting}
                   className="
                     inline-flex items-center justify-center
-                    h-12 px-5
-                    rounded-xl
-                    bg-[hsl(var(--primary))]
-                    text-white
+                    h-12 px-6
+                    rounded-full
                     text-[16px] font-medium
-                    hover:opacity-90 active:opacity-80
                     disabled:opacity-60 disabled:cursor-not-allowed
                     transition-opacity
                   "
+                  style={{
+                    background: "hsl(var(--primary))",
+                    color: "var(--wiz-text)",
+                  }}
                 >
                   {isSubmitting ? (
                     <>
@@ -287,20 +267,28 @@ const MultiStepForm = () => {
 type StepProps = {
   formData: FormData;
   updateField: <K extends keyof FormData>(field: K, value: FormData[K]) => void;
-  fieldBg: string;
 };
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-[14px] leading-[20px] font-medium text-foreground">{children}</div>
+  <div className="text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-text)" }}>
+    {children}
+  </div>
 );
 
 const Helper = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-[14px] leading-[20px] font-normal text-muted-foreground">{children}</div>
+  <div className="text-[14px] leading-[20px] font-normal" style={{ color: "var(--wiz-muted)" }}>
+    {children}
+  </div>
 );
 
 const StepTitle = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-[18px] leading-[24px] font-semibold text-foreground">{children}</div>
+  <div className="text-[18px] leading-[24px] font-semibold" style={{ color: "var(--wiz-text)" }}>
+    {children}
+  </div>
 );
+
+const focusOutline =
+  "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0";
 
 const Segmented = ({
   value,
@@ -314,8 +302,13 @@ const Segmented = ({
   const isThree = options.length === 3;
 
   return (
-    <div className="p-1 rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--secondary))]">
-      <div className={`grid gap-1 ${isThree ? "grid-cols-1 md:grid-cols-3" : "grid-cols-2"}`}>
+    <div
+      className="h-12 p-2 rounded-[14px]"
+      style={{
+        background: "var(--wiz-input-bg)",
+      }}
+    >
+      <div className={`grid h-full gap-3 ${isThree ? "grid-cols-3" : "grid-cols-2"}`}>
         {options.map((opt) => {
           const active = value === opt.value;
           return (
@@ -323,12 +316,11 @@ const Segmented = ({
               key={opt.value}
               type="button"
               onClick={() => onChange(opt.value)}
-              className={[
-                "h-11 rounded-lg text-[14px] font-medium transition-colors",
-                active
-                  ? "bg-[hsl(var(--background))] text-foreground border border-[hsl(var(--border))]"
-                  : "text-muted-foreground hover:text-foreground",
-              ].join(" ")}
+              className="h-full rounded-xl text-[14px] font-medium transition-colors"
+              style={{
+                background: active ? "hsl(var(--primary))" : "var(--wiz-surface)",
+                color: "var(--wiz-text)",
+              }}
             >
               {opt.label}
             </button>
@@ -339,28 +331,57 @@ const Segmented = ({
   );
 };
 
-const Step1 = ({ formData, updateField, fieldBg }: StepProps) => (
+const WizInput = (props: React.ComponentProps<typeof Input>) => (
+  <Input
+    {...props}
+    className={[
+      "h-[52px] border-0 shadow-none",
+      "text-[16px] font-normal",
+      "placeholder:opacity-100",
+      focusOutline,
+      props.className || "",
+    ].join(" ")}
+    style={{
+      backgroundColor: "var(--wiz-input-bg)",
+      color: "var(--wiz-text)",
+      ...(props.style || {}),
+    }}
+  />
+);
+
+const WizTextarea = (props: React.ComponentProps<typeof Textarea>) => (
+  <Textarea
+    {...props}
+    className={[
+      "border-0 shadow-none resize-none",
+      "text-[16px] font-normal",
+      "placeholder:opacity-100",
+      focusOutline,
+      props.className || "",
+    ].join(" ")}
+    style={{
+      backgroundColor: "var(--wiz-input-bg)",
+      color: "var(--wiz-text)",
+      ...(props.style || {}),
+    }}
+  />
+);
+
+const Step1 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>Name</StepTitle>
       <Helper>Enter your business name or your full name if you're building a personal brand.</Helper>
-      <Input
+      <WizInput
         value={formData.name}
         onChange={(e) => updateField("name", e.target.value)}
         placeholder="Your business or personal name"
-        className="
-          h-[52px]
-          border-[hsl(var(--border))]
-          text-foreground
-          placeholder:text-muted-foreground
-          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
-        "
-        style={{ backgroundColor: fieldBg }}
       />
     </div>
 
     <div className="space-y-3">
       <Label>Project type</Label>
+      <Helper>Choose whether you're building a new site or redesigning an existing one.</Helper>
       <Segmented
         value={formData.projectType}
         onChange={(v) => updateField("projectType", v as FormData["projectType"])}
@@ -374,43 +395,27 @@ const Step1 = ({ formData, updateField, fieldBg }: StepProps) => (
     {formData.projectType === "redesign" && (
       <div className="space-y-3 animate-fade-in">
         <Label>Website URL</Label>
-        <Input
+        <WizInput
           type="url"
           value={formData.websiteUrl}
           onChange={(e) => updateField("websiteUrl", e.target.value)}
           placeholder="https://yourwebsite.com"
-          className="
-            h-[52px]
-            border-[hsl(var(--border))]
-            text-foreground
-            placeholder:text-muted-foreground
-            focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
-          "
-          style={{ backgroundColor: fieldBg }}
         />
       </div>
     )}
   </div>
 );
 
-const Step2 = ({ formData, updateField, fieldBg }: StepProps) => (
+const Step2 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>What does your business do?</StepTitle>
       <Helper>Describe what you offer, who it’s for, and what your website should clearly communicate.</Helper>
-      <Textarea
+      <WizTextarea
         value={formData.businessDescription}
         onChange={(e) => updateField("businessDescription", e.target.value)}
         placeholder="Explain who you help, what you offer, and the main outcome customers get."
-        className="
-          resize-none
-          min-h-[140px] md:min-h-[160px]
-          border-[hsl(var(--border))]
-          text-foreground
-          placeholder:text-muted-foreground
-          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
-        "
-        style={{ backgroundColor: fieldBg }}
+        className="min-h-[140px] md:min-h-[160px]"
       />
     </div>
 
@@ -421,7 +426,7 @@ const Step2 = ({ formData, updateField, fieldBg }: StepProps) => (
         onChange={(v) => updateField("websiteStructure", v as FormData["websiteStructure"])}
         options={[
           { label: "Landing Page", value: "landing" },
-          { label: "Multi-page website", value: "multipage" },
+          { label: "Multi-page", value: "multipage" },
         ]}
       />
     </div>
@@ -432,13 +437,8 @@ const Step3 = ({
   formData,
   updateField,
   toggleFeature,
-  selectedTint,
-  fieldBg,
-  chipBg,
 }: StepProps & {
   toggleFeature: (featureValue: string) => void;
-  selectedTint: string;
-  chipBg: string;
 }) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
@@ -454,11 +454,11 @@ const Step3 = ({
               type="button"
               onClick={() => toggleFeature(opt.value)}
               aria-pressed={active}
-              className="h-11 rounded-xl border text-[14px] font-medium transition-colors hover:bg-[hsl(var(--secondary))]"
+              className="h-11 rounded-xl border text-[14px] font-medium transition-colors"
               style={{
-                borderColor: active ? "rgb(0,122,255)" : "hsl(var(--border))",
-                backgroundColor: active ? selectedTint : chipBg,
-                color: "hsl(var(--foreground))",
+                borderColor: active ? "#007AFF" : "var(--wiz-divider)",
+                background: active ? "rgba(0,122,255,0.14)" : "var(--wiz-surface)",
+                color: "var(--wiz-text)",
               }}
             >
               {opt.label}
@@ -471,24 +471,17 @@ const Step3 = ({
     <div className="space-y-3">
       <Label>Other (optional)</Label>
       <Helper>Add anything not listed (gallery, embedded video, custom sections, integrations, etc.).</Helper>
-      <Textarea
+      <WizTextarea
         value={formData.otherFeatures}
         onChange={(e) => updateField("otherFeatures", e.target.value)}
         placeholder="Type any specific feature you need…"
-        className="
-          resize-none
-          min-h-[100px] md:min-h-[120px]
-          border-[hsl(var(--border))]
-          text-foreground
-          placeholder:text-muted-foreground
-          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
-        "
-        style={{ backgroundColor: fieldBg }}
+        className="min-h-[100px] md:min-h-[120px]"
       />
     </div>
 
     <div className="space-y-3">
       <Label>Content availability</Label>
+      <Helper>This helps us adjust the plan based on how ready your content is.</Helper>
       <Segmented
         value={formData.contentAvailability}
         onChange={(v) => updateField("contentAvailability", v)}
@@ -498,65 +491,41 @@ const Step3 = ({
   </div>
 );
 
-const Step4 = ({ formData, updateField, fieldBg }: StepProps) => (
+const Step4 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>Target audience</StepTitle>
       <Helper>Who is this website for, and what matters most to them?</Helper>
-      <Textarea
+      <WizTextarea
         value={formData.idealCustomer}
         onChange={(e) => updateField("idealCustomer", e.target.value)}
         placeholder="Describe your ideal visitor, their context, and what would convince them."
-        className="
-          resize-none
-          min-h-[160px] md:min-h-[180px]
-          border-[hsl(var(--border))]
-          text-foreground
-          placeholder:text-muted-foreground
-          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
-        "
-        style={{ backgroundColor: fieldBg }}
+        className="min-h-[160px] md:min-h-[180px]"
       />
     </div>
 
     <div className="space-y-3">
       <Label>Reference website (optional)</Label>
       <Helper>Share a link you like. This is for style direction only.</Helper>
-      <Input
+      <WizInput
         type="url"
         value={formData.referenceUrl}
         onChange={(e) => updateField("referenceUrl", e.target.value)}
         placeholder="https://example.com"
-        className="
-          h-[52px]
-          border-[hsl(var(--border))]
-          text-foreground
-          placeholder:text-muted-foreground
-          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
-        "
-        style={{ backgroundColor: fieldBg }}
       />
     </div>
   </div>
 );
 
-const Step5 = ({ formData, updateField, fieldBg }: StepProps) => (
+const Step5 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>Additional notes (optional)</StepTitle>
-      <Textarea
+      <WizTextarea
         value={formData.additionalNotes}
         onChange={(e) => updateField("additionalNotes", e.target.value)}
         placeholder="Any extra context, constraints, or ideas…"
-        className="
-          resize-none
-          min-h-[200px] md:min-h-[240px]
-          border-[hsl(var(--border))]
-          text-foreground
-          placeholder:text-muted-foreground
-          focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))] focus-visible:ring-offset-0
-        "
-        style={{ backgroundColor: fieldBg }}
+        className="min-h-[200px] md:min-h-[240px]"
       />
       <Helper>Ready to generate your website plan! Click the button below to start the AI analysis.</Helper>
     </div>
