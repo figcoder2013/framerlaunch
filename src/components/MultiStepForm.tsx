@@ -196,6 +196,8 @@ const MultiStepForm = () => {
                   onClick={prevStep}
                   className="text-[14px] font-medium transition-colors"
                   style={{ color: "var(--wiz-muted)" }}
+                  onMouseEnter={(e) => ((e.currentTarget.style.color as any) = "var(--wiz-text)")}
+                  onMouseLeave={(e) => ((e.currentTarget.style.color as any) = "var(--wiz-muted)")}
                 >
                   Previous step
                 </button>
@@ -209,17 +211,13 @@ const MultiStepForm = () => {
                   onClick={nextStep}
                   disabled={!canProceed()}
                   className="
+                    wiz-primary-btn
                     inline-flex items-center justify-center
                     h-12 px-6
                     rounded-full
                     text-[16px] font-medium
                     disabled:opacity-40 disabled:cursor-not-allowed
-                    transition-opacity
                   "
-                  style={{
-                    background: "hsl(var(--primary))",
-                    color: "hsl(var(--primary-foreground))",
-                  }}
                 >
                   Continue
                 </button>
@@ -229,17 +227,13 @@ const MultiStepForm = () => {
                   onClick={handleSubmit}
                   disabled={isSubmitting}
                   className="
+                    wiz-primary-btn
                     inline-flex items-center justify-center
                     h-12 px-6
                     rounded-full
                     text-[16px] font-medium
                     disabled:opacity-60 disabled:cursor-not-allowed
-                    transition-opacity
                   "
-                  style={{
-                    background: "hsl(var(--primary))",
-                    color: "hsl(var(--primary-foreground))",
-                  }}
                 >
                   {isSubmitting ? (
                     <>
@@ -313,10 +307,22 @@ const Segmented = ({
               key={opt.value}
               type="button"
               onClick={() => onChange(opt.value)}
-              className="h-full rounded-xl text-[14px] font-medium transition-colors"
+              className="wiz-interactive h-full rounded-xl text-[14px] font-medium"
               style={{
                 background: active ? "hsl(var(--primary))" : "var(--wiz-surface)",
-                color: "var(--wiz-text)",
+                color: active ? "hsl(var(--primary-foreground))" : "var(--wiz-text)",
+              }}
+              onMouseEnter={(e) => {
+                if (!active) e.currentTarget.style.background = "var(--wiz-hover)";
+              }}
+              onMouseLeave={(e) => {
+                if (!active) e.currentTarget.style.background = "var(--wiz-surface)";
+              }}
+              onMouseDown={(e) => {
+                if (!active) e.currentTarget.style.background = "var(--wiz-pressed)";
+              }}
+              onMouseUp={(e) => {
+                if (!active) e.currentTarget.style.background = "var(--wiz-hover)";
               }}
             >
               {opt.label}
@@ -450,11 +456,23 @@ const Step3 = ({
               type="button"
               onClick={() => toggleFeature(opt.value)}
               aria-pressed={active}
-              className="h-11 rounded-xl border text-[14px] font-medium transition-colors"
+              className="wiz-interactive h-11 rounded-xl border text-[14px] font-medium"
               style={{
                 borderColor: active ? "#007AFF" : "var(--wiz-divider)",
-                background: active ? "rgba(0,122,255,0.14)" : "var(--wiz-surface)",
+                background: active ? "var(--wiz-selected-tint)" : "var(--wiz-surface)",
                 color: "var(--wiz-text)",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = active ? "var(--wiz-selected-tint-hover)" : "var(--wiz-hover)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = active ? "var(--wiz-selected-tint)" : "var(--wiz-surface)";
+              }}
+              onMouseDown={(e) => {
+                e.currentTarget.style.background = active ? "var(--wiz-selected-tint-pressed)" : "var(--wiz-pressed)";
+              }}
+              onMouseUp={(e) => {
+                e.currentTarget.style.background = active ? "var(--wiz-selected-tint-hover)" : "var(--wiz-hover)";
               }}
             >
               {opt.label}
