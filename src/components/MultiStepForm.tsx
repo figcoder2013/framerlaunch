@@ -139,6 +139,7 @@ const MultiStepForm = () => {
           boxShadow: "0 26px 80px rgba(0,0,0,0.70)",
         }}
       >
+        {/* ✅ already dvh: 72dvh (not vh) */}
         <div className="flex flex-col h-[clamp(520px,72dvh,740px)]">
           {/* Header */}
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
@@ -280,43 +281,63 @@ const StepTitle = ({ children }: { children: React.ReactNode }) => (
 const focusOutline =
   "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0";
 
+/**
+ * Segmented control (Apple-like)
+ * - softUnselected = requested "Light mode unselected looks like hover"
+ * - stackOnMobile = for Content availability (3 options) -> 1 per row on mobile
+ */
 const Segmented = ({
   value,
   options,
   onChange,
+  softUnselected = false,
+  stackOnMobile = false,
 }: {
   value: string;
   options: Array<{ label: string; value: string }>;
   onChange: (v: string) => void;
+  softUnselected?: boolean;
+  stackOnMobile?: boolean;
 }) => {
   const isThree = options.length === 3;
 
+  const gridClass = (() => {
+    if (!isThree) return "grid-cols-2";
+    // ✅ request: mobile stack (1 column) for content availability
+    if (stackOnMobile) return "grid-cols-1 sm:grid-cols-3";
+    // default 3 options layout
+    return "grid-cols-3";
+  })();
+
+  const baseUnselectedBg = softUnselected ? "var(--wiz-unselected-soft)" : "var(--wiz-surface)";
+
   return (
     <div
-      className="h-12 p-2 rounded-[14px]"
+      className="h-auto p-2 rounded-[14px]"
       style={{
         background: "var(--wiz-input-bg)",
         border: "1px solid var(--wiz-divider)",
       }}
     >
-      <div className={`grid h-full gap-3 ${isThree ? "grid-cols-3" : "grid-cols-2"}`}>
+      <div className={`grid gap-3 ${gridClass} ${stackOnMobile ? "" : "h-8 sm:h-8"}`}>
         {options.map((opt) => {
           const active = value === opt.value;
+
           return (
             <button
               key={opt.value}
               type="button"
               onClick={() => onChange(opt.value)}
-              className="wiz-interactive h-full rounded-xl text-[14px] font-medium"
+              className="wiz-interactive rounded-xl text-[14px] font-medium h-11 sm:h-8"
               style={{
-                background: active ? "hsl(var(--primary))" : "var(--wiz-surface)",
+                background: active ? "hsl(var(--primary))" : baseUnselectedBg,
                 color: active ? "hsl(var(--primary-foreground))" : "var(--wiz-text)",
               }}
               onMouseEnter={(e) => {
                 if (!active) e.currentTarget.style.background = "var(--wiz-hover)";
               }}
               onMouseLeave={(e) => {
-                if (!active) e.currentTarget.style.background = "var(--wiz-surface)";
+                if (!active) e.currentTarget.style.background = baseUnselectedBg;
               }}
               onMouseDown={(e) => {
                 if (!active) e.currentTarget.style.background = "var(--wiz-pressed)";
@@ -388,6 +409,7 @@ const Step1 = ({ formData, updateField }: StepProps) => (
       <Segmented
         value={formData.projectType}
         onChange={(v) => updateField("projectType", v as FormData["projectType"])}
+        softUnselected
         options={[
           { label: "New website", value: "new" },
           { label: "Redesign", value: "redesign" },
@@ -398,6 +420,8 @@ const Step1 = ({ formData, updateField }: StepProps) => (
     {formData.projectType === "redesign" && (
       <div className="space-y-3 animate-fade-in">
         <Label>Website URL</Label>
+        {/* ✅ requested helper */}
+        <Helper>Paste the link to your current site so we can plan improvements around it.</Helper>
         <WizInput
           type="url"
           value={formData.websiteUrl}
@@ -424,9 +448,12 @@ const Step2 = ({ formData, updateField }: StepProps) => (
 
     <div className="space-y-3">
       <Label>Website structure (optional)</Label>
+      {/* ✅ requested helper */}
+      <Helper>Pick the layout style. You can keep the default if you’re unsure.</Helper>
       <Segmented
         value={formData.websiteStructure}
         onChange={(v) => updateField("websiteStructure", v as FormData["websiteStructure"])}
+        softUnselected
         options={[
           { label: "Landing Page", value: "landing" },
           { label: "Multi-page", value: "multipage" },
@@ -446,6 +473,8 @@ const Step3 = ({
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>Website features</StepTitle>
+      {/* ✅ requested helper */}
+      <Helper>Select what your website should include. You can choose none or multiple.</Helper>
 
       <div className="grid grid-cols-2 gap-3">
         {featureOptions.map((opt) => {
@@ -499,6 +528,8 @@ const Step3 = ({
       <Segmented
         value={formData.contentAvailability}
         onChange={(v) => updateField("contentAvailability", v)}
+        softUnselected
+        stackOnMobile
         options={CONTENT_AVAILABILITY_OPTIONS}
       />
     </div>
@@ -535,12 +566,16 @@ const Step5 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 animate-fade-in">
     <div className="space-y-3">
       <StepTitle>Additional notes (optional)</StepTitle>
+      {/* ✅ requested helper */}
+      <Helper>Share anything important we should consider (constraints, must-haves, style notes, or goals).</Helper>
+
       <WizTextarea
         value={formData.additionalNotes}
         onChange={(e) => updateField("additionalNotes", e.target.value)}
         placeholder="Any extra context, constraints, or ideas…"
         className="min-h-[200px] md:min-h-[240px]"
       />
+
       <Helper>Ready to generate your website plan! Click the button below to start the AI analysis.</Helper>
     </div>
   </div>
