@@ -143,7 +143,6 @@ const MultiStepForm = () => {
           {/* Header */}
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
             <div className="px-6 md:px-10 pt-6 md:pt-8">
-              {/* Microcopy centered (keep symbol style as existing UI) */}
               <div className="text-center text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-text)" }}>
                 ✦ AI-generated • Free • No commitment
               </div>
@@ -157,7 +156,6 @@ const MultiStepForm = () => {
                 </span>
               </div>
 
-              {/* Progress (inset) */}
               <div className="mt-3">
                 <div className="h-1 rounded-full overflow-hidden" style={{ background: "var(--wiz-track)" }}>
                   <div
@@ -172,13 +170,12 @@ const MultiStepForm = () => {
               </div>
             </div>
 
-            {/* Divider (inset) */}
             <div className="mt-6 mx-6 md:mx-10" style={{ borderBottom: "1px solid var(--wiz-divider)" }} />
           </div>
 
           {/* Body */}
           <div
-            className="flex-1 overflow-y-auto px-6 md:px-10 py-6 md:py-8"
+            className="flex-1 overflow-y-auto px-6 md:px-10 py-6 md:py-8 wiz-scroll"
             style={{ background: "var(--wiz-surface-2)" }}
           >
             {step === 1 && <Step1 formData={formData} updateField={updateField} />}
@@ -190,7 +187,6 @@ const MultiStepForm = () => {
 
           {/* Footer */}
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
-            {/* Divider (inset) */}
             <div className="mx-6 md:mx-10" style={{ borderTop: "1px solid var(--wiz-divider)" }} />
 
             <div className="px-6 md:px-10 py-4 flex items-center justify-between">
@@ -222,7 +218,7 @@ const MultiStepForm = () => {
                   "
                   style={{
                     background: "hsl(var(--primary))",
-                    color: "var(--wiz-text)",
+                    color: "hsl(var(--primary-foreground))",
                   }}
                 >
                   Continue
@@ -242,7 +238,7 @@ const MultiStepForm = () => {
                   "
                   style={{
                     background: "hsl(var(--primary))",
-                    color: "var(--wiz-text)",
+                    color: "hsl(var(--primary-foreground))",
                   }}
                 >
                   {isSubmitting ? (
@@ -306,6 +302,7 @@ const Segmented = ({
       className="h-12 p-2 rounded-[14px]"
       style={{
         background: "var(--wiz-input-bg)",
+        border: "1px solid var(--wiz-divider)",
       }}
     >
       <div className={`grid h-full gap-3 ${isThree ? "grid-cols-3" : "grid-cols-2"}`}>
@@ -444,7 +441,6 @@ const Step3 = ({
     <div className="space-y-3">
       <StepTitle>Website features</StepTitle>
 
-      {/* Features chips as 2x2 grid */}
       <div className="grid grid-cols-2 gap-3">
         {featureOptions.map((opt) => {
           const active = formData.features.includes(opt.value);
