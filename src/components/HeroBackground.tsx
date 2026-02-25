@@ -16,66 +16,78 @@ const HeroBackground = () => {
   }, []);
 
   /**
-   * RADICAL CHANGE (stable contrast, no "random glow blobs"):
-   * - One CENTERED spotlight (soft illumination) behind the wizard area
-   * - One RING halo (gives contrast around edges, not only top)
-   * - One vignette (darkens corners so the sheet pops)
-   *
-   * No neon: controlled opacity + wide fades.
-   * No movement: contrast stays consistent (we can add subtle opacity pulse later if wanted).
+   * HERO BACKGROUND (contrast-safe):
+   * - Keep blue as AMBIENCE (not fighting the wizard sheet edges)
+   * - Calm center zone behind the form (stable separation)
+   * - Softer ring + moved focal point so glow doesn't "hit" the sheet
+   * - Keep vignette to frame content
    */
 
   const style = isDark
     ? {
         backgroundColor: "#000000",
         backgroundImage: `
-          /* 1) Soft spotlight behind wizard area */
-          radial-gradient(1100px 780px at 50% 62%,
-            rgba(0,122,255,0.16) 0%,
-            rgba(0,122,255,0.10) 35%,
+          /* 0) Calm center zone (reduces blue collision with sheet edges) */
+          radial-gradient(980px 720px at 50% 62%,
+            rgba(0,0,0,0.62) 0%,
+            rgba(0,0,0,0.34) 40%,
+            rgba(0,0,0,0.00) 74%
+          ),
+
+          /* 1) Soft spotlight ABOVE the wizard (ambience, not directly on sheet) */
+          radial-gradient(1200px 860px at 50% 44%,
+            rgba(0,122,255,0.14) 0%,
+            rgba(0,122,255,0.08) 36%,
             rgba(0,122,255,0.00) 72%
           ),
 
-          /* 2) Ring halo: strongest near sheet edges */
-          radial-gradient(760px 620px at 50% 62%,
+          /* 2) Ring halo: softened so it doesn't outline the sheet too harshly */
+          radial-gradient(900px 720px at 50% 62%,
             rgba(0,122,255,0.00) 0%,
-            rgba(0,122,255,0.00) 46%,
-            rgba(0,122,255,0.34) 58%,
-            rgba(0,122,255,0.18) 64%,
-            rgba(0,122,255,0.00) 76%
+            rgba(0,122,255,0.00) 52%,
+            rgba(0,122,255,0.18) 62%,
+            rgba(0,122,255,0.10) 68%,
+            rgba(0,122,255,0.00) 80%
           ),
 
-          /* 3) Very subtle secondary blue lift (keeps it premium, not flat) */
-          radial-gradient(900px 520px at 50% 100%,
-            rgba(0,122,255,0.10) 0%,
-            rgba(0,122,255,0.00) 70%
+          /* 3) Very subtle base lift (keeps it premium, not flat) */
+          radial-gradient(1000px 560px at 50% 100%,
+            rgba(0,122,255,0.08) 0%,
+            rgba(0,122,255,0.00) 72%
           ),
 
           /* 4) Vignette: corners darker => sheet pops */
-          radial-gradient(1400px 1000px at 50% 55%,
-            rgba(0,0,0,0.00) 35%,
-            rgba(0,0,0,0.55) 78%,
-            rgba(0,0,0,0.88) 100%
+          radial-gradient(1500px 1100px at 50% 55%,
+            rgba(0,0,0,0.00) 34%,
+            rgba(0,0,0,0.58) 78%,
+            rgba(0,0,0,0.90) 100%
           )
         `,
       }
     : {
         backgroundColor: "#F5F5F7",
         backgroundImage: `
-          /* 1) Soft spotlight behind wizard area */
-          radial-gradient(1100px 780px at 50% 62%,
-            rgba(0,122,255,0.12) 0%,
-            rgba(0,122,255,0.06) 38%,
+          /* 0) Calm center zone (keeps background from competing with sheet) */
+          radial-gradient(980px 720px at 50% 62%,
+            rgba(245,245,247,0.95) 0%,
+            rgba(245,245,247,0.72) 42%,
+            rgba(245,245,247,0.00) 76%
+          ),
+
+          /* 1) Soft spotlight ABOVE the wizard */
+          radial-gradient(1200px 860px at 50% 44%,
+            rgba(0,122,255,0.10) 0%,
+            rgba(0,122,255,0.05) 38%,
             rgba(0,122,255,0.00) 76%
           ),
 
           /* 2) Ring halo (lighter than dark mode) */
-          radial-gradient(760px 620px at 50% 62%,
+          radial-gradient(900px 720px at 50% 62%,
             rgba(0,122,255,0.00) 0%,
-            rgba(0,122,255,0.00) 48%,
-            rgba(0,122,255,0.18) 60%,
-            rgba(0,122,255,0.10) 66%,
-            rgba(0,122,255,0.00) 78%
+            rgba(0,122,255,0.00) 54%,
+            rgba(0,122,255,0.12) 64%,
+            rgba(0,122,255,0.06) 70%,
+            rgba(0,122,255,0.00) 82%
           ),
 
           /* 3) Gentle neutral diffusion */
@@ -85,10 +97,10 @@ const HeroBackground = () => {
           ),
 
           /* 4) Light vignette (subtle) */
-          radial-gradient(1400px 1000px at 50% 55%,
+          radial-gradient(1500px 1100px at 50% 55%,
             rgba(245,245,247,0.00) 42%,
-            rgba(229,229,234,0.55) 82%,
-            rgba(229,229,234,0.80) 100%
+            rgba(229,229,234,0.50) 82%,
+            rgba(229,229,234,0.78) 100%
           )
         `,
       };
@@ -96,12 +108,13 @@ const HeroBackground = () => {
   return (
     <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
       <div className="absolute inset-0" style={style} />
-      {/* Optional ultra-soft blur layer (keeps it premium, not "banded") */}
+
+      {/* Ultra-soft anti-banding layer (reduced so it doesn't wash contrast) */}
       <div
         className="absolute inset-0"
         style={{
-          background: isDark ? "rgba(0,0,0,0.18)" : "rgba(245,245,247,0.22)",
-          filter: "blur(42px)",
+          background: isDark ? "rgba(0,0,0,0.10)" : "rgba(245,245,247,0.14)",
+          filter: "blur(28px)",
         }}
       />
     </div>
