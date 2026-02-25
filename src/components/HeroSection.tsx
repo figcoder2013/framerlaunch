@@ -7,11 +7,11 @@ const HeroSection = () => {
       className="
         relative overflow-hidden
         min-h-[100dvh]
-        pt-16 md:pt-20
-        pb-6
+        pt-14 md:pt-20
+        pb-4 md:pb-6
       "
     >
-      {/* Hero background (mesh + overlay) */}
+      {/* Hero background */}
       <div className="absolute inset-0 z-0">
         <HeroBackground />
       </div>
@@ -20,12 +20,12 @@ const HeroSection = () => {
       <div className="relative z-10">
         <div className="container mx-auto max-w-[1100px] px-4">
           {/* Hero header */}
-          <div className="text-center pt-5 md:pt-6">
+          <div className="text-center pt-4 md:pt-6">
             <h1
               className="
                 font-semibold tracking-[-0.02em] text-foreground
-                text-[32px] leading-[38px]
-                md:text-[48px] md:leading-[54px]
+                text-[28px] leading-[34px]
+                md:text-[44px] md:leading-[50px]
               "
             >
               Generate your AI website plan
@@ -33,9 +33,9 @@ const HeroSection = () => {
 
             <p
               className="
-                mt-3
-                text-[16px] leading-[26px]
-                md:text-[18px] md:leading-[28px]
+                mt-2 md:mt-3
+                text-[15px] leading-[24px]
+                md:text-[17px] md:leading-[26px]
                 font-normal text-muted-foreground
               "
             >
@@ -44,7 +44,7 @@ const HeroSection = () => {
           </div>
 
           {/* Wizard sheet */}
-          <div className="mt-6 md:mt-7 flex justify-center">
+          <div className="mt-4 md:mt-7 flex justify-center">
             <div className="w-full max-w-[760px]">
               <MultiStepForm />
             </div>
