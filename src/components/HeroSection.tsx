@@ -46,52 +46,47 @@ const HeroSection = () => {
               <div className="relative w-full max-w-[760px]">
                 {/* Glow plate (responsive "kocka" behind the form) */}
                 <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
-                  {/* Plate is slightly smaller than the form wrapper, so the light spills OUTSIDE */}
+                  {/* Plate 1 (primary diffusion) — synced via CSS vars (Light neutral / Dark blue) */}
                   <div
                     className="
                       absolute
                       inset-[10px] sm:inset-[12px] md:inset-[14px]
                       rounded-[18px]
-                      opacity-100
-                      blur-[22px]
-                      dark:blur-[26px]
                     "
                     style={{
-                      background:
-                        "radial-gradient(120% 120% at 50% 35%, rgba(0,122,255,0.22) 0%, rgba(0,122,255,0.10) 38%, rgba(0,122,255,0.00) 72%)",
+                      background: "var(--fl-plate-1)",
+                      opacity: "var(--fl-plate-1-opacity)" as any,
+                      filter: `blur(var(--fl-plate-1-blur))`,
                     }}
                   />
 
-                  {/* Extra soft rim lift (subtle separation around edges) */}
+                  {/* Plate 2 (secondary rim/lift) — synced via CSS vars */}
                   <div
                     className="
                       absolute
                       inset-[12px] sm:inset-[14px] md:inset-[16px]
                       rounded-[20px]
-                      opacity-60
-                      blur-[34px]
-                      dark:opacity-75
-                      dark:blur-[44px]
                     "
                     style={{
-                      background:
-                        "radial-gradient(120% 120% at 50% 55%, rgba(0,122,255,0.14) 0%, rgba(0,122,255,0.06) 48%, rgba(0,122,255,0.00) 78%)",
+                      background: "var(--fl-plate-2)",
+                      opacity: "var(--fl-plate-2-opacity)" as any,
+                      filter: `blur(var(--fl-plate-2-blur))`,
                     }}
                   />
 
-                  {/* Very subtle dark-only base lift to ensure separation at low brightness */}
+                  {/* Dark-only subtle base vignette to ensure separation at low brightness */}
                   <div
                     className="
                       hidden dark:block
                       absolute
-                      inset-[8px]
+                      inset-[10px]
                       rounded-[20px]
-                      opacity-100
-                      blur-[10px]
+                      blur-[12px]
+                      opacity-80
                     "
                     style={{
                       background:
-                        "radial-gradient(140% 140% at 50% 50%, rgba(0,0,0,0.00) 0%, rgba(0,0,0,0.25) 58%, rgba(0,0,0,0.45) 100%)",
+                        "radial-gradient(140% 140% at 50% 52%, rgba(0,0,0,0.00) 0%, rgba(0,0,0,0.22) 62%, rgba(0,0,0,0.40) 100%)",
                     }}
                   />
                 </div>
