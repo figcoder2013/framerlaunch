@@ -139,9 +139,9 @@ const MultiStepForm = () => {
           boxShadow: "0 26px 80px rgba(0,0,0,0.70)",
         }}
       >
-        {/* Mobile: slightly shorter shell to free space for Hero copy.
+        {/* Mobile: slightly taller shell so Step 1 doesn't create tiny internal scroll.
             Desktop/tablet: keep original sizing. */}
-        <div className="flex flex-col h-[clamp(500px,66svh,680px)] md:h-[clamp(520px,72svh,740px)]">
+        <div className="flex flex-col h-[clamp(520px,70svh,700px)] md:h-[clamp(520px,72svh,740px)]">
           {/* Header */}
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
             <div className="px-5 md:px-10 pt-5 md:pt-8">
