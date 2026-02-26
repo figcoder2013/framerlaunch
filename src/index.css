@@ -245,4 +245,71 @@ Dark via data-theme="dark" (and compatible with .dark)
     opacity: 0.86;
     transform: scale(0.99);
   }
+
+  /* =========================
+     HERO MESH — PREMIUM (synced light/dark)
+     ========================= */
+
+  @keyframes fl-mesh-drift-1 {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(44px, -28px, 0) scale(1.05);
+    }
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes fl-mesh-drift-2 {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(-36px, 32px, 0) scale(1.04);
+    }
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  /* Mask that creates a "clean hole" in the center so glows never cross the wizard zone */
+  .fl-mesh-mask {
+    -webkit-mask-image: radial-gradient(
+      ellipse 58% 46% at 50% 62%,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0) 60%,
+      rgba(0, 0, 0, 1) 72%
+    );
+    mask-image: radial-gradient(
+      ellipse 58% 46% at 50% 62%,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0) 60%,
+      rgba(0, 0, 0, 1) 72%
+    );
+  }
+
+  .fl-mesh-blob {
+    will-change: transform, opacity;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+
+  .fl-mesh-blob-1 {
+    animation-name: fl-mesh-drift-1;
+    animation-duration: 34s;
+  }
+
+  .fl-mesh-blob-2 {
+    animation-name: fl-mesh-drift-2;
+    animation-duration: 42s;
+  }
+
+  /* Respect reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    .fl-mesh-blob {
+      animation: none !important;
+    }
+  }
 }
