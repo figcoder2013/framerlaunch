@@ -8,7 +8,7 @@ const HeroSection = () => {
         relative overflow-hidden
         min-h-[100svh]
         pt-14 md:pt-20
-        pb-4 md:pb-6
+        pb-5 md:pb-6
       "
     >
       {/* Hero background */}
@@ -20,11 +20,11 @@ const HeroSection = () => {
       <div className="relative z-10">
         <div className="container mx-auto max-w-[1100px] px-4">
           {/* Hero header */}
-          <div className="text-center pt-4 md:pt-6">
+          <div className="text-center pt-5 md:pt-6">
             <h1
               className="
                 font-semibold tracking-[-0.02em] text-foreground
-                text-[28px] leading-[34px]
+                text-[30px] leading-[36px]
                 md:text-[44px] md:leading-[50px]
               "
             >
@@ -33,8 +33,8 @@ const HeroSection = () => {
 
             <p
               className="
-                mt-2 md:mt-3
-                text-[15px] leading-[24px]
+                mt-3 md:mt-3
+                text-[16px] leading-[26px]
                 md:text-[17px] md:leading-[26px]
                 font-normal text-muted-foreground
               "
@@ -44,7 +44,7 @@ const HeroSection = () => {
           </div>
 
           {/* Wizard sheet */}
-          <div className="mt-4 md:mt-7 flex justify-center">
+          <div className="mt-5 md:mt-7 flex justify-center">
             <div className="w-full max-w-[760px]">
               <MultiStepForm />
             </div>
