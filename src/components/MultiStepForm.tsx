@@ -139,8 +139,8 @@ const MultiStepForm = () => {
           boxShadow: "0 26px 80px rgba(0,0,0,0.70)",
         }}
       >
-        {/* ✅ already dvh: 72dvh (not vh) */}
-        <div className="flex flex-col h-[clamp(520px,72dvh,740px)]">
+        {/* ✅ switch dvh -> svh to prevent mobile address-bar "jump" */}
+        <div className="flex flex-col h-[clamp(520px,72svh,740px)]">
           {/* Header */}
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
             <div className="px-6 md:px-10 pt-6 md:pt-8">
