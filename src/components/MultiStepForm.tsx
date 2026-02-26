@@ -136,11 +136,9 @@ const MultiStepForm = () => {
         style={{
           background: "var(--wiz-surface)",
           border: "1px solid var(--wiz-border)",
-          boxShadow: "0 26px 80px rgba(0,0,0,0.70)",
+          boxShadow: "var(--wiz-shadow)",
         }}
       >
-        {/* Mobile: slightly taller shell so Step 1 doesn't create tiny internal scroll.
-            Desktop/tablet: keep original sizing. */}
         <div className="flex flex-col h-[clamp(520px,70svh,700px)] md:h-[clamp(520px,72svh,740px)]">
           {/* Header */}
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
@@ -282,12 +280,6 @@ const StepTitle = ({ children }: { children: React.ReactNode }) => (
 const focusOutline =
   "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0";
 
-/**
- * Segmented control (Apple-like)
- * - softUnselected = requested "Light mode unselected looks like hover"
- * - stackOnMobile = for Content availability (3 options) -> 1 per row on mobile
- * - fixedHeight48 = Apple-locked: track == segment height == 48px (fixes Step 1/2 mismatch)
- */
 const Segmented = ({
   value,
   options,
