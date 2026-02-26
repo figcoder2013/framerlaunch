@@ -1,178 +1,3 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-/*
-FramerLaunch UI System — Apple Minimal (LOCKED)
-Light default
-Dark via data-theme="dark" (and compatible with .dark)
-*/
-
-@layer base {
-  :root {
-    /* =========================
-       APPLE LIGHT MODE
-       ========================= */
-
-    --background: 0 0% 100%; /* #FFFFFF */
-    --foreground: 240 6% 12%; /* #1D1D1F */
-
-    --card: 0 0% 100%;
-    --card-foreground: 240 6% 12%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 6% 12%;
-
-    /* Apple Blue Accent */
-    --primary: 211 100% 50%; /* #007AFF */
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 240 5% 96%; /* #F5F5F7 */
-    --secondary-foreground: 240 6% 12%;
-
-    --muted: 240 5% 96%;
-    --muted-foreground: 240 4% 46%; /* #6E6E73 */
-
-    --accent: 211 100% 50%;
-    --accent-foreground: 0 0% 100%;
-
-    --border: 240 6% 91%; /* #E5E5EA */
-    --input: 240 6% 91%;
-    --ring: 211 100% 50%;
-
-    --radius: 0.75rem;
-
-    /* Wizard Sheet (legacy tokens used by older UI) */
-    --form-surface: 0 0% 100%;
-    --form-foreground: 240 6% 12%;
-    --form-border: 240 6% 91%;
-    --form-muted: 240 4% 46%;
-
-    /* Navbar Glass */
-    --glass-bg: 0 0% 100% / 0.7;
-    --glass-border: 240 6% 91%;
-
-    /* =========================
-       Wizard-only tokens (isolated)
-       ========================= */
-    --wiz-surface: #ffffff; /* header/footer + base */
-    --wiz-surface-2: #f5f5f7; /* content surface */
-    --wiz-divider: #e5e5ea; /* dividers */
-    --wiz-input-bg: #ffffff; /* inputs must pop on surface-2 */
-
-    --wiz-text: #1d1d1f;
-    --wiz-muted: #6e6e73;
-    --wiz-track: #e5e5ea;
-
-    --wiz-border: rgba(0, 0, 0, 0.08);
-
-    /* Scrollbar tokens (wizard body only) */
-    --wiz-scrollbar-track: rgba(0, 0, 0, 0.06);
-    --wiz-scrollbar-thumb: rgba(0, 0, 0, 0.22);
-    --wiz-scrollbar-thumb-hover: rgba(0, 0, 0, 0.32);
-
-    /* Apple-native interaction overlays */
-    --wiz-hover: rgba(0, 0, 0, 0.04);
-    --wiz-pressed: rgba(0, 0, 0, 0.07);
-
-    /* Selected chip/segment tint */
-    --wiz-selected-tint: rgba(0, 122, 255, 0.1);
-    --wiz-selected-tint-hover: rgba(0, 122, 255, 0.14);
-    --wiz-selected-tint-pressed: rgba(0, 122, 255, 0.18);
-
-    /* Light-mode: "soft unselected" segmented look (requested) */
-    --wiz-unselected-soft: rgba(0, 0, 0, 0.04);
-  }
-
-  /* Dark mode tokens (supports both data-theme and Tailwind's .dark class) */
-  html[data-theme="dark"],
-  .dark {
-    --background: 0 0% 0%; /* #000000 */
-    --foreground: 0 0% 100%;
-
-    --card: 0 0% 4%; /* #0A0A0A */
-    --card-foreground: 0 0% 100%;
-
-    --popover: 0 0% 4%;
-    --popover-foreground: 0 0% 100%;
-
-    --primary: 211 100% 50%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 0 0% 4%;
-    --secondary-foreground: 0 0% 100%;
-
-    --muted: 0 0% 7%;
-    --muted-foreground: 240 5% 65%; /* #A1A1A6 */
-
-    --accent: 211 100% 50%;
-    --accent-foreground: 0 0% 100%;
-
-    --border: 0 0% 12%; /* #1F1F1F */
-    --input: 0 0% 12%;
-    --ring: 211 100% 50%;
-
-    --form-surface: 0 0% 4%;
-    --form-foreground: 0 0% 100%;
-    --form-border: 0 0% 12%;
-    --form-muted: 240 5% 65%;
-
-    --glass-bg: 0 0% 0% / 0.7;
-    --glass-border: 0 0% 12%;
-
-    /* =========================
-       Wizard-only tokens (Dark)
-       ========================= */
-    --wiz-surface: #161a1e;
-    --wiz-surface-2: #1b2026;
-    --wiz-divider: #333333;
-    --wiz-input-bg: #333333;
-
-    --wiz-text: #f5f5f5;
-    --wiz-muted: #a5a5a5;
-    --wiz-track: #333333;
-
-    --wiz-border: rgba(255, 255, 255, 0.06);
-
-    /* Scrollbar tokens (wizard body only) */
-    --wiz-scrollbar-track: rgba(255, 255, 255, 0.06);
-    --wiz-scrollbar-thumb: rgba(255, 255, 255, 0.22);
-    --wiz-scrollbar-thumb-hover: rgba(255, 255, 255, 0.32);
-
-    /* Apple-native interaction overlays */
-    --wiz-hover: rgba(255, 255, 255, 0.06);
-    --wiz-pressed: rgba(255, 255, 255, 0.09);
-
-    --wiz-selected-tint: rgba(0, 122, 255, 0.14);
-    --wiz-selected-tint-hover: rgba(0, 122, 255, 0.18);
-    --wiz-selected-tint-pressed: rgba(0, 122, 255, 0.22);
-
-    /* Dark: keep unselected normal (no soft tint) */
-    --wiz-unselected-soft: var(--wiz-surface);
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
-
-  html {
-    scroll-behavior: smooth;
-  }
-
-  body {
-    @apply bg-background text-foreground;
-    font-family:
-      Inter,
-      system-ui,
-      -apple-system,
-      sans-serif;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-  }
-}
-
 @layer utilities {
   /* NAVBAR GLASS */
   .glass-effect {
@@ -255,7 +80,7 @@ Dark via data-theme="dark" (and compatible with .dark)
       transform: translate3d(0, 0, 0) scale(1);
     }
     50% {
-      transform: translate3d(44px, -28px, 0) scale(1.05);
+      transform: translate3d(56px, -34px, 0) scale(1.06);
     }
     100% {
       transform: translate3d(0, 0, 0) scale(1);
@@ -267,26 +92,26 @@ Dark via data-theme="dark" (and compatible with .dark)
       transform: translate3d(0, 0, 0) scale(1);
     }
     50% {
-      transform: translate3d(-36px, 32px, 0) scale(1.04);
+      transform: translate3d(-44px, 40px, 0) scale(1.05);
     }
     100% {
       transform: translate3d(0, 0, 0) scale(1);
     }
   }
 
-  /* Mask that creates a "clean hole" in the center so glows never cross the wizard zone */
+  /* Wider, softer center hole so animated glows stay clearly OUTSIDE wizard zone */
   .fl-mesh-mask {
     -webkit-mask-image: radial-gradient(
-      ellipse 58% 46% at 50% 62%,
+      ellipse 60% 48% at 50% 62%,
       rgba(0, 0, 0, 0) 0%,
-      rgba(0, 0, 0, 0) 60%,
-      rgba(0, 0, 0, 1) 72%
+      rgba(0, 0, 0, 0) 66%,
+      rgba(0, 0, 0, 1) 78%
     );
     mask-image: radial-gradient(
-      ellipse 58% 46% at 50% 62%,
+      ellipse 60% 48% at 50% 62%,
       rgba(0, 0, 0, 0) 0%,
-      rgba(0, 0, 0, 0) 60%,
-      rgba(0, 0, 0, 1) 72%
+      rgba(0, 0, 0, 0) 66%,
+      rgba(0, 0, 0, 1) 78%
     );
   }
 
