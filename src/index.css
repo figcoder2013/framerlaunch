@@ -85,6 +85,30 @@ Dark via data-theme="dark" (and compatible with .dark)
 
     /* Light-mode: "soft unselected" segmented look (requested) */
     --wiz-unselected-soft: rgba(0, 0, 0, 0.04);
+
+    /* =========================
+       HERO PLATE (behind wizard) — TOKENS (Light)
+       - Light should feel like neutral studio diffusion (not blue glow)
+       ========================= */
+    --fl-plate-1: radial-gradient(
+      120% 120% at 50% 35%,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(255, 255, 255, 0.56) 42%,
+      rgba(255, 255, 255, 0) 76%
+    );
+
+    --fl-plate-2: radial-gradient(
+      120% 120% at 50% 55%,
+      rgba(0, 122, 255, 0.08) 0%,
+      rgba(0, 122, 255, 0.04) 46%,
+      rgba(0, 122, 255, 0) 78%
+    );
+
+    --fl-plate-1-blur: 26px;
+    --fl-plate-2-blur: 46px;
+
+    --fl-plate-1-opacity: 1;
+    --fl-plate-2-opacity: 0.55;
   }
 
   /* Dark mode tokens (supports both data-theme and Tailwind's .dark class) */
@@ -125,18 +149,19 @@ Dark via data-theme="dark" (and compatible with .dark)
 
     /* =========================
        Wizard-only tokens (Dark)
+       "Less translucent" feel = slightly more solid surfaces
        ========================= */
-    --wiz-surface: #161a1e;
-    --wiz-surface-2: #1b2026;
-    --wiz-divider: #333333;
-    --wiz-input-bg: #333333;
+    --wiz-surface: #12161a;
+    --wiz-surface-2: #161b20;
+    --wiz-divider: #2a3037;
+    --wiz-input-bg: #2b323a;
 
     --wiz-text: #f5f5f5;
     --wiz-muted: #a5a5a5;
-    --wiz-track: #333333;
+    --wiz-track: #2a3037;
 
     /* ✅ slightly stronger border so the sheet never "melts" at low brightness */
-    --wiz-border: rgba(255, 255, 255, 0.12);
+    --wiz-border: rgba(255, 255, 255, 0.14);
 
     /* ✅ shadow with a subtle rim component (still premium, not neon) */
     --wiz-shadow: 0 34px 110px rgba(0, 0, 0, 0.62);
@@ -156,6 +181,30 @@ Dark via data-theme="dark" (and compatible with .dark)
 
     /* Dark: keep unselected normal (no soft tint) */
     --wiz-unselected-soft: var(--wiz-surface);
+
+    /* =========================
+       HERO PLATE (behind wizard) — TOKENS (Dark)
+       - Dark MUST be visible even at low brightness
+       ========================= */
+    --fl-plate-1: radial-gradient(
+      120% 120% at 50% 35%,
+      rgba(0, 122, 255, 0.26) 0%,
+      rgba(0, 122, 255, 0.14) 40%,
+      rgba(0, 122, 255, 0) 74%
+    );
+
+    --fl-plate-2: radial-gradient(
+      120% 120% at 50% 55%,
+      rgba(0, 122, 255, 0.18) 0%,
+      rgba(0, 122, 255, 0.08) 52%,
+      rgba(0, 122, 255, 0) 82%
+    );
+
+    --fl-plate-1-blur: 24px;
+    --fl-plate-2-blur: 52px;
+
+    --fl-plate-1-opacity: 1;
+    --fl-plate-2-opacity: 0.8;
   }
 }
 
@@ -254,7 +303,33 @@ Dark via data-theme="dark" (and compatible with .dark)
   }
 
   /* =========================
-     HERO GLOWS — PREMIUM (synced light/dark)
+     STEP TRANSITION (NO "BLIC")
+     - transform-only (no opacity fade)
+     ========================= */
+
+  @keyframes fl-step-in {
+    0% {
+      transform: translate3d(0, 8px, 0) scale(0.996);
+    }
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  .fl-step-in {
+    will-change: transform;
+    animation: fl-step-in 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fl-step-in {
+      animation: none !important;
+    }
+  }
+
+  /* =========================
+     HERO GLOWS (legacy) — currently unused
+     Keeping here is harmless; can be removed later if you want cleanup.
      ========================= */
 
   @keyframes fl-glow-drift-1 {
