@@ -390,7 +390,7 @@ const WizTextarea = (props: React.ComponentProps<typeof Textarea>) => (
 );
 
 const Step1 = ({ formData, updateField }: StepProps) => (
-  <div className="space-y-6 animate-fade-in">
+  <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
       <StepTitle>Name</StepTitle>
       <Helper>Enter your business name or your full name if you're building a personal brand.</Helper>
@@ -417,7 +417,7 @@ const Step1 = ({ formData, updateField }: StepProps) => (
     </div>
 
     {formData.projectType === "redesign" && (
-      <div className="space-y-3 animate-fade-in">
+      <div className="space-y-3 fl-step-in">
         <Label>Website URL</Label>
         <Helper>Paste the link to your current site so we can plan improvements around it.</Helper>
         <WizInput
@@ -432,7 +432,7 @@ const Step1 = ({ formData, updateField }: StepProps) => (
 );
 
 const Step2 = ({ formData, updateField }: StepProps) => (
-  <div className="space-y-6 animate-fade-in">
+  <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
       <StepTitle>What does your business do?</StepTitle>
       <Helper>Describe what you offer, who it’s for, and what your website should clearly communicate.</Helper>
@@ -468,7 +468,7 @@ const Step3 = ({
 }: StepProps & {
   toggleFeature: (featureValue: string) => void;
 }) => (
-  <div className="space-y-6 animate-fade-in">
+  <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
       <StepTitle>Website features</StepTitle>
       <Helper>Select what your website should include. You can choose none or multiple.</Helper>
@@ -534,7 +534,7 @@ const Step3 = ({
 );
 
 const Step4 = ({ formData, updateField }: StepProps) => (
-  <div className="space-y-6 animate-fade-in">
+  <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
       <StepTitle>Target audience</StepTitle>
       <Helper>Who is this website for, and what matters most to them?</Helper>
@@ -560,7 +560,7 @@ const Step4 = ({ formData, updateField }: StepProps) => (
 );
 
 const Step5 = ({ formData, updateField }: StepProps) => (
-  <div className="space-y-6 animate-fade-in">
+  <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
       <StepTitle>Additional notes (optional)</StepTitle>
       <Helper>Share anything important we should consider (constraints, must-haves, style notes, or goals).</Helper>
