@@ -6,7 +6,7 @@ const HeroSection = () => {
     <section
       className="
         relative overflow-hidden
-        min-h-[100dvh]
+        min-h-[100svh]
         pt-14 md:pt-20
         pb-4 md:pb-6
       "
