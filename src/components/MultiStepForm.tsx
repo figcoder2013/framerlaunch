@@ -139,16 +139,17 @@ const MultiStepForm = () => {
           boxShadow: "0 26px 80px rgba(0,0,0,0.70)",
         }}
       >
-        {/* ✅ switch dvh -> svh to prevent mobile address-bar "jump" */}
-        <div className="flex flex-col h-[clamp(520px,72svh,740px)]">
+        {/* Mobile: slightly shorter shell to free space for Hero copy.
+            Desktop/tablet: keep original sizing. */}
+        <div className="flex flex-col h-[clamp(500px,66svh,680px)] md:h-[clamp(520px,72svh,740px)]">
           {/* Header */}
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
-            <div className="px-6 md:px-10 pt-6 md:pt-8">
+            <div className="px-5 md:px-10 pt-5 md:pt-8">
               <div className="text-center text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-text)" }}>
                 ✦ AI-generated • Free • No commitment
               </div>
 
-              <div className="mt-4 flex items-center justify-between">
+              <div className="mt-3 md:mt-4 flex items-center justify-between">
                 <span className="text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-text)" }}>
                   Step {step} of {TOTAL_STEPS}
                 </span>
@@ -171,12 +172,12 @@ const MultiStepForm = () => {
               </div>
             </div>
 
-            <div className="mt-6 mx-6 md:mx-10" style={{ borderBottom: "1px solid var(--wiz-divider)" }} />
+            <div className="mt-5 md:mt-6 mx-5 md:mx-10" style={{ borderBottom: "1px solid var(--wiz-divider)" }} />
           </div>
 
           {/* Body */}
           <div
-            className="flex-1 overflow-y-auto px-6 md:px-10 py-6 md:py-8 wiz-scroll"
+            className="flex-1 overflow-y-auto px-5 md:px-10 py-5 md:py-8 wiz-scroll"
             style={{ background: "var(--wiz-surface-2)" }}
           >
             {step === 1 && <Step1 formData={formData} updateField={updateField} />}
@@ -188,9 +189,9 @@ const MultiStepForm = () => {
 
           {/* Footer */}
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
-            <div className="mx-6 md:mx-10" style={{ borderTop: "1px solid var(--wiz-divider)" }} />
+            <div className="mx-5 md:mx-10" style={{ borderTop: "1px solid var(--wiz-divider)" }} />
 
-            <div className="px-6 md:px-10 py-4 flex items-center justify-between">
+            <div className="px-5 md:px-10 py-3 md:py-4 flex items-center justify-between">
               {step > 1 ? (
                 <button
                   type="button"
@@ -312,7 +313,6 @@ const Segmented = ({
 
   const baseUnselectedBg = softUnselected ? "var(--wiz-unselected-soft)" : "var(--wiz-surface)";
 
-  // ✅ Step 1/2 fix: enforce 48px track and 48px segments
   const trackClass = fixedHeight48 ? "h-12" : "h-auto";
   const gridExtra = fixedHeight48 ? "h-full" : "";
   const btnHeightClass = fixedHeight48 ? "h-full" : "h-11 sm:h-8";
