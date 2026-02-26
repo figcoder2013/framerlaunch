@@ -3,14 +3,7 @@ import MultiStepForm from "./MultiStepForm";
 
 const HeroSection = () => {
   return (
-    <section
-      className="
-        relative overflow-hidden
-        min-h-[100svh]
-        pt-14 md:pt-20
-        pb-4 md:pb-6
-      "
-    >
+    <section className="relative overflow-hidden pt-14 md:pt-20">
       {/* Hero background */}
       <div className="absolute inset-0 z-0">
         <HeroBackground />
@@ -19,10 +12,10 @@ const HeroSection = () => {
       {/* Content */}
       <div className="relative z-10">
         <div className="container mx-auto max-w-[1100px] px-4">
-          {/* Flex column so wizard can sit near bottom with equal bottom padding */}
-          <div className="min-h-[calc(100svh-3.5rem)] md:min-h-[calc(100svh-5rem)] flex flex-col">
+          {/* Hero body height = 100svh - navbar (56px mobile / 80px md) */}
+          <div className="h-[calc(100svh-3.5rem)] md:h-[calc(100svh-5rem)] flex flex-col pb-4 md:pb-6">
             {/* Hero header */}
-            <div className="text-center pt-5 md:pt-6">
+            <div className="text-center pt-4 md:pt-6">
               <h1
                 className="
                   font-semibold tracking-[-0.02em] text-foreground
@@ -36,7 +29,7 @@ const HeroSection = () => {
 
               <p
                 className="
-                  mt-3
+                  mt-2
                   text-[15px] leading-[24px]
                   sm:text-[16px] sm:leading-[26px]
                   md:text-[17px] md:leading-[26px]
@@ -47,8 +40,8 @@ const HeroSection = () => {
               </p>
             </div>
 
-            {/* Wizard sheet (push down to bottom; bottom spacing = section pb which matches px-4) */}
-            <div className="mt-auto pt-4 md:pt-6 flex justify-center">
+            {/* Wizard sheet pinned low, with small controlled gap */}
+            <div className="mt-auto pt-3 md:pt-5 flex justify-center">
               <div className="w-full max-w-[760px]">
                 <MultiStepForm />
               </div>
