@@ -91,10 +91,13 @@ Dark via data-theme="dark" (and compatible with .dark)
 
     /* =========================
        HERO TYPOGRAPHY TOKENS
+       (center-weighted luminance; not “marketing gradient”)
        ========================= */
+    /* UPDATED: more noticeable center luminance without losing contrast */
     --fl-hero-title-edge: rgba(20, 35, 60, 0.84);
     --fl-hero-title-center: rgba(20, 35, 60, 1);
 
+    /* UPDATED: calmer light subtext (slightly softer) */
     --fl-hero-subtext: rgba(45, 60, 90, 0.74);
 
     /* Wizard header kicker (✦ AI-generated...) */
@@ -106,6 +109,7 @@ Dark via data-theme="dark" (and compatible with .dark)
        ========================= */
     --fl-nav-separator: rgba(20, 35, 60, 0.08);
 
+    /* lighter than hero subtext */
     --fl-nav-link: rgba(20, 35, 60, 0.88);
     --fl-nav-link-hover: rgba(20, 35, 60, 0.66);
 
@@ -120,12 +124,9 @@ Dark via data-theme="dark" (and compatible with .dark)
     --fl-nav-toggle-thumb-shadow: 0 1px 2px rgba(20, 35, 60, 0.08), 0 6px 16px rgba(20, 35, 60, 0.14);
     --fl-nav-toggle-icon: rgba(20, 35, 60, 0.82);
 
-    /* ✅ Toggle padding tokens (Light) */
-    --fl-toggle-pad-x: 8px;
-    --fl-toggle-pad-y: 5px;
-
     /* =========================
        HERO PLATE (behind wizard) — TOKENS (Light)
+       - Light should feel like blue-neutral studio diffusion (not grey)
        ========================= */
     --fl-plate-1: radial-gradient(
       120% 120% at 50% 35%,
@@ -186,11 +187,13 @@ Dark via data-theme="dark" (and compatible with .dark)
 
     /* =========================
        Wizard-only tokens (Dark)
+       DARK = Deep Blue System (not neutral grey)
        ========================= */
     --wiz-surface: #0f1620; /* header/footer + base */
     --wiz-surface-2: #111b26; /* body surface */
     --wiz-divider: #233043; /* dividers */
 
+    /* Inputs: blue-biased dark, no grey patch */
     --wiz-input-bg: #162235;
 
     --wiz-text: #f5f7fb;
@@ -211,12 +214,15 @@ Dark via data-theme="dark" (and compatible with .dark)
     --wiz-selected-tint-hover: rgba(0, 122, 255, 0.18);
     --wiz-selected-tint-pressed: rgba(0, 122, 255, 0.22);
 
+    /* Dark: keep unselected normal (track controls handle blue bias via surface tokens) */
     --wiz-unselected-soft: rgba(255, 255, 255, 0.03);
 
     /* HERO TYPOGRAPHY (Dark) */
+    /* UPDATED: stronger luminous center */
     --fl-hero-title-edge: rgba(245, 247, 251, 0.74);
     --fl-hero-title-center: rgba(255, 255, 255, 0.985);
 
+    /* UPDATED: slightly brighter + calmer (less strain) */
     --fl-hero-subtext: rgba(220, 232, 248, 0.86);
 
     --fl-wiz-kicker-edge: rgba(210, 222, 240, 0.72);
@@ -227,6 +233,7 @@ Dark via data-theme="dark" (and compatible with .dark)
        ========================= */
     --fl-nav-separator: rgba(255, 255, 255, 0.08);
 
+    /* lighter than hero subtext */
     --fl-nav-link: rgba(232, 240, 252, 0.92);
     --fl-nav-link-hover: rgba(196, 212, 236, 0.72);
 
@@ -240,10 +247,6 @@ Dark via data-theme="dark" (and compatible with .dark)
     --fl-nav-toggle-thumb: #edf4ff;
     --fl-nav-toggle-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 6px 18px rgba(0, 0, 0, 0.24);
     --fl-nav-toggle-icon: rgba(17, 24, 39, 0.82);
-
-    /* ✅ Toggle padding tokens (Dark) — slightly wider so it doesn’t feel “squeezed” */
-    --fl-toggle-pad-x: 10px;
-    --fl-toggle-pad-y: 5px;
 
     /* =========================
        HERO PLATE (behind wizard) — TOKENS (Dark)
@@ -386,11 +389,6 @@ Dark via data-theme="dark" (and compatible with .dark)
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-  }
-
-  /* ✅ Theme toggle padding (scoped) */
-  .fl-theme-toggle {
-    padding: var(--fl-toggle-pad-y) var(--fl-toggle-pad-x);
   }
 
   @keyframes fl-step-in {
