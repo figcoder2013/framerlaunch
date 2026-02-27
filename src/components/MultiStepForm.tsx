@@ -143,7 +143,7 @@ const MultiStepForm = () => {
           {/* Header */}
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
             <div className="px-5 md:px-10 pt-5 md:pt-8">
-              <div className="text-center text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-text)" }}>
+              <div className="fl-wiz-kicker text-center text-[14px] leading-[20px] font-medium">
                 ✦ AI-generated • Free • No commitment
               </div>
 
@@ -278,7 +278,7 @@ const StepTitle = ({ children }: { children: React.ReactNode }) => (
 );
 
 const focusOutline =
-  "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0";
+  "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0";
 
 const Segmented = ({
   value,
@@ -311,7 +311,7 @@ const Segmented = ({
 
   return (
     <div
-      className={`${trackClass} p-2 rounded-[14px]`}
+      className={`${trackClass} p-2 rounded-full`}
       style={{
         background: "var(--wiz-input-bg)",
         border: "1px solid var(--wiz-divider)",
@@ -326,7 +326,7 @@ const Segmented = ({
               key={opt.value}
               type="button"
               onClick={() => onChange(opt.value)}
-              className={`wiz-interactive ${btnHeightClass} rounded-xl text-[14px] font-medium`}
+              className={`wiz-interactive ${btnHeightClass} rounded-full text-[14px] font-medium ${focusOutline}`}
               style={{
                 background: active ? "hsl(var(--primary))" : baseUnselectedBg,
                 color: active ? "hsl(var(--primary-foreground))" : "var(--wiz-text)",
@@ -360,6 +360,7 @@ const WizInput = (props: React.ComponentProps<typeof Input>) => (
       "h-[52px] border-0 shadow-none",
       "text-[16px] font-normal",
       "placeholder:opacity-100",
+      "ring-0 ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0",
       focusOutline,
       props.className || "",
     ].join(" ")}
@@ -378,6 +379,7 @@ const WizTextarea = (props: React.ComponentProps<typeof Textarea>) => (
       "border-0 shadow-none resize-none",
       "text-[16px] font-normal",
       "placeholder:opacity-100",
+      "ring-0 ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0",
       focusOutline,
       props.className || "",
     ].join(" ")}
@@ -482,7 +484,7 @@ const Step3 = ({
               type="button"
               onClick={() => toggleFeature(opt.value)}
               aria-pressed={active}
-              className="wiz-interactive h-11 rounded-xl border text-[14px] font-medium"
+              className={`wiz-interactive h-11 rounded-xl border text-[14px] font-medium ${focusOutline}`}
               style={{
                 borderColor: active ? "#007AFF" : "var(--wiz-divider)",
                 background: active ? "var(--wiz-selected-tint)" : "var(--wiz-surface)",
