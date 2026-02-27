@@ -19,10 +19,11 @@ const HeroSection = () => {
               <h1
                 className="
                   fl-hero-title
+                  pb-[2px]
                   font-semibold tracking-[-0.02em]
-                  text-[26px] leading-[32px]
-                  sm:text-[28px] sm:leading-[34px]
-                  md:text-[44px] md:leading-[50px]
+                  text-[26px] leading-[34px]
+                  sm:text-[28px] sm:leading-[36px]
+                  md:text-[44px] md:leading-[54px]
                 "
               >
                 Generate your AI website plan
