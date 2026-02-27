@@ -42,15 +42,22 @@ const Navbar = () => {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const toggleTheme = () => {
-    setTheme((t) => (t === "dark" ? "light" : "dark"));
-  };
+  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
 
   const scrollToSection = (href: string) => {
     const element = document.querySelector(href);
     element?.scrollIntoView({ behavior: "smooth" });
     setMenuOpen(false);
   };
+
+  // HARD SIZES (force smaller than hamburger)
+  const TOGGLE_H = 34; // px  (hamburger is 40px)
+  const TOGGLE_W = 58; // px
+  const TOGGLE_PAD = "var(--fl-nav-toggle-pad)"; // light/dark token
+  const THUMB = 24; // px
+  const SHIFT_X = TOGGLE_W - THUMB - 2 * 4; // conservative shift baseline (works with pad token)
+
+  const thumbTranslateX = theme === "dark" ? SHIFT_X : 0;
 
   return (
     <nav
@@ -97,33 +104,36 @@ const Navbar = () => {
 
           {/* Right actions */}
           <div className="flex items-center gap-3">
-            {/* Theme toggle (smaller than hamburger) */}
+            {/* Theme toggle (FORCED smaller) */}
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle theme"
-              className="relative inline-flex items-center h-9 w-[60px] rounded-full transition-colors"
+              className="relative inline-flex items-center rounded-full select-none"
               style={{
-                padding: "3px",
+                height: TOGGLE_H,
+                width: TOGGLE_W,
+                padding: TOGGLE_PAD,
                 background: "var(--fl-nav-toggle-track)",
                 border: "1px solid var(--fl-nav-toggle-border)",
                 boxShadow: "var(--fl-nav-toggle-shadow)",
+                lineHeight: 0, // important: prevents text metrics from affecting height
               }}
             >
               <span
                 className="inline-flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
-                  height: 28,
-                  width: 28,
-                  transform: `translateX(${theme === "dark" ? 26 : 0}px)`,
+                  height: THUMB,
+                  width: THUMB,
+                  transform: `translateX(${thumbTranslateX}px)`,
                   background: "var(--fl-nav-toggle-thumb)",
                   boxShadow: "var(--fl-nav-toggle-thumb-shadow)",
                 }}
               >
                 {theme === "dark" ? (
-                  <Sun className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
+                  <Sun className="h-[13px] w-[13px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
                 ) : (
-                  <Moon className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
+                  <Moon className="h-[13px] w-[13px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
                 )}
               </span>
             </button>
@@ -160,6 +170,7 @@ const Navbar = () => {
                 border: "1px solid var(--fl-nav-toggle-border)",
                 boxShadow: "var(--fl-nav-toggle-shadow)",
                 color: "var(--fl-nav-link)",
+                lineHeight: 0,
               }}
             >
               {menuOpen ? <X className="h-[18px] w-[18px]" /> : <Menu className="h-[18px] w-[18px]" />}
