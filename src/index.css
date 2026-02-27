@@ -93,10 +93,12 @@ Dark via data-theme="dark" (and compatible with .dark)
        HERO TYPOGRAPHY TOKENS
        (center-weighted luminance; not “marketing gradient”)
        ========================= */
-    --fl-hero-title-edge: rgba(20, 35, 60, 0.92);
+    /* UPDATED: more noticeable center luminance without losing contrast */
+    --fl-hero-title-edge: rgba(20, 35, 60, 0.84);
     --fl-hero-title-center: rgba(20, 35, 60, 1);
 
-    --fl-hero-subtext: rgba(45, 60, 90, 0.78);
+    /* UPDATED: calmer light subtext (slightly softer) */
+    --fl-hero-subtext: rgba(45, 60, 90, 0.74);
 
     /* Wizard header kicker (✦ AI-generated...) */
     --fl-wiz-kicker-edge: rgba(45, 60, 90, 0.72);
@@ -216,11 +218,12 @@ Dark via data-theme="dark" (and compatible with .dark)
     --wiz-unselected-soft: rgba(255, 255, 255, 0.03);
 
     /* HERO TYPOGRAPHY (Dark) */
-    --fl-hero-title-edge: rgba(245, 247, 251, 0.82);
-    --fl-hero-title-center: rgba(255, 255, 255, 0.98);
+    /* UPDATED: stronger luminous center */
+    --fl-hero-title-edge: rgba(245, 247, 251, 0.74);
+    --fl-hero-title-center: rgba(255, 255, 255, 0.985);
 
-    /* Slightly lighter subtext (less eye strain) */
-    --fl-hero-subtext: rgba(210, 222, 240, 0.82);
+    /* UPDATED: slightly brighter + calmer (less strain) */
+    --fl-hero-subtext: rgba(220, 232, 248, 0.86);
 
     --fl-wiz-kicker-edge: rgba(210, 222, 240, 0.72);
     --fl-wiz-kicker-center: rgba(245, 247, 251, 0.92);
