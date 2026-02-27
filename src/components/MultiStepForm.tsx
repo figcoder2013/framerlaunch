@@ -277,8 +277,14 @@ const StepTitle = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
+/**
+ * Single-source focus style:
+ * - No ring
+ * - No double border
+ * - Apple-like 1px outline
+ */
 const focusOutline =
-  "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0";
+  "outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0";
 
 const Segmented = ({
   value,
@@ -353,6 +359,14 @@ const Segmented = ({
   );
 };
 
+/**
+ * Inputs/Textareas:
+ * - No border class
+ * - Add subtle 1px hairline via inset shadow (blue-led)
+ * - Keep existing radius
+ */
+const inputHairline = "inset 0 0 0 1px var(--wiz-divider)";
+
 const WizInput = (props: React.ComponentProps<typeof Input>) => (
   <Input
     {...props}
@@ -367,6 +381,7 @@ const WizInput = (props: React.ComponentProps<typeof Input>) => (
     style={{
       backgroundColor: "var(--wiz-input-bg)",
       color: "var(--wiz-text)",
+      boxShadow: inputHairline,
       ...(props.style || {}),
     }}
   />
@@ -386,6 +401,7 @@ const WizTextarea = (props: React.ComponentProps<typeof Textarea>) => (
     style={{
       backgroundColor: "var(--wiz-input-bg)",
       color: "var(--wiz-text)",
+      boxShadow: inputHairline,
       ...(props.style || {}),
     }}
   />
