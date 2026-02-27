@@ -1,14 +1,8 @@
-import HeroBackground from "./HeroBackground";
 import MultiStepForm from "./MultiStepForm";
 
 const HeroSection = () => {
   return (
     <section className="relative overflow-hidden">
-      {/* Hero background */}
-      <div className="absolute inset-0 z-0">
-        <HeroBackground />
-      </div>
-
       {/* Content */}
       <div className="relative z-10">
         <div className="container mx-auto max-w-[1100px] px-4">
@@ -45,11 +39,9 @@ const HeroSection = () => {
 
             {/* Wizard sheet pinned low, with small controlled gap */}
             <div className="mt-auto pt-3 md:pt-5 flex justify-center">
-              {/* Wrapper MUST be relative so the glow plate can track the form responsively */}
               <div className="relative w-full max-w-[760px]">
-                {/* Glow plate (responsive "kocka" behind the form) */}
+                {/* Glow plate (responsive diffusion behind the form) */}
                 <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
-                  {/* Plate 1 (primary diffusion) */}
                   <div
                     className="
                       absolute
@@ -63,7 +55,6 @@ const HeroSection = () => {
                     }}
                   />
 
-                  {/* Plate 2 (secondary rim/lift) */}
                   <div
                     className="
                       absolute
@@ -77,7 +68,6 @@ const HeroSection = () => {
                     }}
                   />
 
-                  {/* Dark-only subtle base vignette */}
                   <div
                     className="
                       hidden dark:block
@@ -94,7 +84,6 @@ const HeroSection = () => {
                   />
                 </div>
 
-                {/* Actual form */}
                 <MultiStepForm />
               </div>
             </div>
