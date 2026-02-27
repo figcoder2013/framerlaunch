@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Menu, X, SunMoon } from "lucide-react";
 
 const navLinks = [
   { label: "How it works", href: "#how-it-works" },
@@ -18,7 +18,7 @@ const Navbar = () => {
     return stored === "dark" ? "dark" : "light";
   });
 
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -35,41 +35,36 @@ const Navbar = () => {
   }, [theme]);
 
   useEffect(() => {
-    const onResize = () => {
-      if (window.innerWidth >= 1024) setMenuOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
     };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const toggleTheme = () => {
-    setTheme((t) => (t === "dark" ? "light" : "dark"));
-  };
+  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
 
   const scrollToSection = (href: string) => {
-    const element = document.querySelector(href);
-    element?.scrollIntoView({ behavior: "smooth" });
-    setMenuOpen(false);
+    const el = document.querySelector(href);
+    el?.scrollIntoView({ behavior: "smooth" });
+    setOpen(false);
   };
 
+  const navLinkClass = useMemo(() => "text-[14px] font-medium transition-colors", []);
+
   return (
-    <nav
-      className="relative z-50 border-b"
-      style={{
-        background: "transparent",
-        borderBottomColor: "var(--fl-nav-separator)",
-      }}
-    >
+    <nav className="absolute top-0 left-0 right-0 z-50">
       <div className="mx-auto max-w-[1100px] px-4 md:px-6">
-        <div className="relative flex h-16 md:h-20 items-center justify-between">
+        <div className="flex h-14 md:h-20 items-center justify-between">
           {/* Logo */}
           <a
             href="#"
-            className="text-[17px] md:text-[18px] font-semibold tracking-tight text-foreground hover:opacity-80 transition-opacity"
+            className="text-[17px] md:text-[18px] font-semibold tracking-tight hover:opacity-80 transition-opacity"
+            style={{ color: "hsl(var(--foreground))" }}
             onClick={(e) => {
               e.preventDefault();
-              setMenuOpen(false);
               window.scrollTo({ top: 0, behavior: "smooth" });
+              setOpen(false);
             }}
           >
             FramerLaunch
@@ -81,151 +76,168 @@ const Navbar = () => {
               <button
                 key={link.href}
                 onClick={() => scrollToSection(link.href)}
-                className="text-[14px] font-medium transition-colors"
+                className={navLinkClass}
                 style={{ color: "var(--fl-nav-link)" }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.color = "var(--fl-nav-link-hover)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.color = "var(--fl-nav-link)";
-                }}
+                onMouseEnter={(e) => (e.currentTarget.style.color = "var(--fl-nav-link-hover)")}
+                onMouseLeave={(e) => (e.currentTarget.style.color = "var(--fl-nav-link)")}
               >
                 {link.label}
               </button>
             ))}
           </div>
 
-          {/* Right actions */}
+          {/* Right actions: Toggle + Hamburger (mobile/tablet) + CTA (desktop) */}
           <div className="flex items-center gap-3">
-            {/* Theme toggle (smaller than hamburger) */}
+            {/* Theme toggle pill (always visible, not inside menu) */}
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle theme"
-              className="relative inline-flex items-center h-9 w-[60px] rounded-full transition-colors"
+              aria-pressed={theme === "dark"}
+              className="
+                fl-theme-toggle
+                relative
+                inline-flex items-center
+                rounded-full
+                select-none
+                transition-colors
+              "
               style={{
-                padding: "3px",
                 background: "var(--fl-nav-toggle-track)",
                 border: "1px solid var(--fl-nav-toggle-border)",
                 boxShadow: "var(--fl-nav-toggle-shadow)",
               }}
             >
-              <span
-                className="inline-flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{
-                  height: 28,
-                  width: 28,
-                  transform: `translateX(${theme === "dark" ? 26 : 0}px)`,
-                  background: "var(--fl-nav-toggle-thumb)",
-                  boxShadow: "var(--fl-nav-toggle-thumb-shadow)",
-                }}
-              >
-                {theme === "dark" ? (
-                  <Sun className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
-                ) : (
-                  <Moon className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
-                )}
+              {/* Track size is controlled by padding tokens */}
+              <span className="relative block h-[22px] w-[38px]">
+                {/* Thumb */}
+                <span
+                  className="absolute top-0 left-0 h-[22px] w-[22px] rounded-full transition-transform duration-200"
+                  style={{
+                    background: "var(--fl-nav-toggle-thumb)",
+                    boxShadow: "var(--fl-nav-toggle-thumb-shadow)",
+                    transform: theme === "dark" ? "translateX(16px)" : "translateX(0px)",
+                  }}
+                >
+                  <span className="absolute inset-0 grid place-items-center">
+                    <SunMoon className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
+                  </span>
+                </span>
               </span>
             </button>
 
-            {/* Desktop CTA */}
+            {/* Hamburger (mobile + tablet) */}
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-label="Toggle menu"
+              aria-expanded={open}
+              className="
+                inline-flex lg:hidden items-center justify-center
+                h-10 w-10
+                rounded-xl
+                transition-colors
+              "
+              style={{
+                border: "1px solid rgba(255,255,255,0.0)",
+                background: "transparent",
+                color: "hsl(var(--foreground))",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "rgba(0,122,255,0.06)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "transparent";
+              }}
+            >
+              {open ? <X className="h-[18px] w-[18px]" /> : <Menu className="h-[18px] w-[18px]" />}
+            </button>
+
+            {/* CTA (desktop only) */}
             <a
               href={FRAMER_TEMPLATES_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="
-                hidden lg:inline-flex items-center justify-center
-                h-10 px-4
+                hidden lg:inline-flex
+                items-center justify-center
+                h-10 px-5
                 rounded-full
-                bg-[hsl(var(--primary))]
-                text-white
                 text-[15px] font-medium
-                hover:opacity-90 active:opacity-80
                 transition-opacity
                 whitespace-nowrap
               "
+              style={{
+                background: "hsl(var(--primary))",
+                color: "hsl(var(--primary-foreground))",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.92")}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+              onMouseDown={(e) => (e.currentTarget.style.opacity = "0.86")}
+              onMouseUp={(e) => (e.currentTarget.style.opacity = "0.92")}
             >
               Framer Templates
             </a>
+          </div>
+        </div>
 
-            {/* Hamburger (tablet + mobile) */}
-            <button
-              type="button"
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label="Toggle navigation menu"
-              aria-expanded={menuOpen}
-              className="lg:hidden inline-flex items-center justify-center h-10 w-10 rounded-full transition-colors"
+        {/* Mobile/Tablet Panel */}
+        {open && (
+          <div className="lg:hidden pb-4">
+            <div
+              className="rounded-2xl overflow-hidden"
               style={{
-                background: "var(--fl-nav-toggle-track)",
-                border: "1px solid var(--fl-nav-toggle-border)",
-                boxShadow: "var(--fl-nav-toggle-shadow)",
-                color: "var(--fl-nav-link)",
+                background: "var(--fl-nav-panel-bg)",
+                border: `1px solid var(--fl-nav-panel-border)`,
+                boxShadow: "var(--fl-nav-panel-shadow)",
+                backdropFilter: "blur(18px)",
               }}
             >
-              {menuOpen ? <X className="h-[18px] w-[18px]" /> : <Menu className="h-[18px] w-[18px]" />}
-            </button>
-
-            {/* Mobile / Tablet Panel */}
-            {menuOpen && (
-              <div
-                className="
-                  absolute right-0 top-full mt-3
-                  w-[min(92vw,340px)]
-                  rounded-[24px]
-                  p-4
-                  lg:hidden
-                "
-                style={{
-                  background: "var(--fl-nav-panel-bg)",
-                  border: "1px solid var(--fl-nav-panel-border)",
-                  backdropFilter: "blur(18px)",
-                  boxShadow: "var(--fl-nav-panel-shadow)",
-                }}
-              >
-                <div className="flex flex-col items-start gap-1">
+              <div className="px-4 py-4">
+                <div className="flex flex-col gap-2">
                   {navLinks.map((link) => (
                     <button
                       key={link.href}
                       onClick={() => scrollToSection(link.href)}
-                      className="w-full text-left px-2 py-2 text-[15px] font-medium transition-colors"
+                      className="text-left py-2 text-[15px] font-medium transition-colors"
                       style={{ color: "var(--fl-nav-link)" }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.color = "var(--fl-nav-link-hover)";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.color = "var(--fl-nav-link)";
-                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.color = "var(--fl-nav-link-hover)")}
+                      onMouseLeave={(e) => (e.currentTarget.style.color = "var(--fl-nav-link)")}
                     >
                       {link.label}
                     </button>
                   ))}
+                </div>
 
-                  <div className="mt-4 w-full flex justify-center">
-                    <a
-                      href={FRAMER_TEMPLATES_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="
-                        inline-flex items-center justify-center
-                        h-10 px-4
-                        rounded-full
-                        bg-[hsl(var(--primary))]
-                        text-white
-                        text-[15px] font-medium
-                        hover:opacity-90 active:opacity-80
-                        transition-opacity
-                        whitespace-nowrap
-                      "
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      Framer Templates
-                    </a>
-                  </div>
+                <div className="mt-4 flex justify-center">
+                  <a
+                    href={FRAMER_TEMPLATES_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="
+                      inline-flex items-center justify-center
+                      h-10 px-5
+                      rounded-full
+                      text-[15px] font-medium
+                      transition-opacity
+                      whitespace-nowrap
+                    "
+                    style={{
+                      background: "hsl(var(--primary))",
+                      color: "hsl(var(--primary-foreground))",
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.92")}
+                    onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+                    onMouseDown={(e) => (e.currentTarget.style.opacity = "0.86")}
+                    onMouseUp={(e) => (e.currentTarget.style.opacity = "0.92")}
+                  >
+                    Framer Templates
+                  </a>
                 </div>
               </div>
-            )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </nav>
   );
