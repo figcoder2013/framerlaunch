@@ -3,7 +3,7 @@ import MultiStepForm from "./MultiStepForm";
 
 const HeroSection = () => {
   return (
-    <section className="relative overflow-hidden pt-14 md:pt-20">
+    <section className="relative overflow-hidden">
       {/* Hero background */}
       <div className="absolute inset-0 z-0">
         <HeroBackground />
@@ -12,8 +12,8 @@ const HeroSection = () => {
       {/* Content */}
       <div className="relative z-10">
         <div className="container mx-auto max-w-[1100px] px-4">
-          {/* Hero body height = 100svh - navbar (56px mobile / 80px md) */}
-          <div className="h-[calc(100svh-3.5rem)] md:h-[calc(100svh-5rem)] flex flex-col pb-4 md:pb-6">
+          {/* Combined with navbar = 100svh */}
+          <div className="h-[calc(100svh-4rem)] md:h-[calc(100svh-5rem)] flex flex-col pb-4 md:pb-6">
             {/* Hero header */}
             <div className="text-center pt-4 md:pt-6">
               <h1
@@ -49,7 +49,7 @@ const HeroSection = () => {
               <div className="relative w-full max-w-[760px]">
                 {/* Glow plate (responsive "kocka" behind the form) */}
                 <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none">
-                  {/* Plate 1 (primary diffusion) — synced via CSS vars (Light neutral / Dark blue) */}
+                  {/* Plate 1 (primary diffusion) */}
                   <div
                     className="
                       absolute
@@ -63,7 +63,7 @@ const HeroSection = () => {
                     }}
                   />
 
-                  {/* Plate 2 (secondary rim/lift) — synced via CSS vars */}
+                  {/* Plate 2 (secondary rim/lift) */}
                   <div
                     className="
                       absolute
@@ -77,7 +77,7 @@ const HeroSection = () => {
                     }}
                   />
 
-                  {/* Dark-only subtle base vignette to ensure separation at low brightness */}
+                  {/* Dark-only subtle base vignette */}
                   <div
                     className="
                       hidden dark:block
