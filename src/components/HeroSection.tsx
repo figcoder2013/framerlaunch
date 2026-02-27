@@ -18,7 +18,8 @@ const HeroSection = () => {
             <div className="text-center pt-4 md:pt-6">
               <h1
                 className="
-                  font-semibold tracking-[-0.02em] text-foreground
+                  fl-hero-title
+                  font-semibold tracking-[-0.02em]
                   text-[26px] leading-[32px]
                   sm:text-[28px] sm:leading-[34px]
                   md:text-[44px] md:leading-[50px]
@@ -29,11 +30,12 @@ const HeroSection = () => {
 
               <p
                 className="
+                  fl-hero-subtext
                   mt-2
                   text-[15px] leading-[24px]
                   sm:text-[16px] sm:leading-[26px]
                   md:text-[17px] md:leading-[26px]
-                  font-normal text-muted-foreground
+                  font-normal
                 "
               >
                 Answer a few questions. Get a clear plan instantly.
