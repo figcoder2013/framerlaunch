@@ -17,7 +17,7 @@ const HeroBackground = () => {
 
   /**
    * STATIC HERO BACKGROUND (no animated blobs):
-   * - Light: neutral studio diffusion (Apple-clean) + very subtle blue air
+   * - Light: blue-neutral studio diffusion (Apple-clean) + subtle blue air
    * - Dark: lifted base + visible blue fog even at low brightness
    * - Stable center diffusion + bottom lift
    * - Gentle vignette to frame content (no harsh ring)
@@ -25,7 +25,7 @@ const HeroBackground = () => {
 
   const style = isDark
     ? {
-        backgroundColor: "#070A10",
+        backgroundColor: "#060A12",
         backgroundImage: `
           /* 1) Wide blue air (top/center) — visible but soft */
           radial-gradient(1900px 1300px at 50% 34%,
@@ -64,34 +64,34 @@ const HeroBackground = () => {
         `,
       }
     : {
-        backgroundColor: "#F5F5F7",
+        backgroundColor: "#F2F7FF",
         backgroundImage: `
-          /* 1) Neutral studio diffusion (dominant) */
+          /* 1) Blue-neutral studio diffusion (dominant) */
           radial-gradient(1800px 1250px at 50% 44%,
             rgba(255,255,255,0.98) 0%,
-            rgba(255,255,255,0.68) 44%,
-            rgba(245,245,247,0.00) 84%
+            rgba(250,252,255,0.72) 44%,
+            rgba(242,247,255,0.00) 84%
           ),
 
-          /* 2) Very subtle blue air (top) — keeps brand tone without looking “glowy” */
+          /* 2) Subtle blue air (top) — brand tone without glow */
           radial-gradient(2000px 1300px at 50% 30%,
-            rgba(0,122,255,0.08) 0%,
-            rgba(0,122,255,0.04) 40%,
+            rgba(0,122,255,0.09) 0%,
+            rgba(0,122,255,0.045) 40%,
             rgba(0,122,255,0.00) 82%
           ),
 
           /* 3) Bottom lift (tiny, neutral-first) */
           radial-gradient(1900px 1100px at 50% 104%,
-            rgba(0,122,255,0.06) 0%,
+            rgba(0,122,255,0.065) 0%,
             rgba(0,122,255,0.03) 46%,
-            rgba(245,245,247,0.00) 86%
+            rgba(242,247,255,0.00) 86%
           ),
 
-          /* 4) Light vignette (extra subtle; avoids “unprofessional” framing) */
+          /* 4) Ultra-light vignette (blue-neutral, not grey) */
           radial-gradient(1800px 1300px at 50% 52%,
-            rgba(245,245,247,0.00) 48%,
-            rgba(229,229,234,0.38) 86%,
-            rgba(229,229,234,0.62) 100%
+            rgba(242,247,255,0.00) 48%,
+            rgba(214,227,246,0.28) 86%,
+            rgba(214,227,246,0.46) 100%
           )
         `,
       };
@@ -104,7 +104,7 @@ const HeroBackground = () => {
       <div
         className="absolute inset-0"
         style={{
-          background: isDark ? "rgba(0,0,0,0.05)" : "rgba(245,245,247,0.08)",
+          background: isDark ? "rgba(0,0,0,0.05)" : "rgba(242,247,255,0.10)",
           filter: "blur(26px)",
         }}
       />
