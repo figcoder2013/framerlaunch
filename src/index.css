@@ -66,23 +66,29 @@ Dark via data-theme="dark" (and compatible with .dark)
 
     --wiz-border: rgba(0, 0, 0, 0.08);
 
+    /* ✅ Wizard shadow token (so dark can get a proper rim/separation) */
     --wiz-shadow: 0 26px 80px rgba(0, 0, 0, 0.22);
 
+    /* Scrollbar tokens (wizard body only) */
     --wiz-scrollbar-track: rgba(0, 0, 0, 0.06);
     --wiz-scrollbar-thumb: rgba(0, 0, 0, 0.22);
     --wiz-scrollbar-thumb-hover: rgba(0, 0, 0, 0.32);
 
+    /* Apple-native interaction overlays */
     --wiz-hover: rgba(0, 0, 0, 0.04);
     --wiz-pressed: rgba(0, 0, 0, 0.07);
 
+    /* Selected chip/segment tint */
     --wiz-selected-tint: rgba(0, 122, 255, 0.1);
     --wiz-selected-tint-hover: rgba(0, 122, 255, 0.14);
     --wiz-selected-tint-pressed: rgba(0, 122, 255, 0.18);
 
+    /* Light-mode: "soft unselected" segmented look (requested) */
     --wiz-unselected-soft: rgba(0, 0, 0, 0.04);
 
     /* =========================
-       HERO PLATE TOKENS (Light)
+       HERO PLATE (behind wizard) — TOKENS (Light)
+       - Light should feel like neutral studio diffusion (not blue glow)
        ========================= */
     --fl-plate-1: radial-gradient(
       120% 120% at 50% 35%,
@@ -104,10 +110,36 @@ Dark via data-theme="dark" (and compatible with .dark)
     --fl-plate-1-opacity: 1;
     --fl-plate-2-opacity: 0.55;
 
-    /* ✅ NEW: toggle inner padding (Light) */
+    /* ✅ toggle inner padding (Light) */
     --fl-nav-toggle-pad: 3px;
+
+    /* =========================
+       FL NAV TOKENS (Light) — NEW
+       ========================= */
+
+    /* Separator should be barely there */
+    --fl-nav-separator: rgba(0, 0, 0, 0.06);
+
+    /* Links: slightly stronger than hero muted text, hover -> full foreground */
+    --fl-nav-link: rgba(29, 29, 31, 0.78);
+    --fl-nav-link-hover: rgba(29, 29, 31, 1);
+
+    /* Toggle + hamburger surface */
+    --fl-nav-toggle-track: rgba(255, 255, 255, 0.62);
+    --fl-nav-toggle-border: rgba(0, 0, 0, 0.1);
+    --fl-nav-toggle-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+
+    --fl-nav-toggle-thumb: rgba(255, 255, 255, 0.98);
+    --fl-nav-toggle-thumb-shadow: 0 10px 22px rgba(0, 0, 0, 0.16);
+    --fl-nav-toggle-icon: rgba(29, 29, 31, 0.7);
+
+    /* Mobile panel */
+    --fl-nav-panel-bg: rgba(255, 255, 255, 0.72);
+    --fl-nav-panel-border: rgba(0, 0, 0, 0.1);
+    --fl-nav-panel-shadow: 0 26px 80px rgba(0, 0, 0, 0.18);
   }
 
+  /* Dark mode tokens (supports both data-theme and Tailwind's .dark class) */
   html[data-theme="dark"],
   .dark {
     --background: 0 0% 0%; /* #000000 */
@@ -143,6 +175,9 @@ Dark via data-theme="dark" (and compatible with .dark)
     --glass-bg: 0 0% 0% / 0.7;
     --glass-border: 0 0% 12%;
 
+    /* =========================
+       Wizard-only tokens (Dark)
+       ========================= */
     --wiz-surface: #12161a;
     --wiz-surface-2: #161b20;
     --wiz-divider: #2a3037;
@@ -168,6 +203,9 @@ Dark via data-theme="dark" (and compatible with .dark)
 
     --wiz-unselected-soft: var(--wiz-surface);
 
+    /* =========================
+       HERO PLATE (behind wizard) — TOKENS (Dark)
+       ========================= */
     --fl-plate-1: radial-gradient(
       120% 120% at 50% 35%,
       rgba(0, 122, 255, 0.26) 0%,
@@ -188,8 +226,33 @@ Dark via data-theme="dark" (and compatible with .dark)
     --fl-plate-1-opacity: 1;
     --fl-plate-2-opacity: 0.8;
 
-    /* ✅ NEW: toggle inner padding (Dark) — slightly more “air” */
+    /* ✅ toggle inner padding (Dark) — slightly more “air” */
     --fl-nav-toggle-pad: 4px;
+
+    /* =========================
+       FL NAV TOKENS (Dark) — NEW
+       ========================= */
+
+    /* Separator should be subtle in dark */
+    --fl-nav-separator: rgba(255, 255, 255, 0.08);
+
+    /* Links: brighter than hero muted text; hover -> full white */
+    --fl-nav-link: rgba(255, 255, 255, 0.84);
+    --fl-nav-link-hover: rgba(255, 255, 255, 1);
+
+    /* Toggle + hamburger surface: blue-led but calm */
+    --fl-nav-toggle-track: rgba(255, 255, 255, 0.07);
+    --fl-nav-toggle-border: rgba(255, 255, 255, 0.14);
+    --fl-nav-toggle-shadow: 0 18px 60px rgba(0, 0, 0, 0.38);
+
+    --fl-nav-toggle-thumb: rgba(18, 26, 34, 0.92);
+    --fl-nav-toggle-thumb-shadow: 0 14px 34px rgba(0, 0, 0, 0.62);
+    --fl-nav-toggle-icon: rgba(245, 245, 245, 0.86);
+
+    /* Mobile panel */
+    --fl-nav-panel-bg: rgba(7, 10, 16, 0.62);
+    --fl-nav-panel-border: rgba(255, 255, 255, 0.14);
+    --fl-nav-panel-shadow: 0 34px 110px rgba(0, 0, 0, 0.62);
   }
 }
 
@@ -215,18 +278,21 @@ Dark via data-theme="dark" (and compatible with .dark)
 }
 
 @layer utilities {
+  /* NAVBAR GLASS */
   .glass-effect {
     background: hsl(var(--glass-bg));
     backdrop-filter: blur(20px);
     border: 1px solid hsl(var(--glass-border));
   }
 
+  /* WIZARD SHEET (legacy helper used by older UI) */
   .form-surface {
     background: hsl(var(--form-surface));
     color: hsl(var(--form-foreground));
     border: 1px solid hsl(var(--form-border));
   }
 
+  /* Wizard body scrollbars (only where applied) */
   .wiz-scroll {
     scrollbar-color: var(--wiz-scrollbar-thumb) var(--wiz-scrollbar-track);
     scrollbar-width: thin;
@@ -254,6 +320,7 @@ Dark via data-theme="dark" (and compatible with .dark)
     background-clip: padding-box;
   }
 
+  /* Apple-native interactive surfaces */
   .wiz-interactive {
     transition:
       background-color 160ms ease,
@@ -283,6 +350,11 @@ Dark via data-theme="dark" (and compatible with .dark)
     transform: scale(0.99);
   }
 
+  /* =========================
+     STEP TRANSITION (NO "BLIC")
+     - transform-only (no opacity fade)
+     ========================= */
+
   @keyframes fl-step-in {
     0% {
       transform: translate3d(0, 8px, 0) scale(0.996);
@@ -302,6 +374,10 @@ Dark via data-theme="dark" (and compatible with .dark)
       animation: none !important;
     }
   }
+
+  /* =========================
+     HERO GLOWS (legacy) — currently unused
+     ========================= */
 
   @keyframes fl-glow-drift-1 {
     0% {
