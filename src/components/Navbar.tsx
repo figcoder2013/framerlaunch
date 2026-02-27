@@ -38,7 +38,6 @@ const Navbar = () => {
     const onResize = () => {
       if (window.innerWidth >= 1024) setMenuOpen(false);
     };
-
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -98,41 +97,33 @@ const Navbar = () => {
 
           {/* Right actions */}
           <div className="flex items-center gap-3">
-            {/* Theme toggle (always visible) */}
+            {/* Theme toggle (smaller than hamburger) */}
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle theme"
-              className="
-                relative inline-flex items-center
-                h-10 w-[68px]
-                rounded-full
-                p-1
-                transition-colors
-              "
+              className="relative inline-flex items-center h-9 w-[60px] rounded-full transition-colors"
               style={{
+                padding: "3px",
                 background: "var(--fl-nav-toggle-track)",
                 border: "1px solid var(--fl-nav-toggle-border)",
                 boxShadow: "var(--fl-nav-toggle-shadow)",
               }}
             >
               <span
-                className={`
-                  absolute top-1
-                  inline-flex h-8 w-8 items-center justify-center
-                  rounded-full
-                  transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]
-                  ${theme === "dark" ? "translate-x-7" : "translate-x-0"}
-                `}
+                className="inline-flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
+                  height: 28,
+                  width: 28,
+                  transform: `translateX(${theme === "dark" ? 26 : 0}px)`,
                   background: "var(--fl-nav-toggle-thumb)",
                   boxShadow: "var(--fl-nav-toggle-thumb-shadow)",
                 }}
               >
                 {theme === "dark" ? (
-                  <Sun className="h-[16px] w-[16px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
+                  <Sun className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
                 ) : (
-                  <Moon className="h-[16px] w-[16px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
+                  <Moon className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
                 )}
               </span>
             </button>
@@ -163,13 +154,7 @@ const Navbar = () => {
               onClick={() => setMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
               aria-expanded={menuOpen}
-              className="
-                lg:hidden
-                inline-flex items-center justify-center
-                h-10 w-10
-                rounded-full
-                transition-colors
-              "
+              className="lg:hidden inline-flex items-center justify-center h-10 w-10 rounded-full transition-colors"
               style={{
                 background: "var(--fl-nav-toggle-track)",
                 border: "1px solid var(--fl-nav-toggle-border)",
@@ -202,12 +187,7 @@ const Navbar = () => {
                     <button
                       key={link.href}
                       onClick={() => scrollToSection(link.href)}
-                      className="
-                        w-full text-left
-                        px-2 py-2
-                        text-[15px] font-medium
-                        transition-colors
-                      "
+                      className="w-full text-left px-2 py-2 text-[15px] font-medium transition-colors"
                       style={{ color: "var(--fl-nav-link)" }}
                       onMouseEnter={(e) => {
                         e.currentTarget.style.color = "var(--fl-nav-link-hover)";
