@@ -96,7 +96,7 @@ const Footer = () => {
           <p className="text-xs text-muted-foreground mb-2">FramerLaunch is a product developed by FigCoder</p>
           <p className="text-xs text-muted-foreground">
             FramerLaunch is an independent platform and is not affiliated with, endorsed by, or officially connected to
-            Framer or its partners.
+            Framer or its partners
           </p>
         </div>
       </div>
