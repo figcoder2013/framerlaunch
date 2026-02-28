@@ -2,25 +2,36 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { z } from "https://esm.sh/zod@3.22.4";
 
 const FN = "generate-preview";
-const BUILD_TAG = "generate-preview@2.1.1-injection-failsafe";
+const BUILD_TAG = "generate-preview@2.1.2-cors-figcoder-fix";
 
 // Allowed origins for CORS
 const ALLOWED_ORIGINS = [
+  // FramerLaunch (legacy / still used)
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
   "https://framerlaunch.lovable.app",
+
+  // FigCoder (new primary)
+  "https://www.figcoder.com",
+  "https://figcoder.com",
+
+  // Optional env override (may be undefined)
   Deno.env.get("FRONTEND_URL"),
 ].filter(Boolean) as string[];
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
+
+  // If origin is present and explicitly allowed, echo it back.
+  // Otherwise fail-closed (return "null") to avoid accidentally allowing the wrong origin.
+  const allowedOrigin = origin && ALLOWED_ORIGINS.includes(origin) ? origin : "null";
+
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     Vary: "Origin",
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
-    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Expose-Headers": "x-build-tag, x-request-id",
   };
 }
@@ -681,7 +692,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const wizardSnippet = snippet(formatted);
 
     const systemPrompt = getSystemPrompt(requestId);
-
     const template = getPreviewTemplate(requestId);
 
     // ✅ Try common placeholders first
