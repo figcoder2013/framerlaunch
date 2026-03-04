@@ -19,11 +19,30 @@ const ContactSection = () => {
     setIsSubmitting(true);
 
     try {
-      const { error } = await supabase.functions.invoke("submit-contact", {
-        body: formData,
+      const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
+        body: formData, // landing mode (no lead_id)
       });
 
-      if (error) throw error;
+      if (submitError) throw submitError;
+
+      const contactId = submitData?.contact_id;
+
+      // ✅ Send notification email (same pattern as /plan)
+      if (contactId) {
+        const { data: notifyData, error: notifyError } = await supabase.functions.invoke("notify-contact", {
+          body: { contact_id: contactId },
+        });
+
+        if (notifyError || !notifyData?.ok) {
+          toast({
+            title: "Message saved",
+            description: "We couldn't send the notification email. Please try again.",
+            variant: "destructive",
+          });
+          setFormData({ name: "", email: "", message: "" });
+          return;
+        }
+      }
 
       toast({
         title: "Message sent!",
@@ -45,12 +64,8 @@ const ContactSection = () => {
     <section id="contact" className="py-20 md:py-32">
       <div className="container mx-auto px-4">
         <div className="text-center mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-            Get in Touch
-          </h2>
-          <p className="text-muted-foreground max-w-xl mx-auto">
-            Have questions? We'd love to hear from you.
-          </p>
+          <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">Get in Touch</h2>
+          <p className="text-muted-foreground max-w-xl mx-auto">Have questions? We'd love to hear from you.</p>
         </div>
 
         <form
