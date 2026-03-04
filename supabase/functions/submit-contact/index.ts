@@ -1,21 +1,55 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+const BUILD_TAG = "FIGCODER-SUBMIT-CONTACT-2026-03-04-01";
+
 const ALLOWED_ORIGINS = [
+  // Legacy
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
   "https://framerlaunch.lovable.app",
+
+  // New primary
+  "https://www.figcoder.com",
+  "https://figcoder.com",
+
   Deno.env.get("FRONTEND_URL"),
+  Deno.env.get("APP_URL"),
 ].filter(Boolean) as string[];
+
+function isAllowedOrigin(origin: string): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+
+  try {
+    const u = new URL(origin);
+    if (u.hostname.endsWith(".lovable.app")) return true;
+    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return true;
+  } catch {
+    // ignore
+  }
+
+  if (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1")) return true;
+
+  return false;
+}
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  const allowedOrigin = isAllowedOrigin(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
+
+  const requestedHeaders = req.headers.get("access-control-request-headers");
+  const allowHeaders =
+    requestedHeaders && requestedHeaders.trim().length > 0
+      ? requestedHeaders
+      : "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version";
+
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     Vary: "Origin",
-    "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Allow-Headers": allowHeaders,
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Expose-Headers": "x-build-tag",
+    "Access-Control-Max-Age": "86400",
   };
 }
 
@@ -27,6 +61,7 @@ type SubmitContactBody = {
 };
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
@@ -35,10 +70,17 @@ Deno.serve(async (req) => {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
 
-  const headers = { ...corsHeaders, "Content-Type": "application/json" };
+  const headers = {
+    ...corsHeaders,
+    "Content-Type": "application/json",
+    "x-build-tag": BUILD_TAG,
+  };
 
   if (req.method !== "POST") {
-    return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), { status: 405, headers });
+    return new Response(JSON.stringify({ ok: false, error: "Method not allowed", build: BUILD_TAG }), {
+      status: 405,
+      headers,
+    });
   }
 
   try {
@@ -50,26 +92,37 @@ Deno.serve(async (req) => {
     const message = (body.message || "").trim();
 
     if (!leadId || !UUID_REGEX.test(leadId)) {
-      return new Response(JSON.stringify({ ok: false, error: "Invalid lead_id" }), { status: 400, headers });
+      return new Response(JSON.stringify({ ok: false, error: "Invalid lead_id", build: BUILD_TAG }), {
+        status: 400,
+        headers,
+      });
     }
 
     if (!name || name.length > 100) {
-      return new Response(JSON.stringify({ ok: false, error: "Invalid name" }), { status: 400, headers });
+      return new Response(JSON.stringify({ ok: false, error: "Invalid name", build: BUILD_TAG }), {
+        status: 400,
+        headers,
+      });
     }
 
-    if (!email || email.length > 255) {
-      return new Response(JSON.stringify({ ok: false, error: "Invalid email" }), { status: 400, headers });
+    if (!email || email.length > 255 || !EMAIL_REGEX.test(email)) {
+      return new Response(JSON.stringify({ ok: false, error: "Invalid email", build: BUILD_TAG }), {
+        status: 400,
+        headers,
+      });
     }
 
     if (!message || message.length > 5000) {
-      return new Response(JSON.stringify({ ok: false, error: "Invalid message" }), { status: 400, headers });
+      return new Response(JSON.stringify({ ok: false, error: "Invalid message", build: BUILD_TAG }), {
+        status: 400,
+        headers,
+      });
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // Ensure lead exists (and is not deleted)
     const { data: lead, error: leadErr } = await admin
       .from("leads")
       .select("id, deleted_at")
@@ -77,14 +130,19 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (leadErr) {
-      return new Response(JSON.stringify({ ok: false, error: "Failed to validate lead" }), { status: 500, headers });
+      return new Response(JSON.stringify({ ok: false, error: "Failed to validate lead", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
     }
 
     if (!lead || lead.deleted_at) {
-      return new Response(JSON.stringify({ ok: false, error: "Lead not found" }), { status: 404, headers });
+      return new Response(JSON.stringify({ ok: false, error: "Lead not found", build: BUILD_TAG }), {
+        status: 404,
+        headers,
+      });
     }
 
-    // Insert contact (NO UPSERT)
     const { data: inserted, error: insertErr } = await admin
       .from("contacts")
       .insert({
@@ -97,11 +155,24 @@ Deno.serve(async (req) => {
       .single();
 
     if (insertErr) {
-      return new Response(JSON.stringify({ ok: false, error: "Failed to save contact" }), { status: 500, headers });
+      return new Response(JSON.stringify({ ok: false, error: "Failed to save contact", build: BUILD_TAG }), {
+        status: 500,
+        headers,
+      });
     }
 
-    return new Response(JSON.stringify({ ok: true, contact_id: inserted.id }), { status: 200, headers });
-  } catch (e) {
-    return new Response(JSON.stringify({ ok: false, error: "Internal server error" }), { status: 500, headers });
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        build: BUILD_TAG,
+        contact_id: inserted.id,
+      }),
+      { status: 200, headers },
+    );
+  } catch {
+    return new Response(JSON.stringify({ ok: false, error: "Internal server error", build: BUILD_TAG }), {
+      status: 500,
+      headers,
+    });
   }
 });
