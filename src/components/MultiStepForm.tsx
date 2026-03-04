@@ -4,13 +4,25 @@ import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { buildWizardPayload, type ServiceType } from "@/lib/wizardPayloadMapper";
 
 const TOTAL_STEPS = 5;
 
 type FormData = {
   name: string;
+
+  /**
+   * Compatibility fields (hidden from UI).
+   * Keep for backend stability.
+   */
   projectType: "new" | "redesign";
   websiteUrl: string;
+
+  /**
+   * New business-intent signal (user-facing).
+   */
+  serviceTypes: ServiceType[];
+
   businessDescription: string;
   websiteStructure: "landing" | "multipage";
   features: string[];
@@ -46,8 +58,14 @@ const MultiStepForm = () => {
 
   const [formData, setFormData] = useState<FormData>({
     name: "",
+
+    // Compatibility defaults (hidden in UI)
     projectType: "new",
     websiteUrl: "",
+
+    // New user-facing intent (no default selection)
+    serviceTypes: [],
+
     businessDescription: "",
     websiteStructure: "landing",
     features: [],
@@ -71,6 +89,15 @@ const MultiStepForm = () => {
     }));
   };
 
+  const toggleServiceType = (type: ServiceType) => {
+    setFormData((prev) => ({
+      ...prev,
+      serviceTypes: prev.serviceTypes.includes(type)
+        ? prev.serviceTypes.filter((t) => t !== type)
+        : [...prev.serviceTypes, type],
+    }));
+  };
+
   const nextStep = () => {
     if (step < TOTAL_STEPS) setStep((s) => s + 1);
   };
@@ -88,13 +115,17 @@ const MultiStepForm = () => {
       localStorage.setItem("preview_lead_id", leadId);
     }
 
-    localStorage.setItem("wizard_data", JSON.stringify(formData));
+    // Build backend-safe payload (compatibility + new signal)
+    const wizardPayload = buildWizardPayload(formData);
+
+    // Persist wizard_data that backend expects (including serviceTypes)
+    localStorage.setItem("wizard_data", JSON.stringify(wizardPayload));
 
     try {
       await supabase.functions.invoke("generate-preview", {
         body: {
           lead_id: leadId,
-          wizard_data: formData,
+          wizard_data: wizardPayload,
           source: "wizard",
           referrer: document.referrer || "",
         },
@@ -111,7 +142,7 @@ const MultiStepForm = () => {
     switch (step) {
       case 1:
         if (!formData.name.trim()) return false;
-        if (formData.projectType === "redesign" && !formData.websiteUrl.trim()) return false;
+        if (!formData.serviceTypes || formData.serviceTypes.length < 1) return false;
         return true;
       case 2:
         return formData.businessDescription.trim().length > 0;
@@ -178,7 +209,9 @@ const MultiStepForm = () => {
             className="flex-1 overflow-y-auto px-5 md:px-10 py-5 md:py-8 wiz-scroll"
             style={{ background: "var(--wiz-surface-2)" }}
           >
-            {step === 1 && <Step1 formData={formData} updateField={updateField} />}
+            {step === 1 && (
+              <Step1 formData={formData} updateField={updateField} toggleServiceType={toggleServiceType} />
+            )}
             {step === 2 && <Step2 formData={formData} updateField={updateField} />}
             {step === 3 && <Step3 formData={formData} updateField={updateField} toggleFeature={toggleFeature} />}
             {step === 4 && <Step4 formData={formData} updateField={updateField} />}
@@ -286,6 +319,108 @@ const StepTitle = ({ children }: { children: React.ReactNode }) => (
 const focusOutline =
   "outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0";
 
+/**
+ * Inputs/Textareas:
+ * - No border class
+ * - Add subtle 1px hairline via inset shadow (blue-led)
+ * - Keep existing radius
+ */
+const inputHairline = "inset 0 0 0 1px var(--wiz-divider)";
+
+const WizInput = (props: React.ComponentProps<typeof Input>) => (
+  <Input
+    {...props}
+    className={[
+      "h-[52px] border-0 shadow-none",
+      "text-[16px] font-normal",
+      "placeholder:opacity-100",
+      "ring-0 ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0",
+      focusOutline,
+      props.className || "",
+    ].join(" ")}
+    style={{
+      backgroundColor: "var(--wiz-input-bg)",
+      color: "var(--wiz-text)",
+      boxShadow: inputHairline,
+      ...(props.style || {}),
+    }}
+  />
+);
+
+const WizTextarea = (props: React.ComponentProps<typeof Textarea>) => (
+  <Textarea
+    {...props}
+    className={[
+      "border-0 shadow-none resize-none",
+      "text-[16px] font-normal",
+      "placeholder:opacity-100",
+      "ring-0 ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0",
+      focusOutline,
+      props.className || "",
+    ].join(" ")}
+    style={{
+      backgroundColor: "var(--wiz-input-bg)",
+      color: "var(--wiz-text)",
+      boxShadow: inputHairline,
+      ...(props.style || {}),
+    }}
+  />
+);
+
+const MultiChoicePills = ({
+  selected,
+  onToggle,
+  options,
+}: {
+  selected: string[];
+  onToggle: (v: string) => void;
+  options: Array<{ label: string; value: string }>;
+}) => {
+  return (
+    <div
+      className="p-2 rounded-full"
+      style={{
+        background: "var(--wiz-input-bg)",
+        border: "1px solid var(--wiz-divider)",
+      }}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        {options.map((opt) => {
+          const active = selected.includes(opt.value);
+
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => onToggle(opt.value)}
+              aria-pressed={active}
+              className={`wiz-interactive h-12 rounded-full text-[14px] font-medium ${focusOutline}`}
+              style={{
+                background: active ? "hsl(var(--primary))" : "var(--wiz-unselected-soft)",
+                color: active ? "hsl(var(--primary-foreground))" : "var(--wiz-text)",
+              }}
+              onMouseEnter={(e) => {
+                if (!active) e.currentTarget.style.background = "var(--wiz-hover)";
+              }}
+              onMouseLeave={(e) => {
+                if (!active) e.currentTarget.style.background = "var(--wiz-unselected-soft)";
+              }}
+              onMouseDown={(e) => {
+                if (!active) e.currentTarget.style.background = "var(--wiz-pressed)";
+              }}
+              onMouseUp={(e) => {
+                if (!active) e.currentTarget.style.background = "var(--wiz-hover)";
+              }}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 const Segmented = ({
   value,
   options,
@@ -359,55 +494,13 @@ const Segmented = ({
   );
 };
 
-/**
- * Inputs/Textareas:
- * - No border class
- * - Add subtle 1px hairline via inset shadow (blue-led)
- * - Keep existing radius
- */
-const inputHairline = "inset 0 0 0 1px var(--wiz-divider)";
-
-const WizInput = (props: React.ComponentProps<typeof Input>) => (
-  <Input
-    {...props}
-    className={[
-      "h-[52px] border-0 shadow-none",
-      "text-[16px] font-normal",
-      "placeholder:opacity-100",
-      "ring-0 ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0",
-      focusOutline,
-      props.className || "",
-    ].join(" ")}
-    style={{
-      backgroundColor: "var(--wiz-input-bg)",
-      color: "var(--wiz-text)",
-      boxShadow: inputHairline,
-      ...(props.style || {}),
-    }}
-  />
-);
-
-const WizTextarea = (props: React.ComponentProps<typeof Textarea>) => (
-  <Textarea
-    {...props}
-    className={[
-      "border-0 shadow-none resize-none",
-      "text-[16px] font-normal",
-      "placeholder:opacity-100",
-      "ring-0 ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0",
-      focusOutline,
-      props.className || "",
-    ].join(" ")}
-    style={{
-      backgroundColor: "var(--wiz-input-bg)",
-      color: "var(--wiz-text)",
-      boxShadow: inputHairline,
-      ...(props.style || {}),
-    }}
-  />
-);
-
-const Step1 = ({ formData, updateField }: StepProps) => (
+const Step1 = ({
+  formData,
+  updateField,
+  toggleServiceType,
+}: StepProps & {
+  toggleServiceType: (type: ServiceType) => void;
+}) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
       <StepTitle>Name</StepTitle>
@@ -420,32 +513,24 @@ const Step1 = ({ formData, updateField }: StepProps) => (
     </div>
 
     <div className="space-y-3">
-      <Label>Project type</Label>
-      <Helper>Choose whether you're building a new site or redesigning an existing one.</Helper>
-      <Segmented
-        value={formData.projectType}
-        onChange={(v) => updateField("projectType", v as FormData["projectType"])}
-        softUnselected
-        fixedHeight48
+      <Label>Service types</Label>
+      <Helper>Select what you need help with. You can choose one or both.</Helper>
+
+      <MultiChoicePills
+        selected={formData.serviceTypes}
+        onToggle={(v) => toggleServiceType(v as ServiceType)}
         options={[
-          { label: "New website", value: "new" },
-          { label: "Redesign", value: "redesign" },
+          { label: "Website", value: "website" },
+          { label: "Design", value: "design" },
         ]}
       />
-    </div>
 
-    {formData.projectType === "redesign" && (
-      <div className="space-y-3 fl-step-in">
-        <Label>Website URL</Label>
-        <Helper>Paste the link to your current site so we can plan improvements around it.</Helper>
-        <WizInput
-          type="url"
-          value={formData.websiteUrl}
-          onChange={(e) => updateField("websiteUrl", e.target.value)}
-          placeholder="https://yourwebsite.com"
-        />
-      </div>
-    )}
+      {!formData.serviceTypes.length ? (
+        <div className="text-[13px] leading-[18px] font-normal" style={{ color: "var(--wiz-muted)" }}>
+          Please select at least one option to continue.
+        </div>
+      ) : null}
+    </div>
   </div>
 );
 
