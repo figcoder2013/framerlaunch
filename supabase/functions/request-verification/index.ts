@@ -1,24 +1,55 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const BUILD_TAG = "FL-REQUEST-VERIFICATION-2026-02-16-VERIFY-EMAIL-01";
+const BUILD_TAG = "FIGCODER-REQUEST-VERIFICATION-2026-03-04-01";
 
 const ALLOWED_ORIGINS = [
+  // Legacy
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
   "https://framerlaunch.lovable.app",
+
+  // New primary
+  "https://www.figcoder.com",
+  "https://figcoder.com",
+
   Deno.env.get("FRONTEND_URL"),
+  Deno.env.get("APP_URL"),
 ].filter(Boolean) as string[];
+
+function isAllowedOrigin(origin: string): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+
+  try {
+    const u = new URL(origin);
+    if (u.hostname.endsWith(".lovable.app")) return true;
+    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return true;
+  } catch {
+    // ignore
+  }
+
+  if (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1")) return true;
+
+  return false;
+}
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
+  const allowedOrigin = isAllowedOrigin(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
+
+  const requestedHeaders = req.headers.get("access-control-request-headers");
+  const allowHeaders =
+    requestedHeaders && requestedHeaders.trim().length > 0
+      ? requestedHeaders
+      : "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version";
+
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     Vary: "Origin",
-    "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, cache-control, pragma, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Allow-Headers": allowHeaders,
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
     "Access-Control-Expose-Headers": "x-request-id, x-build-tag",
+    "Access-Control-Max-Age": "86400",
   };
 }
 
@@ -65,7 +96,6 @@ async function sendResendEmail(args: {
   const raw = await res.text();
   if (!res.ok) return { ok: false, status: res.status, raw };
 
-  // Resend returns JSON with id
   try {
     const parsed = JSON.parse(raw);
     const id = parsed?.id || parsed?.data?.id;
@@ -202,10 +232,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    // ✅ CRITICAL FIX: send user to verify-email (which mints plan token + redirects to /plan)
+    // ✅ Send user to verify-email (which mints plan token + redirects to /plan)
     const verifyLink = `${supabaseUrl}/functions/v1/verify-email?token=${encodeURIComponent(rawToken)}`;
 
-    const subject = "Your FramerLaunch access link";
+    const subject = "Your FigCoder access link";
     const html = `
       <div style="font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; line-height: 1.5;">
         <h2 style="margin:0 0 12px;">Unlock your full website plan</h2>
@@ -221,8 +251,7 @@ Deno.serve(async (req) => {
       </div>
     `;
 
-    // ✅ Put display name back: "FramerLaunch <hello@...>"
-    const from = `FramerLaunch <${fromEmail}>`;
+    const from = `FigCoder <${fromEmail}>`;
 
     const sent = await sendResendEmail({ to: email, from, apiKey, subject, html });
 
