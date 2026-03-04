@@ -1,22 +1,55 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
+const BUILD_TAG = "FIGCODER-VERIFY-EMAIL-2026-03-04-01";
+
 const ALLOWED_ORIGINS = [
+  // Legacy
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
   "https://framerlaunch.lovable.app",
+
+  // New primary
+  "https://www.figcoder.com",
+  "https://figcoder.com",
+
   Deno.env.get("FRONTEND_URL"),
+  Deno.env.get("APP_URL"),
 ].filter(Boolean) as string[];
+
+function isAllowedOrigin(origin: string): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.includes(origin)) return true;
+
+  try {
+    const u = new URL(origin);
+    if (u.hostname.endsWith(".lovable.app")) return true;
+    if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return true;
+  } catch {
+    // ignore
+  }
+
+  if (origin.startsWith("http://localhost") || origin.startsWith("http://127.0.0.1")) return true;
+
+  return false;
+}
 
 function getCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") || "";
-  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  const allowedOrigin = isAllowedOrigin(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
+
+  const requestedHeaders = req.headers.get("access-control-request-headers");
+  const allowHeaders =
+    requestedHeaders && requestedHeaders.trim().length > 0
+      ? requestedHeaders
+      : "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version";
+
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     Vary: "Origin",
-    "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+    "Access-Control-Allow-Headers": allowHeaders,
     "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Max-Age": "86400",
   };
 }
 
@@ -55,6 +88,10 @@ function generateToken(): string {
     .join("");
 }
 
+function normalizeBaseUrl(url: string): string {
+  return url.replace(/\/+$/, "");
+}
+
 function errorRedirect(frontendUrl: string, reason: "invalid" | "expired"): Response {
   const redirectUrl = `${frontendUrl}/preview?verify=${reason}`;
   return new Response(null, {
@@ -63,7 +100,7 @@ function errorRedirect(frontendUrl: string, reason: "invalid" | "expired"): Resp
   });
 }
 
-const FALLBACK_URL = "https://www.framerlaunch.com";
+const FALLBACK_URL = "https://www.figcoder.com";
 
 serve(async (req: Request): Promise<Response> => {
   const startTime = Date.now();
@@ -75,13 +112,20 @@ serve(async (req: Request): Promise<Response> => {
   }
 
   if (req.method !== "GET") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+    return new Response(JSON.stringify({ error: "Method not allowed", build: BUILD_TAG }), {
       status: 405,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: {
+        ...corsHeaders,
+        "Content-Type": "application/json",
+        "x-build-tag": BUILD_TAG,
+        "x-request-id": requestId,
+      },
     });
   }
 
-  const frontendUrl = (Deno.env.get("FRONTEND_URL") || Deno.env.get("APP_URL") || FALLBACK_URL).trim();
+  const frontendUrl = normalizeBaseUrl(
+    (Deno.env.get("FRONTEND_URL") || Deno.env.get("APP_URL") || FALLBACK_URL).trim(),
+  );
 
   try {
     const url = new URL(req.url);
@@ -186,7 +230,7 @@ serve(async (req: Request): Promise<Response> => {
       return errorRedirect(frontendUrl, "invalid");
     }
 
-    // ✅ More stable "latest plan" selection: updated_at desc, then created_at desc
+    // Latest plan selection
     const { data: plan, error: planError } = await supabase
       .from("plans")
       .select("id")
@@ -271,7 +315,7 @@ serve(async (req: Request): Promise<Response> => {
       plan_id: plan.id,
       step: "complete",
       status: "info",
-      message: `Verified and minted plan token; redirecting`,
+      message: "Verified and minted plan token; redirecting",
       duration_ms: Date.now() - startTime,
     });
 
