@@ -14,15 +14,14 @@ interface Message {
   content: string;
 }
 
-// 👇 Build tag: mora se pojaviti na stranici ako je deploy stvarno live
-const BUILD_TAG = "FL-FINAL-PLAN-BUILD-2026-02-16-SINGLE-OUTPUT1-01";
+const BUILD_TAG = "FIGCODER-FINAL-PLAN-BUILD-2026-03-04-01";
 
 const MIN_TEXT_LEN = 50;
 
 const FinalPlan = () => {
   const [searchParams] = useSearchParams();
   const leadId = searchParams.get("lead");
-  const planId = searchParams.get("plan"); // optional
+  const planId = searchParams.get("plan");
   const planToken = searchParams.get("token");
   const { toast } = useToast();
 
@@ -41,10 +40,7 @@ const FinalPlan = () => {
 
   const chatContainerRef = useRef<HTMLDivElement>(null);
 
-  // Prevent double-run in React StrictMode (dev)
   const didLoadRef = useRef(false);
-
-  // ✅ Controls scroll behavior
   const isInitialRenderScrollRef = useRef(true);
   const shouldAutoScrollToBottomRef = useRef(false);
 
@@ -87,7 +83,6 @@ const FinalPlan = () => {
     return s.length >= minLen;
   };
 
-  // Load plan on mount
   useEffect(() => {
     if (didLoadRef.current) return;
     didLoadRef.current = true;
@@ -113,7 +108,6 @@ const FinalPlan = () => {
       try {
         console.log("[FinalPlan] BUILD:", BUILD_TAG);
 
-        // 1) Fetch existing plan
         const response = await fetchJson(buildGetPlanUrl(leadId, planToken, planId), controller.signal);
 
         if (response.status === 403) {
@@ -136,7 +130,6 @@ const FinalPlan = () => {
 
         let data = await response.json();
 
-        // ✅ If preview missing, generate-plan then refetch
         const preview0 = safeText(data?.plan?.preview_output);
         const hasPreview0 = hasMeaningfulText(preview0);
 
@@ -174,22 +167,17 @@ const FinalPlan = () => {
           setGeneratingPlan(false);
         }
 
-        // Re-read after potential re-fetch
         const preview = safeText(data?.plan?.preview_output);
 
         const refinementUser = safeText(data?.refinement?.user_input);
         const refinementAi = safeText(data?.refinement?.ai_output);
-        const hasRefinement = hasMeaningfulText(refinementUser) && hasMeaningfulText(refinementAi);
+        const hasRefinement = hasMeaningfulText(refinementUser, 3) && hasMeaningfulText(refinementAi, 20);
 
-        // ✅ Build message history:
-        // - ALWAYS show ONLY Output 1 = preview_output
-        // - If refinement exists: show refinement Q + AI reply (Output 2)
         const initial: Message[] = [];
 
-        if (hasMeaningfulText(preview)) {
+        if (hasMeaningfulText(preview, 20)) {
           initial.push({ role: "assistant", content: preview });
         } else {
-          // safety: if even preview missing, show a friendly error block
           initial.push({
             role: "assistant",
             content: "Preview content is not available yet. Please refresh the page.",
@@ -203,7 +191,6 @@ const FinalPlan = () => {
           setHasReplied(false);
         }
 
-        // ✅ On initial load: user should start reading from top
         isInitialRenderScrollRef.current = true;
         shouldAutoScrollToBottomRef.current = false;
 
@@ -223,9 +210,6 @@ const FinalPlan = () => {
     return () => controller.abort();
   }, [leadId, planId, planToken]);
 
-  // ✅ Scroll behavior:
-  // - first render: scroll to TOP
-  // - afterwards: scroll to bottom ONLY when we explicitly request it (send/refinement etc.)
   useEffect(() => {
     const el = chatContainerRef.current;
     if (!el) return;
@@ -249,9 +233,7 @@ const FinalPlan = () => {
 
     const trimmedMessage = userMessage.trim();
 
-    // ✅ user just interacted: auto-scroll to bottom
     shouldAutoScrollToBottomRef.current = true;
-
     setMessages((prev) => [...prev, { role: "user", content: trimmedMessage }]);
     setUserMessage("");
 
@@ -262,6 +244,13 @@ const FinalPlan = () => {
         message: trimmedMessage,
         plan_id: planId || undefined,
       });
+
+      let data: any = null;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
 
       if (response.status === 409) {
         toast({
@@ -276,7 +265,17 @@ const FinalPlan = () => {
       if (response.status === 403) {
         toast({
           title: "Access denied",
-          description: "Please use the link from your verification email.",
+          description: data?.error || "Please use the link from your verification email.",
+          variant: "destructive",
+        });
+        setMessages((prev) => prev.slice(0, -1));
+        return;
+      }
+
+      if (response.status === 400) {
+        toast({
+          title: "Unable to process refinement",
+          description: data?.error || "Please reload the page and try again.",
           variant: "destructive",
         });
         setMessages((prev) => prev.slice(0, -1));
@@ -284,15 +283,12 @@ const FinalPlan = () => {
       }
 
       if (!response.ok) {
-        throw new Error("Failed to submit refinement");
+        throw new Error(data?.error || "Failed to submit refinement");
       }
 
-      const data = await response.json();
-
-      // ✅ auto-scroll to bottom for assistant reply
       shouldAutoScrollToBottomRef.current = true;
 
-      setMessages((prev) => [...prev, { role: "assistant", content: safeText(data.ai_output) }]);
+      setMessages((prev) => [...prev, { role: "assistant", content: safeText(data?.ai_output) }]);
       setHasReplied(true);
     } catch (error) {
       console.error("Error submitting refinement:", error);
@@ -448,7 +444,6 @@ const FinalPlan = () => {
             Try Again
           </Button>
 
-          {/* ✅ BUILD TAG */}
           <p className="mt-4 text-[10px] text-form-muted font-mono">{BUILD_TAG}</p>
         </div>
       </div>
@@ -457,20 +452,16 @@ const FinalPlan = () => {
 
   return (
     <div className="min-h-screen bg-form-surface overflow-y-auto">
-      {/* ✅ BUILD TAG */}
       <div className="px-4 md:px-8 lg:px-16 pt-3">
         <p className="text-[10px] text-form-muted font-mono">{BUILD_TAG}</p>
       </div>
 
-      {/* Section 1: Plan Conversation (70vh) */}
       <section className="h-[70vh] flex flex-col px-4 md:px-8 lg:px-16">
-        {/* Header */}
         <div className="pt-6 pb-4">
-          <p className="text-primary text-sm font-medium mb-2">FramerLaunch</p>
+          <p className="text-primary text-sm font-medium mb-2">FigCoder</p>
           <h2 className="text-2xl md:text-3xl font-bold text-form-foreground">Your website plan is ready</h2>
         </div>
 
-        {/* Chat Area */}
         <div ref={chatContainerRef} className="flex-1 overflow-y-auto space-y-4 pb-4">
           {messages.map((message, index) => (
             <div key={index} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
@@ -500,7 +491,6 @@ const FinalPlan = () => {
           )}
         </div>
 
-        {/* Sticky Input */}
         <div className="py-4 border-t border-form-border bg-form-surface">
           <div className="relative">
             <Textarea
@@ -525,7 +515,6 @@ const FinalPlan = () => {
         </div>
       </section>
 
-      {/* Section 2: Offers */}
       <section className="min-h-[30vh] px-4 md:px-8 lg:px-16 py-12 bg-form-surface">
         <div className="max-w-4xl mx-auto">
           <h3 className="text-2xl md:text-3xl font-bold text-form-foreground mb-3">How this plan can be implemented</h3>
@@ -659,8 +648,8 @@ const FinalPlan = () => {
 
           <Separator className="mb-6" />
           <p className="text-form-muted text-xs text-center pb-8">
-            FramerLaunch is an independent platform and is not affiliated with, endorsed by, or officially connected to
-            Framer or its partners.
+            FigCoder is an independent platform and is not affiliated with, endorsed by, or officially connected to any
+            specific builder, platform, or software partner.
           </p>
         </div>
       </section>
