@@ -2,13 +2,19 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 // ✅ Build tag (da odmah vidiš da je live)
-const BUILD_TAG = "FL-GENERATE-PLAN-2026-02-13-03";
+const BUILD_TAG = "FL-GENERATE-PLAN-2026-02-13-04-serviceTypes-compatible";
 
 // Base allow-list (exact)
 const ALLOWED_ORIGINS = [
+  // FramerLaunch (legacy)
   "https://www.framerlaunch.com",
   "https://framerlaunch.com",
   "https://framerlaunch.lovable.app",
+
+  // FigCoder (new primary)
+  "https://www.figcoder.com",
+  "https://figcoder.com",
+
   Deno.env.get("FRONTEND_URL"),
 ].filter(Boolean) as string[];
 
@@ -130,6 +136,10 @@ interface WizardData {
   name?: string;
   projectType?: string;
   websiteUrl?: string;
+
+  // ✅ New optional business signal
+  serviceTypes?: string[];
+
   businessDescription?: string;
   websiteStructure?: string;
   features?: string[];
@@ -140,11 +150,29 @@ interface WizardData {
   additionalNotes?: string;
 }
 
+function formatServiceTypes(serviceTypes?: string[]): string | null {
+  if (!serviceTypes || serviceTypes.length === 0) return null;
+
+  const normalized = Array.from(
+    new Set(serviceTypes.map((s) => (s || "").toLowerCase().trim()).filter((s) => s === "website" || s === "design")),
+  );
+
+  if (normalized.length === 0) return null;
+
+  const labels = normalized.map((s) => (s === "website" ? "Website" : "Design"));
+  return labels.join(" + ");
+}
+
 // ✅ Reference URL is NOT sent to AI (locked rule)
 function formatWizardDataForAI(data: WizardData): string {
   const lines: string[] = [];
 
   if (data.name) lines.push(`Business Name: ${data.name}`);
+
+  // ✅ New: include service types if present
+  const st = formatServiceTypes(data.serviceTypes);
+  if (st) lines.push(`Service Types: ${st}`);
+
   if (data.projectType) lines.push(`Project Type: ${data.projectType === "new" ? "New website" : "Website redesign"}`);
   if (data.websiteUrl) lines.push(`Current Website: ${data.websiteUrl}`);
   if (data.businessDescription) lines.push(`Business Description: ${data.businessDescription}`);
