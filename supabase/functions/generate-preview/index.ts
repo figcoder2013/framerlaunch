@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { z } from "https://esm.sh/zod@3.22.4";
 
 const FN = "generate-preview";
-const BUILD_TAG = "generate-preview@2.1.2-cors-figcoder-fix";
+const BUILD_TAG = "generate-preview@2.1.3-serviceTypes-compatible";
 
 // Allowed origins for CORS
 const ALLOWED_ORIGINS = [
@@ -66,11 +66,26 @@ function log(entry: LogEntry): void {
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// ✅ New: serviceTypes (optional, compatibility-safe)
+const serviceTypesSchema = z
+  .array(z.enum(["website", "design"]))
+  .max(2)
+  .optional()
+  .default([]);
+
 // Wizard schema (optional now)
 const wizardDataSchema = z.object({
   name: z.string().min(1).max(200),
+
+  // ✅ Do NOT change this contract (compatibility)
   projectType: z.enum(["new", "redesign"]),
+
+  // ✅ keep as inert optional
   websiteUrl: z.string().max(500).optional().default(""),
+
+  // ✅ New business-intent signal (optional)
+  serviceTypes: serviceTypesSchema,
+
   businessDescription: z.string().min(1).max(5000),
   websiteStructure: z.enum(["landing", "multipage"]),
   features: z.array(z.string().max(100)).max(20),
@@ -101,6 +116,10 @@ interface WizardData {
   name?: string;
   projectType?: string;
   websiteUrl?: string;
+
+  // ✅ New (optional)
+  serviceTypes?: string[];
+
   businessDescription?: string;
   websiteStructure?: string;
   features?: string[];
@@ -111,10 +130,28 @@ interface WizardData {
   additionalNotes?: string;
 }
 
+function formatServiceTypes(serviceTypes?: string[]): string | null {
+  if (!serviceTypes || serviceTypes.length === 0) return null;
+
+  const normalized = Array.from(
+    new Set(serviceTypes.map((s) => (s || "").toLowerCase().trim()).filter((s) => s === "website" || s === "design")),
+  );
+
+  if (normalized.length === 0) return null;
+
+  const labels = normalized.map((s) => (s === "website" ? "Website" : "Design"));
+  return labels.join(" + ");
+}
+
 function formatWizardData(data: WizardData): string {
   const lines: string[] = [];
 
   if (data.name) lines.push(`Business Name: ${data.name}`);
+
+  // ✅ New: include service types if present
+  const st = formatServiceTypes(data.serviceTypes);
+  if (st) lines.push(`Service Types: ${st}`);
+
   if (data.projectType) lines.push(`Project Type: ${data.projectType === "new" ? "New website" : "Website redesign"}`);
   if (data.websiteUrl) lines.push(`Current Website: ${data.websiteUrl}`);
   if (data.businessDescription) lines.push(`Business Description: ${data.businessDescription}`);
