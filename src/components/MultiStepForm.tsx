@@ -332,7 +332,7 @@ const WizInput = (props: React.ComponentProps<typeof Input>) => (
     {...props}
     className={[
       "h-[52px] border-0 shadow-none",
-      "text-[16px] font-normal",
+      "text-[14px] font-normal",
       "placeholder:opacity-100",
       "ring-0 ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0",
       focusOutline,
