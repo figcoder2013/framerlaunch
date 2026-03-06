@@ -274,7 +274,7 @@ const MultiStepForm = () => {
                       Generating…
                     </>
                   ) : (
-                    "Generate my website plan"
+                    "Generate my plan"
                   )}
                 </button>
               )}
@@ -507,31 +507,31 @@ const Step1 = ({
 }) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
-      <StepTitle>Name</StepTitle>
-      <Helper>Enter your business name or your full name if you're building a personal brand.</Helper>
+      <StepTitle>Your name or brand name</StepTitle>
+      <Helper>Enter your business name, or your full name if this is a personal brand.</Helper>
       <WizInput
         value={formData.name}
         onChange={(e) => updateField("name", e.target.value)}
-        placeholder="Your business or personal name"
+        placeholder="Business name or your full name"
       />
     </div>
 
     <div className="space-y-3">
-      <Label>Service types</Label>
-      <Helper>Select what you need help with. You can choose one or both.</Helper>
+      <Label>What would you like to create?</Label>
+      <Helper>Choose what you need for a new project or an existing website.</Helper>
 
       <MultiChoicePills
         selected={formData.serviceTypes}
         onToggle={(v) => toggleServiceType(v as ServiceType)}
         options={[
-          { label: "Website", value: "website" },
-          { label: "Design", value: "design" },
+          { label: "New Website", value: "website" },
+          { label: "UI/UX Design", value: "design" },
         ]}
       />
 
       {!formData.serviceTypes.length ? (
         <div className="text-[13px] leading-[18px] font-normal" style={{ color: "var(--wiz-muted)" }}>
-          Please select at least one option to continue.
+          Select at least one service to continue.
         </div>
       ) : null}
     </div>
@@ -541,19 +541,19 @@ const Step1 = ({
 const Step2 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
-      <StepTitle>What does your business do?</StepTitle>
-      <Helper>Describe what you offer, who it’s for, and what your website should clearly communicate.</Helper>
+      <StepTitle>What should your website or design present?</StepTitle>
+      <Helper>Describe what should be presented clearly and the main value it should highlight.</Helper>
       <WizTextarea
         value={formData.businessDescription}
         onChange={(e) => updateField("businessDescription", e.target.value)}
-        placeholder="Explain who you help, what you offer, and the main outcome customers get."
+        placeholder="Main offer, key message, and what should feel clear at first glance."
         className="min-h-[140px] md:min-h-[160px]"
       />
     </div>
 
     <div className="space-y-3">
       <Label>Website structure (optional)</Label>
-      <Helper>Pick the layout style. You can keep the default if you’re unsure.</Helper>
+      <Helper>Choose the structure that fits your project best.</Helper>
       <Segmented
         value={formData.websiteStructure}
         onChange={(v) => updateField("websiteStructure", v as FormData["websiteStructure"])}
@@ -577,8 +577,8 @@ const Step3 = ({
 }) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
-      <StepTitle>Website features</StepTitle>
-      <Helper>Select what your website should include. You can choose none or multiple.</Helper>
+      <StepTitle>What should be included?</StepTitle>
+      <Helper>Select the features or sections your website should include.</Helper>
 
       <div className="grid grid-cols-2 gap-3">
         {featureOptions.map((opt) => {
@@ -617,18 +617,18 @@ const Step3 = ({
 
     <div className="space-y-3">
       <Label>Other (optional)</Label>
-      <Helper>Add anything not listed (gallery, embedded video, custom sections, integrations, etc.).</Helper>
+      <Helper>Add any feature, section, or integration not already listed above.</Helper>
       <WizTextarea
         value={formData.otherFeatures}
         onChange={(e) => updateField("otherFeatures", e.target.value)}
-        placeholder="Type any specific feature you need…"
+        placeholder="Anything else you want to include"
         className="min-h-[100px] md:min-h-[120px]"
       />
     </div>
 
     <div className="space-y-3">
       <Label>Content availability</Label>
-      <Helper>This helps us adjust the plan based on how ready your content is.</Helper>
+      <Helper>This helps us understand whether your content is ready, partial, or still needs to be created.</Helper>
       <Segmented
         value={formData.contentAvailability}
         onChange={(v) => updateField("contentAvailability", v)}
@@ -643,19 +643,19 @@ const Step3 = ({
 const Step4 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
-      <StepTitle>Target audience</StepTitle>
-      <Helper>Who is this website for, and what matters most to them?</Helper>
+      <StepTitle>Who is this for?</StepTitle>
+      <Helper>Describe the people this should speak to and what matters most to them.</Helper>
       <WizTextarea
         value={formData.idealCustomer}
         onChange={(e) => updateField("idealCustomer", e.target.value)}
-        placeholder="Describe your ideal visitor, their context, and what would convince them."
+        placeholder="Who they are, what they care about, and what they should immediately recognize."
         className="min-h-[160px] md:min-h-[180px]"
       />
     </div>
 
     <div className="space-y-3">
       <Label>Reference website (optional)</Label>
-      <Helper>Share a link you like. This is for style direction only.</Helper>
+      <Helper>Share a reference that reflects the style or direction you have in mind.</Helper>
       <WizInput
         type="url"
         value={formData.referenceUrl}
@@ -669,17 +669,17 @@ const Step4 = ({ formData, updateField }: StepProps) => (
 const Step5 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
-      <StepTitle>Additional notes (optional)</StepTitle>
-      <Helper>Share anything important we should consider (constraints, must-haves, style notes, or goals).</Helper>
+      <StepTitle>Anything else we should know?</StepTitle>
+      <Helper>Share any final context, priorities, constraints, or ideas that should be considered.</Helper>
 
       <WizTextarea
         value={formData.additionalNotes}
         onChange={(e) => updateField("additionalNotes", e.target.value)}
-        placeholder="Any extra context, constraints, or ideas…"
+        placeholder="Anything important we should keep in mind before generating your plan."
         className="min-h-[200px] md:min-h-[240px]"
       />
 
-      <Helper>Ready to generate your website plan! Click the button below to start the AI analysis.</Helper>
+      <Helper>Everything looks good. Your AI-generated plan is ready when you are.</Helper>
     </div>
   </div>
 );
