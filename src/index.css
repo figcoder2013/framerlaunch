@@ -93,8 +93,8 @@ Dark via data-theme="dark" (and compatible with .dark)
        HERO TYPOGRAPHY TOKENS
        (center-weighted luminance; not “marketing gradient”)
        ========================= */
-    /* UPDATED: more noticeable center luminance without losing contrast */
-    --fl-hero-title-edge: rgba(20, 35, 60, 0.84);
+    /* UPDATED: slightly deeper edges for stronger “shape” */
+    --fl-hero-title-edge: rgba(20, 35, 60, 0.78);
     --fl-hero-title-center: rgba(20, 35, 60, 1);
 
     /* UPDATED: calmer light subtext (slightly softer) */
@@ -103,6 +103,13 @@ Dark via data-theme="dark" (and compatible with .dark)
     /* Wizard header kicker (✦ AI-generated...) */
     --fl-wiz-kicker-edge: rgba(45, 60, 90, 0.72);
     --fl-wiz-kicker-center: rgba(20, 35, 60, 0.92);
+
+    /* =========================
+       SECTION TITLE TOKENS (H2)
+       Same signature as H1, tuned to stay slightly subtler
+       ========================= */
+    --fl-section-title-edge: rgba(20, 35, 60, 0.74);
+    --fl-section-title-center: rgba(20, 35, 60, 1);
 
     /* =========================
        NAVBAR TOKENS (Light)
@@ -218,15 +225,22 @@ Dark via data-theme="dark" (and compatible with .dark)
     --wiz-unselected-soft: rgba(255, 255, 255, 0.03);
 
     /* HERO TYPOGRAPHY (Dark) */
-    /* UPDATED: stronger luminous center */
-    --fl-hero-title-edge: rgba(245, 247, 251, 0.74);
-    --fl-hero-title-center: rgba(255, 255, 255, 0.985);
+    /* UPDATED: deeper edges + slightly brighter center for premium “shape” */
+    --fl-hero-title-edge: rgba(245, 247, 251, 0.64);
+    --fl-hero-title-center: rgba(255, 255, 255, 0.995);
 
     /* UPDATED: slightly brighter + calmer (less strain) */
     --fl-hero-subtext: rgba(220, 232, 248, 0.86);
 
     --fl-wiz-kicker-edge: rgba(210, 222, 240, 0.72);
     --fl-wiz-kicker-center: rgba(245, 247, 251, 0.92);
+
+    /* =========================
+       SECTION TITLE TOKENS (H2) — Dark
+       Slightly subtler than H1
+       ========================= */
+    --fl-section-title-edge: rgba(232, 240, 252, 0.66);
+    --fl-section-title-center: rgba(255, 255, 255, 0.985);
 
     /* =========================
        NAVBAR TOKENS (Dark)
@@ -377,6 +391,19 @@ Dark via data-theme="dark" (and compatible with .dark)
 
   .fl-hero-subtext {
     color: var(--fl-hero-subtext);
+  }
+
+  /* Section titles (H2+) in the same signature style as H1 */
+  .fl-section-title {
+    background-image: linear-gradient(
+      90deg,
+      var(--fl-section-title-edge) 0%,
+      var(--fl-section-title-center) 50%,
+      var(--fl-section-title-edge) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 
   .fl-wiz-kicker {
