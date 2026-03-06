@@ -37,43 +37,37 @@ const steps = [
 const HowItWorks = () => {
   const [activeStep, setActiveStep] = useState(0);
 
-  // We observe “sentinel” rows (not the cards) so sticky stacking stays stable.
-  const sentinelRefs = useRef<(HTMLDivElement | null)[]>([]);
+  // Observe the per-step “slot” blocks to set active state (for subtle styling).
+  const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
-          const index = sentinelRefs.current.findIndex((ref) => ref === entry.target);
+          const index = slotRefs.current.findIndex((ref) => ref === entry.target);
           if (index !== -1) setActiveStep(index);
         });
       },
       {
         root: null,
-        // Activate a step as its sentinel crosses the middle band of the viewport.
         rootMargin: "-45% 0px -45% 0px",
         threshold: 0,
       },
     );
 
-    sentinelRefs.current.forEach((ref) => {
+    slotRefs.current.forEach((ref) => {
       if (ref) observer.observe(ref);
     });
 
     return () => observer.disconnect();
   }, []);
 
-  // Layer feel (v1 defaults; easy to tweak)
-  const STICKY_BASE_TOP = 96; // px, stage “pin” offset
-  const LAYER_OFFSET = 16; // px, per-card vertical “step”
+  // Tunable “feel” (v1 defaults)
+  const STICKY_BASE_TOP = 96; // px
+  const LAYER_OFFSET = 16; // px
   const CARD_RADIUS = 24; // px
-
-  // Stage sizing:
-  // We create enough scroll space so each card can “arrive” and stack.
-  // Desktop only; on mobile we fall back to normal flow.
-  const CARD_VIEWPORT = 0.78; // ~78vh per step
-  const STAGE_HEIGHT = `calc(${steps.length} * ${CARD_VIEWPORT} * 100vh)`;
+  const SLOT_VH = 78; // each step gets ~78vh of scroll time
 
   return (
     <section id="how-it-works" className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
@@ -81,7 +75,7 @@ const HowItWorks = () => {
         {/* Header */}
         <div className="text-center mb-16">
           <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">How it works</h2>
-          {/* Spacer to preserve original landing/height without adding copy */}
+          {/* Spacer keeps the same “landing” height without adding copy */}
           <div aria-hidden="true" className="h-6 md:h-7" />
         </div>
 
@@ -138,96 +132,90 @@ const HowItWorks = () => {
         </div>
 
         {/* =========================
-            DESKTOP / TABLET STAGE
+            DESKTOP / TABLET
+            True scroll-driven layered sticky cards
             ========================= */}
         <div className="hidden md:block">
-          <div className="relative" style={{ height: STAGE_HEIGHT }}>
-            {/* Sticky “stage” where cards stack */}
-            <div className="sticky" style={{ top: STICKY_BASE_TOP }}>
-              <div className="relative">
-                {steps.map((step, index) => {
-                  const isActive = activeStep === index;
-                  const z = 10 + index;
+          <div className="relative">
+            {steps.map((step, index) => {
+              const isActive = activeStep === index;
+              const stickyTop = STICKY_BASE_TOP + index * LAYER_OFFSET;
+              const z = 10 + index;
 
-                  return (
+              return (
+                <div
+                  key={index}
+                  ref={(el) => (slotRefs.current[index] = el)}
+                  className="relative"
+                  style={{
+                    height: `${SLOT_VH}vh`,
+                  }}
+                >
+                  <div
+                    className="sticky"
+                    style={{
+                      top: stickyTop,
+                      zIndex: z,
+                    }}
+                  >
                     <div
-                      key={index}
-                      className="absolute left-0 right-0"
+                      className="w-full overflow-hidden transition-[border-color,box-shadow] duration-300"
                       style={{
-                        top: index * LAYER_OFFSET,
-                        zIndex: z,
+                        borderRadius: CARD_RADIUS,
+                        background: "var(--wiz-surface)",
+                        border: isActive ? "1px solid rgba(0,122,255,0.30)" : "1px solid var(--wiz-divider)",
+                        boxShadow: isActive ? "0 30px 90px rgba(0,0,0,0.35)" : "var(--wiz-shadow)",
                       }}
                     >
-                      <div
-                        className="w-full overflow-hidden transition-[border-color,box-shadow] duration-300"
-                        style={{
-                          borderRadius: CARD_RADIUS,
-                          background: "var(--wiz-surface)",
-                          border: isActive ? "1px solid rgba(0,122,255,0.30)" : "1px solid var(--wiz-divider)",
-                          boxShadow: isActive ? "0 30px 90px rgba(0,0,0,0.35)" : "var(--wiz-shadow)",
-                        }}
-                      >
-                        <div className="p-8">
-                          <div className="grid grid-cols-2 gap-10 items-start">
-                            {/* Text (left) */}
-                            <div>
-                              <h3 className="text-[24px] leading-[30px] font-semibold tracking-[-0.01em] text-foreground">
-                                {step.title}
-                              </h3>
+                      <div className="p-8">
+                        <div className="grid grid-cols-2 gap-10 items-start">
+                          {/* Text (left) */}
+                          <div>
+                            <h3 className="text-[24px] leading-[30px] font-semibold tracking-[-0.01em] text-foreground">
+                              {step.title}
+                            </h3>
 
-                              <p className="mt-2 text-[16px] leading-[26px] text-muted-foreground">{step.subtext}</p>
+                            <p className="mt-2 text-[16px] leading-[26px] text-muted-foreground">{step.subtext}</p>
 
-                              <ul className="mt-6 space-y-3">
-                                {step.bullets.map((bullet, bulletIndex) => (
-                                  <li key={bulletIndex} className="flex items-start gap-3">
-                                    <Check className="w-4 h-4 mt-[3px]" style={{ color: "hsl(var(--primary))" }} />
-                                    <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
+                            <ul className="mt-6 space-y-3">
+                              {step.bullets.map((bullet, bulletIndex) => (
+                                <li key={bulletIndex} className="flex items-start gap-3">
+                                  <Check className="w-4 h-4 mt-[3px]" style={{ color: "hsl(var(--primary))" }} />
+                                  <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
 
-                            {/* Image (right) */}
-                            <div>
-                              <div
-                                className="overflow-hidden"
-                                style={{
-                                  borderRadius: 18,
-                                  background: "var(--wiz-surface-2)",
-                                  border: "1px solid var(--wiz-divider)",
-                                }}
-                              >
-                                <img
-                                  src={step.image}
-                                  alt={step.title}
-                                  className="w-full object-cover"
-                                  style={{ aspectRatio: "4 / 3" }}
-                                  loading="lazy"
-                                />
-                              </div>
+                          {/* Image (right) */}
+                          <div>
+                            <div
+                              className="overflow-hidden"
+                              style={{
+                                borderRadius: 18,
+                                background: "var(--wiz-surface-2)",
+                                border: "1px solid var(--wiz-divider)",
+                              }}
+                            >
+                              <img
+                                src={step.image}
+                                alt={step.title}
+                                className="w-full object-cover"
+                                style={{ aspectRatio: "4 / 3" }}
+                                loading="lazy"
+                              />
                             </div>
                           </div>
                         </div>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
 
-            {/* Sentinels drive which step is “active” while scrolling */}
-            <div className="absolute inset-0 pointer-events-none">
-              {steps.map((_, index) => (
-                <div
-                  key={index}
-                  ref={(el) => (sentinelRefs.current[index] = el)}
-                  className="w-full"
-                  style={{
-                    height: `calc(${CARD_VIEWPORT} * 100vh)`,
-                  }}
-                />
-              ))}
-            </div>
+                    {/* tiny spacer so next card can “arrive” cleanly */}
+                    <div aria-hidden="true" style={{ height: 1 }} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {/* CTA (UI only; scroll-to-top is acceptable for now) */}
