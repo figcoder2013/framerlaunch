@@ -65,22 +65,17 @@ const HowItWorks = () => {
   // Tunables (v1)
   // =========================
   const CARD_RADIUS = 24;
-  const LAYER_OFFSET = 16; // px (visual “step” between stacked cards)
+  const LAYER_OFFSET = 16; // px visual “step” between cards
+  const SLOT_VH = 78; // scroll time per card (desktop)
 
-  // Keep card height stable so overlap is predictable (4:3 image + copy fits well here)
-  const CARD_H = "clamp(560px, 78vh, 720px)";
+  // Header pin feel (desktop): keep visible with breathing room above
+  const HEADER_TOP = 12; // px from viewport top
+  const HEADER_PAD_TOP = 10; // internal top padding in header band
+  const HEADER_PAD_BOTTOM = 14; // internal bottom padding in header band
 
-  // Each slot provides additional scroll time while the card is stuck
-  const SLOT_EXTRA_SCROLL = "44vh";
-  const SLOT_H = `calc(${CARD_H} + ${SLOT_EXTRA_SCROLL})`;
-
-  // Overlap amount so next slot starts before previous ends (prevents “pushing”)
-  const OVERLAP = `calc(${CARD_H} - ${LAYER_OFFSET}px)`;
-
-  // Sticky “stage” position: header stays visible, cards sit right under it
-  const HEADER_STICKY_TOP = 0; // pin to top of viewport
-  const HEADER_BLOCK_H = 92; // px: header block height used to place cards below (H2 + spacer + breathing room)
-  const CARD_BASE_TOP = HEADER_BLOCK_H + 18; // px: where the first card sticks (below header)
+  // Cards pin under the header band (no collision)
+  // This is intentionally conservative to keep a clean gap between H2 and card.
+  const CARD_BASE_TOP = HEADER_TOP + HEADER_PAD_TOP + 52 + HEADER_PAD_BOTTOM + 10; // px
 
   return (
     <section id="how-it-works" className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
@@ -92,7 +87,7 @@ const HowItWorks = () => {
         <div className="md:hidden">
           <div className="text-center mb-16">
             <h2 className="fl-section-title text-3xl font-semibold tracking-[-0.02em]">How it works</h2>
-            {/* Spacer to preserve original landing/height without adding copy */}
+            {/* Spacer keeps your previous landing/height without adding copy */}
             <div aria-hidden="true" className="h-6" />
           </div>
 
@@ -148,29 +143,33 @@ const HowItWorks = () => {
 
         {/* =========================
             DESKTOP / TABLET
-            Sticky header + overlapped sticky slots
+            Sticky header + true scroll-driven layered stacking
             ========================= */}
         <div className="hidden md:block">
-          {/* Sticky header that stays visible during the whole stacked scroll */}
+          {/* Sticky header band (keeps H2 visible + proper top breathing space) */}
           <div
-            className="sticky z-50 text-center"
+            className="sticky z-[200] text-center"
             style={{
-              top: HEADER_STICKY_TOP,
-              paddingTop: 8,
-              paddingBottom: 10,
+              top: HEADER_TOP,
+              paddingTop: HEADER_PAD_TOP,
+              paddingBottom: HEADER_PAD_BOTTOM,
               background: "inherit",
             }}
           >
             <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">How it works</h2>
-            {/* Spacer to keep the same visual height / anchor landing */}
+            {/* Spacer keeps prior landing/height feel */}
             <div aria-hidden="true" className="h-6 md:h-7" />
           </div>
 
           <div className="relative">
             {steps.map((step, index) => {
               const isActive = activeStep === index;
-              const z = 10 + index;
-              const stickyTop = CARD_BASE_TOP + index * LAYER_OFFSET;
+
+              // All cards pin at the same top, then we *visually* offset by index.
+              // This avoids collisions/pushing, and creates clean layer spacing.
+              const stickyTop = CARD_BASE_TOP;
+              const translateY = index * LAYER_OFFSET;
+              const zIndex = 10 + index;
 
               return (
                 <div
@@ -178,11 +177,17 @@ const HowItWorks = () => {
                   ref={(el) => (slotRefs.current[index] = el)}
                   className="relative"
                   style={{
-                    height: SLOT_H,
-                    marginTop: index === 0 ? 0 : `calc(-1 * (${OVERLAP}))`,
+                    height: `${SLOT_VH}vh`,
                   }}
                 >
-                  <div className="sticky" style={{ top: stickyTop, zIndex: z }}>
+                  <div
+                    className="sticky"
+                    style={{
+                      top: stickyTop,
+                      zIndex,
+                      transform: `translate3d(0, ${translateY}px, 0)`,
+                    }}
+                  >
                     <div
                       className="w-full overflow-hidden transition-[border-color,box-shadow] duration-300"
                       style={{
@@ -190,7 +195,6 @@ const HowItWorks = () => {
                         background: "var(--wiz-surface)",
                         border: isActive ? "1px solid rgba(0,122,255,0.30)" : "1px solid var(--wiz-divider)",
                         boxShadow: isActive ? "0 30px 90px rgba(0,0,0,0.35)" : "var(--wiz-shadow)",
-                        minHeight: CARD_H,
                       }}
                     >
                       <div className="p-8">
@@ -236,7 +240,7 @@ const HowItWorks = () => {
                       </div>
                     </div>
 
-                    {/* tiny spacer */}
+                    {/* micro spacer */}
                     <div aria-hidden="true" style={{ height: 1 }} />
                   </div>
                 </div>
