@@ -36,8 +36,6 @@ const steps = [
 
 const HowItWorks = () => {
   const [activeStep, setActiveStep] = useState(0);
-
-  // Observe the per-step “slot” blocks to set active state (for subtle styling).
   const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
@@ -63,84 +61,116 @@ const HowItWorks = () => {
     return () => observer.disconnect();
   }, []);
 
-  // Tunable “feel” (v1 defaults)
-  const STICKY_BASE_TOP = 96; // px
-  const LAYER_OFFSET = 16; // px
-  const CARD_RADIUS = 24; // px
-  const SLOT_VH = 78; // each step gets ~78vh of scroll time
+  // =========================
+  // Tunables (v1)
+  // =========================
+  const CARD_RADIUS = 24;
+  const LAYER_OFFSET = 16; // px (visual “step” between stacked cards)
+
+  // Keep card height stable so overlap is predictable (4:3 image + copy fits well here)
+  const CARD_H = "clamp(560px, 78vh, 720px)";
+
+  // Each slot provides additional scroll time while the card is stuck
+  const SLOT_EXTRA_SCROLL = "44vh";
+  const SLOT_H = `calc(${CARD_H} + ${SLOT_EXTRA_SCROLL})`;
+
+  // Overlap amount so next slot starts before previous ends (prevents “pushing”)
+  const OVERLAP = `calc(${CARD_H} - ${LAYER_OFFSET}px)`;
+
+  // Sticky “stage” position: header stays visible, cards sit right under it
+  const HEADER_STICKY_TOP = 0; // pin to top of viewport
+  const HEADER_BLOCK_H = 92; // px: header block height used to place cards below (H2 + spacer + breathing room)
+  const CARD_BASE_TOP = HEADER_BLOCK_H + 18; // px: where the first card sticks (below header)
 
   return (
     <section id="how-it-works" className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto px-4 max-w-[1100px]">
-        {/* Header */}
-        <div className="text-center mb-16">
-          <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">How it works</h2>
-          {/* Spacer keeps the same “landing” height without adding copy */}
-          <div aria-hidden="true" className="h-6 md:h-7" />
-        </div>
-
         {/* =========================
             MOBILE / SMALL SCREENS
+            (no sticky stacking)
             ========================= */}
-        <div className="md:hidden space-y-6">
-          {steps.map((step, index) => (
-            <div
-              key={index}
-              className="w-full overflow-hidden"
-              style={{
-                borderRadius: CARD_RADIUS,
-                background: "var(--wiz-surface)",
-                border: "1px solid var(--wiz-divider)",
-                boxShadow: "var(--wiz-shadow)",
-              }}
-            >
-              <div className="p-5">
-                <div
-                  className="overflow-hidden"
-                  style={{
-                    borderRadius: 18,
-                    background: "var(--wiz-surface-2)",
-                    border: "1px solid var(--wiz-divider)",
-                  }}
-                >
-                  <img
-                    src={step.image}
-                    alt={step.title}
-                    className="w-full object-cover"
-                    style={{ aspectRatio: "4 / 3" }}
-                    loading="lazy"
-                  />
+        <div className="md:hidden">
+          <div className="text-center mb-16">
+            <h2 className="fl-section-title text-3xl font-semibold tracking-[-0.02em]">How it works</h2>
+            {/* Spacer to preserve original landing/height without adding copy */}
+            <div aria-hidden="true" className="h-6" />
+          </div>
+
+          <div className="space-y-6">
+            {steps.map((step, index) => (
+              <div
+                key={index}
+                className="w-full overflow-hidden"
+                style={{
+                  borderRadius: CARD_RADIUS,
+                  background: "var(--wiz-surface)",
+                  border: "1px solid var(--wiz-divider)",
+                  boxShadow: "var(--wiz-shadow)",
+                }}
+              >
+                <div className="p-5">
+                  <div
+                    className="overflow-hidden"
+                    style={{
+                      borderRadius: 18,
+                      background: "var(--wiz-surface-2)",
+                      border: "1px solid var(--wiz-divider)",
+                    }}
+                  >
+                    <img
+                      src={step.image}
+                      alt={step.title}
+                      className="w-full object-cover"
+                      style={{ aspectRatio: "4 / 3" }}
+                      loading="lazy"
+                    />
+                  </div>
+
+                  <h3 className="mt-5 text-[20px] leading-[28px] font-semibold tracking-[-0.01em] text-foreground">
+                    {step.title}
+                  </h3>
+
+                  <p className="mt-2 text-[15px] leading-[24px] text-muted-foreground">{step.subtext}</p>
+
+                  <ul className="mt-5 space-y-3">
+                    {step.bullets.map((bullet, bulletIndex) => (
+                      <li key={bulletIndex} className="flex items-start gap-3">
+                        <Check className="w-4 h-4 mt-[3px]" style={{ color: "hsl(var(--primary))" }} />
+                        <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-
-                <h3 className="mt-5 text-[20px] leading-[28px] font-semibold tracking-[-0.01em] text-foreground">
-                  {step.title}
-                </h3>
-
-                <p className="mt-2 text-[15px] leading-[24px] text-muted-foreground">{step.subtext}</p>
-
-                <ul className="mt-5 space-y-3">
-                  {step.bullets.map((bullet, bulletIndex) => (
-                    <li key={bulletIndex} className="flex items-start gap-3">
-                      <Check className="w-4 h-4 mt-[3px]" style={{ color: "hsl(var(--primary))" }} />
-                      <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
-                    </li>
-                  ))}
-                </ul>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
 
         {/* =========================
             DESKTOP / TABLET
-            True scroll-driven layered sticky cards
+            Sticky header + overlapped sticky slots
             ========================= */}
         <div className="hidden md:block">
+          {/* Sticky header that stays visible during the whole stacked scroll */}
+          <div
+            className="sticky z-50 text-center"
+            style={{
+              top: HEADER_STICKY_TOP,
+              paddingTop: 8,
+              paddingBottom: 10,
+              background: "inherit",
+            }}
+          >
+            <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">How it works</h2>
+            {/* Spacer to keep the same visual height / anchor landing */}
+            <div aria-hidden="true" className="h-6 md:h-7" />
+          </div>
+
           <div className="relative">
             {steps.map((step, index) => {
               const isActive = activeStep === index;
-              const stickyTop = STICKY_BASE_TOP + index * LAYER_OFFSET;
               const z = 10 + index;
+              const stickyTop = CARD_BASE_TOP + index * LAYER_OFFSET;
 
               return (
                 <div
@@ -148,16 +178,11 @@ const HowItWorks = () => {
                   ref={(el) => (slotRefs.current[index] = el)}
                   className="relative"
                   style={{
-                    height: `${SLOT_VH}vh`,
+                    height: SLOT_H,
+                    marginTop: index === 0 ? 0 : `calc(-1 * (${OVERLAP}))`,
                   }}
                 >
-                  <div
-                    className="sticky"
-                    style={{
-                      top: stickyTop,
-                      zIndex: z,
-                    }}
-                  >
+                  <div className="sticky" style={{ top: stickyTop, zIndex: z }}>
                     <div
                       className="w-full overflow-hidden transition-[border-color,box-shadow] duration-300"
                       style={{
@@ -165,6 +190,7 @@ const HowItWorks = () => {
                         background: "var(--wiz-surface)",
                         border: isActive ? "1px solid rgba(0,122,255,0.30)" : "1px solid var(--wiz-divider)",
                         boxShadow: isActive ? "0 30px 90px rgba(0,0,0,0.35)" : "var(--wiz-shadow)",
+                        minHeight: CARD_H,
                       }}
                     >
                       <div className="p-8">
@@ -210,7 +236,7 @@ const HowItWorks = () => {
                       </div>
                     </div>
 
-                    {/* tiny spacer so next card can “arrive” cleanly */}
+                    {/* tiny spacer */}
                     <div aria-hidden="true" style={{ height: 1 }} />
                   </div>
                 </div>
@@ -218,7 +244,7 @@ const HowItWorks = () => {
             })}
           </div>
 
-          {/* CTA (UI only; scroll-to-top is acceptable for now) */}
+          {/* CTA */}
           <div className="mt-10 flex justify-center">
             <button
               type="button"
