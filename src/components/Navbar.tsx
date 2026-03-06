@@ -3,13 +3,13 @@ import { Menu, Moon, Sun, X } from "lucide-react";
 
 const navLinks = [
   { label: "How it works", href: "#how-it-works" },
+  { label: "Case Studies", href: "#case-studies" },
   { label: "Services", href: "#services" },
-  { label: "Blog", href: "#blog" },
   { label: "Contact", href: "#contact" },
 ];
 
 const THEME_STORAGE_KEY = "fl_theme";
-const FRAMER_TEMPLATES_URL = "https://www.framer.com/marketplace/templates/";
+const AI_STUDIO_URL = "/ai-studio";
 
 const Navbar = () => {
   const [theme, setTheme] = useState<"light" | "dark">(() => {
@@ -72,7 +72,7 @@ const Navbar = () => {
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           >
-            FramerLaunch
+            FigCoder
           </a>
 
           {/* Center Links (desktop only) */}
@@ -130,9 +130,7 @@ const Navbar = () => {
 
             {/* Desktop CTA */}
             <a
-              href={FRAMER_TEMPLATES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={AI_STUDIO_URL}
               className="
                 hidden lg:inline-flex items-center justify-center
                 h-10 px-4
@@ -145,7 +143,7 @@ const Navbar = () => {
                 whitespace-nowrap
               "
             >
-              Framer Templates
+              AI Studio
             </a>
 
             {/* Hamburger (tablet + mobile) */}
@@ -202,9 +200,7 @@ const Navbar = () => {
 
                   <div className="mt-4 w-full flex justify-center">
                     <a
-                      href={FRAMER_TEMPLATES_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href={AI_STUDIO_URL}
                       className="
                         inline-flex items-center justify-center
                         h-10 px-4
@@ -218,7 +214,7 @@ const Navbar = () => {
                       "
                       onClick={() => setMenuOpen(false)}
                     >
-                      Framer Templates
+                      AI Studio
                     </a>
                   </div>
                 </div>
