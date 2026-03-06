@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 
 const steps = [
   {
     title: "Choose your goal",
-    subtext: "Select Website, UI/UX, or both. We'll tailor the plan to your exact scope.",
+    subtext: "Select Website, UI/UX, or both. We’ll tailor the plan to your exact scope.",
     bullets: ["Website only, design only, or both", "A plan matched to your scope", "Clear focus from the start"],
     image: "https://images.unsplash.com/photo-1552664730-d307ca884978?w=800&auto=format&fit=crop&q=80",
   },
@@ -34,267 +34,171 @@ const steps = [
   },
 ];
 
-// ── Tunables ──
-const CARD_RADIUS = 24;
-const LAYER_OFFSET = 14;       // px between stacked card tops
-const SLOT_VH = 80;            // vh per card scroll slot
-const RELEASE_SLOTS = 1;       // extra slot so sticky releases before CTA
-const HEADER_BAND_H = 100;     // px – header band height (pt 20 + content + pb 16)
-
 const HowItWorks = () => {
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const [cardProgress, setCardProgress] = useState<number[]>(() => steps.map((_, i) => (i === 0 ? 1 : 0)));
-
-  const tick = useCallback(() => {
-    const wrapper = wrapperRef.current;
-    if (!wrapper) return;
-
-    const rect = wrapper.getBoundingClientRect();
-    const scrolled = Math.max(0, -rect.top);
-    const slotPx = (SLOT_VH / 100) * window.innerHeight;
-
-    const next: number[] = steps.map((_, i) => {
-      if (i === 0) return 1; // Card 0 always visible
-      const raw = (scrolled - i * slotPx) / slotPx;
-      return Math.min(1, Math.max(0, raw));
-    });
-
-    setCardProgress((prev) => {
-      // Only update if something actually changed (avoid re-renders)
-      for (let i = 0; i < next.length; i++) {
-        if (Math.abs(next[i] - prev[i]) > 0.002) return next;
-      }
-      return prev;
-    });
-  }, []);
+  const [activeStep, setActiveStep] = useState(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    let raf: number;
-    const loop = () => {
-      tick();
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [tick]);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const index = stepRefs.current.findIndex((ref) => ref === entry.target);
+          if (index !== -1) setActiveStep(index);
+        });
+      },
+      {
+        root: null,
+        rootMargin: "-40% 0px -40% 0px",
+        threshold: 0,
+      },
+    );
 
-  const stageHeight = `${(steps.length + RELEASE_SLOTS) * SLOT_VH}vh`;
+    stepRefs.current.forEach((ref) => {
+      if (ref) observer.observe(ref);
+    });
+
+    return () => observer.disconnect();
+  }, []);
+
+  // Layer feel (v1 defaults; easy to tweak after you see it live)
+  const STICKY_BASE_TOP = 96; // px
+  const LAYER_OFFSET = 16; // px
+  const CARD_RADIUS = 24; // px
 
   return (
     <section
       id="how-it-works"
-      className="py-20 md:py-32 bg-[hsl(var(--section-alt-bg,220_60%_98%))] dark:bg-[#050117]"
-      style={{ scrollMarginTop: 80 }}
+      ref={sectionRef}
+      className="
+        py-20 md:py-32
+        bg-[#F6F9FF] dark:bg-[#050117]
+      "
     >
       <div className="container mx-auto px-4 max-w-[1100px]">
-        {/* ═══════════════════════════
-            MOBILE / SMALL SCREENS
-            ═══════════════════════════ */}
-        <div className="md:hidden">
-          <div className="text-center mb-16">
-            <h2 className="fl-section-title text-3xl font-semibold tracking-[-0.02em]">How it works</h2>
-            <div aria-hidden="true" className="h-6" />
-          </div>
+        {/* Header */}
+        <div className="text-center mb-16 md:mb-16">
+          <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">How it works</h2>
 
-          <div className="space-y-6">
-            {steps.map((step, index) => (
-              <MobileCard key={index} step={step} />
-            ))}
-          </div>
+          {/* Spacer to preserve the original section height/landing position without adding copy */}
+          <div aria-hidden="true" className="h-6 md:h-7" />
         </div>
 
-        {/* ═══════════════════════════
-            DESKTOP / TABLET
-            ═══════════════════════════ */}
-        <div className="hidden md:block">
-          <div ref={wrapperRef} className="relative" style={{ height: stageHeight }}>
-            {/* Sticky stage – pins to viewport top */}
-            <div className="sticky top-0" style={{ height: "100vh", zIndex: 50 }}>
-              {/* Header band – always above cards */}
-              <div
-                className="relative bg-[hsl(var(--section-alt-bg,220_60%_98%))] dark:bg-[#050117]"
-                style={{
-                  zIndex: 60,
-                  paddingTop: 20,
-                  paddingBottom: 16,
-                  height: HEADER_BAND_H,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em] text-center">
-                  How it works
-                </h2>
-              </div>
+        {/* Sticky stage */}
+        <div className="relative">
+          {steps.map((step, index) => {
+            const isActive = activeStep === index;
 
-              {/* Stack container – bounded, overflow hidden */}
-              <div
-                className="relative"
-                style={{
-                  height: `calc(100vh - ${HEADER_BAND_H}px)`,
-                  overflow: "hidden",
-                }}
-              >
-                {steps.map((step, index) => {
-                  const p = cardProgress[index];
-                  const isVisible = p > 0;
-                  const translateY = isVisible
-                    ? (1 - p) * 40 + LAYER_OFFSET * index
-                    : 40 + LAYER_OFFSET * index;
+            return (
+              <div key={index} ref={(el) => (stepRefs.current[index] = el)} className="mb-16 md:mb-20">
+                <div
+                  className="
+                    md:sticky
+                    transition-[transform,box-shadow,border-color,background-color]
+                    duration-300
+                  "
+                  style={{
+                    top: `${STICKY_BASE_TOP + index * LAYER_OFFSET}px`,
+                  }}
+                >
+                  <div
+                    className="
+                      w-full
+                      overflow-hidden
+                    "
+                    style={{
+                      borderRadius: CARD_RADIUS,
+                      background: "var(--wiz-surface)",
+                      border: isActive ? "1px solid rgba(0,122,255,0.28)" : "1px solid var(--wiz-divider)",
+                      boxShadow: isActive ? "0 26px 80px rgba(0,0,0,0.30)" : "var(--wiz-shadow)",
+                      transform: isActive ? "translate3d(0,0,0)" : "translate3d(0,0,0)",
+                    }}
+                  >
+                    <div className="p-5 sm:p-6 md:p-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 items-start">
+                        {/* Image */}
+                        <div className="md:order-2">
+                          <div
+                            className="overflow-hidden"
+                            style={{
+                              borderRadius: 18,
+                              background: "var(--wiz-surface-2)",
+                              border: "1px solid var(--wiz-divider)",
+                            }}
+                          >
+                            <img
+                              src={step.image}
+                              alt={step.title}
+                              className="w-full object-cover"
+                              style={{ aspectRatio: "4 / 3" }}
+                              loading="lazy"
+                            />
+                          </div>
+                        </div>
 
-                  return (
-                    <div
-                      key={index}
-                      className="absolute left-0 right-0"
-                      style={{
-                        top: 0,
-                        zIndex: 10 + index,
-                        transform: `translate3d(0, ${translateY}px, 0)`,
-                        opacity: p,
-                        pointerEvents: isVisible ? "auto" : "none",
-                        willChange: "transform, opacity",
-                      }}
-                    >
-                      <DesktopCard step={step} isActive={p >= 0.95} />
+                        {/* Text */}
+                        <div className="md:order-1">
+                          <h3 className="text-[20px] sm:text-[22px] md:text-[24px] leading-[28px] font-semibold tracking-[-0.01em] text-foreground">
+                            {step.title}
+                          </h3>
+
+                          <p className="mt-2 text-[15px] sm:text-[16px] leading-[24px] text-muted-foreground">
+                            {step.subtext}
+                          </p>
+
+                          <ul className="mt-5 space-y-3">
+                            {step.bullets.map((bullet, bulletIndex) => (
+                              <li key={bulletIndex} className="flex items-start gap-3">
+                                <Check className="w-4 h-4 mt-[3px]" style={{ color: "hsl(var(--primary))" }} />
+                                <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+                  </div>
 
-          {/* CTA – outside wrapper, never covered */}
-          <div className="mt-10 flex justify-center">
-            <button
-              type="button"
-              className="
-                inline-flex items-center justify-center
-                h-12 px-7
-                rounded-full
-                text-[16px] font-medium
-                text-primary-foreground
-                bg-primary
-                hover:opacity-90 active:opacity-80
-                transition-opacity
-              "
-              onClick={() => {
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-            >
-              Get my plan
-            </button>
-          </div>
+                  {/* subtle “layer” hint */}
+                  <div
+                    aria-hidden="true"
+                    className="hidden md:block"
+                    style={{
+                      height: 14,
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* CTA (UI only; behavior kept minimal) */}
+        <div className="mt-6 md:mt-10 flex justify-center">
+          <button
+            type="button"
+            className="
+              inline-flex items-center justify-center
+              h-12 px-7
+              rounded-full
+              text-[16px] font-medium
+              text-white
+              bg-[hsl(var(--primary))]
+              hover:opacity-90 active:opacity-80
+              transition-opacity
+            "
+            onClick={() => {
+              // Task for later: if you want, we can scroll to a specific wizard anchor.
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            Get my plan
+          </button>
         </div>
       </div>
     </section>
   );
 };
-
-/* ── Sub-components ── */
-
-interface StepData {
-  title: string;
-  subtext: string;
-  bullets: string[];
-  image: string;
-}
-
-const MobileCard = ({ step }: { step: StepData }) => (
-  <div
-    className="w-full overflow-hidden"
-    style={{
-      borderRadius: CARD_RADIUS,
-      background: "var(--wiz-surface)",
-      border: "1px solid var(--wiz-divider)",
-      boxShadow: "var(--wiz-shadow)",
-    }}
-  >
-    <div className="p-5">
-      <div
-        className="overflow-hidden"
-        style={{
-          borderRadius: 18,
-          background: "var(--wiz-surface-2)",
-          border: "1px solid var(--wiz-divider)",
-        }}
-      >
-        <img
-          src={step.image}
-          alt={step.title}
-          className="w-full object-cover"
-          style={{ aspectRatio: "4 / 3" }}
-          loading="lazy"
-        />
-      </div>
-
-      <h3 className="mt-5 text-[20px] leading-[28px] font-semibold tracking-[-0.01em] text-foreground">
-        {step.title}
-      </h3>
-      <p className="mt-2 text-[15px] leading-[24px] text-muted-foreground">{step.subtext}</p>
-
-      <ul className="mt-5 space-y-3">
-        {step.bullets.map((bullet, i) => (
-          <li key={i} className="flex items-start gap-3">
-            <Check className="w-4 h-4 mt-[3px] text-primary" />
-            <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  </div>
-);
-
-const DesktopCard = ({ step, isActive }: { step: StepData; isActive: boolean }) => (
-  <div
-    className="w-full overflow-hidden"
-    style={{
-      borderRadius: CARD_RADIUS,
-      background: "var(--wiz-surface)",
-      border: isActive ? "1px solid hsl(var(--primary) / 0.3)" : "1px solid var(--wiz-divider)",
-      boxShadow: isActive ? "0 30px 90px rgba(0,0,0,0.35)" : "var(--wiz-shadow)",
-    }}
-  >
-    <div className="p-8">
-      <div className="grid grid-cols-2 gap-10 items-start">
-        {/* Text (left) */}
-        <div>
-          <h3 className="text-[24px] leading-[30px] font-semibold tracking-[-0.01em] text-foreground">
-            {step.title}
-          </h3>
-          <p className="mt-2 text-[16px] leading-[26px] text-muted-foreground">{step.subtext}</p>
-          <ul className="mt-6 space-y-3">
-            {step.bullets.map((bullet, i) => (
-              <li key={i} className="flex items-start gap-3">
-                <Check className="w-4 h-4 mt-[3px] text-primary" />
-                <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {/* Image (right) */}
-        <div>
-          <div
-            className="overflow-hidden"
-            style={{
-              borderRadius: 18,
-              background: "var(--wiz-surface-2)",
-              border: "1px solid var(--wiz-divider)",
-            }}
-          >
-            <img
-              src={step.image}
-              alt={step.title}
-              className="w-full object-cover"
-              style={{ aspectRatio: "4 / 3" }}
-              loading="lazy"
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-);
 
 export default HowItWorks;
