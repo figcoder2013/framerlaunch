@@ -36,46 +36,74 @@ const steps = [
 
 const HowItWorks = () => {
   const [activeStep, setActiveStep] = useState(0);
-  const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const sentinelRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          const index = slotRefs.current.findIndex((ref) => ref === entry.target);
-          if (index !== -1) setActiveStep(index);
-        });
+        // Pick the most “central” intersecting sentinel to avoid jitter.
+        const visible = entries.filter((e) => e.isIntersecting);
+        if (!visible.length) return;
+
+        // Choose the entry closest to viewport center (simple heuristic).
+        let bestIndex = activeStep;
+        let bestDist = Number.POSITIVE_INFINITY;
+
+        for (const entry of visible) {
+          const idx = sentinelRefs.current.findIndex((r) => r === entry.target);
+          if (idx === -1) continue;
+
+          const rect = (entry.target as HTMLElement).getBoundingClientRect();
+          const mid = rect.top + rect.height / 2;
+          const dist = Math.abs(mid - window.innerHeight / 2);
+
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIndex = idx;
+          }
+        }
+
+        setActiveStep(bestIndex);
       },
       {
         root: null,
-        rootMargin: "-45% 0px -45% 0px",
+        // Activate a step as its sentinel crosses the central band.
+        rootMargin: "-40% 0px -40% 0px",
         threshold: 0,
       },
     );
 
-    slotRefs.current.forEach((ref) => {
+    sentinelRefs.current.forEach((ref) => {
       if (ref) observer.observe(ref);
     });
 
     return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // =========================
-  // Tunables (v1)
+  // Tunables (v1 defaults)
   // =========================
   const CARD_RADIUS = 24;
-  const LAYER_OFFSET = 16; // px visual “step” between cards
-  const SLOT_VH = 78; // scroll time per card (desktop)
+  const LAYER_OFFSET = 16; // px (visual step between stacked cards)
 
-  // Header pin feel (desktop): keep visible with breathing room above
-  const HEADER_TOP = 12; // px from viewport top
-  const HEADER_PAD_TOP = 10; // internal top padding in header band
-  const HEADER_PAD_BOTTOM = 14; // internal bottom padding in header band
+  // One scroll “slot” per step (desktop). Extra release slot ensures the CTA isn't covered.
+  const SLOT_VH = 74; // feel free to tune after live
+  const RELEASE_SLOTS = 1; // critical: lets sticky stage end before CTA
 
-  // Cards pin under the header band (no collision)
-  // This is intentionally conservative to keep a clean gap between H2 and card.
-  const CARD_BASE_TOP = HEADER_TOP + HEADER_PAD_TOP + 52 + HEADER_PAD_BOTTOM + 10; // px
+  // Sticky stage layout
+  const STAGE_TOP = 0; // pin to true top of viewport
+  const HEADER_PT = 18; // breathing space from top
+  const HEADER_PB = 18; // space under H2 before cards
+  const CARD_GAP_FROM_HEADER = 14;
+
+  // Used to keep anchor landing clean if you later add scroll-margin-top in CSS.
+  // For now: the pinned header itself creates the “top of section” feel.
+  const HEADER_BLOCK_MIN_H = 72;
+
+  const stageHeight = `calc((${steps.length} + ${RELEASE_SLOTS}) * ${SLOT_VH}vh)`;
+
+  const cardBaseTop = HEADER_PT + HEADER_BLOCK_MIN_H + HEADER_PB + CARD_GAP_FROM_HEADER;
 
   return (
     <section id="how-it-works" className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
@@ -87,7 +115,7 @@ const HowItWorks = () => {
         <div className="md:hidden">
           <div className="text-center mb-16">
             <h2 className="fl-section-title text-3xl font-semibold tracking-[-0.02em]">How it works</h2>
-            {/* Spacer keeps your previous landing/height without adding copy */}
+            {/* Spacer keeps previous landing/height without adding copy */}
             <div aria-hidden="true" className="h-6" />
           </div>
 
@@ -143,112 +171,131 @@ const HowItWorks = () => {
 
         {/* =========================
             DESKTOP / TABLET
-            Sticky header + true scroll-driven layered stacking
+            Single pinned stage + progressive reveal stack
             ========================= */}
         <div className="hidden md:block">
-          {/* Sticky header band (keeps H2 visible + proper top breathing space) */}
-          <div
-            className="sticky z-[200] text-center"
-            style={{
-              top: HEADER_TOP,
-              paddingTop: HEADER_PAD_TOP,
-              paddingBottom: HEADER_PAD_BOTTOM,
-              background: "inherit",
-            }}
-          >
-            <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">How it works</h2>
-            {/* Spacer keeps prior landing/height feel */}
-            <div aria-hidden="true" className="h-6 md:h-7" />
-          </div>
+          <div className="relative" style={{ height: stageHeight }}>
+            {/* Sentinels (drive which card is “arriving”) */}
+            <div className="absolute inset-0 pointer-events-none">
+              {steps.map((_, index) => (
+                <div key={index} ref={(el) => (sentinelRefs.current[index] = el)} style={{ height: `${SLOT_VH}vh` }} />
+              ))}
+              {/* release spacer so the sticky stage ends before CTA */}
+              <div style={{ height: `${SLOT_VH * RELEASE_SLOTS}vh` }} />
+            </div>
 
-          <div className="relative">
-            {steps.map((step, index) => {
-              const isActive = activeStep === index;
+            {/* Sticky stage */}
+            <div
+              className="sticky"
+              style={{
+                top: STAGE_TOP,
+                zIndex: 50,
+                background: "inherit",
+              }}
+            >
+              {/* Header pinned inside the stage so it always stays visible */}
+              <div
+                className="text-center"
+                style={{
+                  paddingTop: HEADER_PT,
+                  paddingBottom: HEADER_PB,
+                }}
+              >
+                <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">How it works</h2>
+                {/* Keep the same “header height feel” without intro paragraph */}
+                <div aria-hidden="true" className="h-6 md:h-7" />
+              </div>
 
-              // All cards pin at the same top, then we *visually* offset by index.
-              // This avoids collisions/pushing, and creates clean layer spacing.
-              const stickyTop = CARD_BASE_TOP;
-              const translateY = index * LAYER_OFFSET;
-              const zIndex = 10 + index;
+              {/* Stack container */}
+              <div className="relative" style={{ paddingTop: CARD_GAP_FROM_HEADER }}>
+                <div className="relative">
+                  {steps.map((step, index) => {
+                    const isVisible = index <= activeStep;
+                    const isActive = index === activeStep;
 
-              return (
-                <div
-                  key={index}
-                  ref={(el) => (slotRefs.current[index] = el)}
-                  className="relative"
-                  style={{
-                    height: `${SLOT_VH}vh`,
-                  }}
-                >
-                  <div
-                    className="sticky"
-                    style={{
-                      top: stickyTop,
-                      zIndex,
-                      transform: `translate3d(0, ${translateY}px, 0)`,
-                    }}
-                  >
-                    <div
-                      className="w-full overflow-hidden transition-[border-color,box-shadow] duration-300"
-                      style={{
-                        borderRadius: CARD_RADIUS,
-                        background: "var(--wiz-surface)",
-                        border: isActive ? "1px solid rgba(0,122,255,0.30)" : "1px solid var(--wiz-divider)",
-                        boxShadow: isActive ? "0 30px 90px rgba(0,0,0,0.35)" : "var(--wiz-shadow)",
-                      }}
-                    >
-                      <div className="p-8">
-                        <div className="grid grid-cols-2 gap-10 items-start">
-                          {/* Text (left) */}
-                          <div>
-                            <h3 className="text-[24px] leading-[30px] font-semibold tracking-[-0.01em] text-foreground">
-                              {step.title}
-                            </h3>
+                    // Each card has its own layer position inside the stack
+                    const layerY = index * LAYER_OFFSET;
 
-                            <p className="mt-2 text-[16px] leading-[26px] text-muted-foreground">{step.subtext}</p>
+                    return (
+                      <div
+                        key={index}
+                        className="absolute left-0 right-0"
+                        style={{
+                          top: layerY,
+                          zIndex: 10 + index,
+                          // Cards never push each other because they're absolute in the same stack
+                          transform: isVisible ? "translate3d(0,0,0)" : "translate3d(0,18px,0)",
+                          opacity: isVisible ? 1 : 0,
+                          transition: "opacity 240ms ease, transform 260ms cubic-bezier(0.22,1,0.36,1)",
+                          pointerEvents: isVisible ? "auto" : "none",
+                        }}
+                      >
+                        <div
+                          className="w-full overflow-hidden"
+                          style={{
+                            borderRadius: CARD_RADIUS,
+                            background: "var(--wiz-surface)",
+                            border: isActive ? "1px solid rgba(0,122,255,0.30)" : "1px solid var(--wiz-divider)",
+                            boxShadow: isActive ? "0 30px 90px rgba(0,0,0,0.35)" : "var(--wiz-shadow)",
+                          }}
+                        >
+                          <div className="p-8">
+                            <div className="grid grid-cols-2 gap-10 items-start">
+                              {/* Text (left) */}
+                              <div>
+                                <h3 className="text-[24px] leading-[30px] font-semibold tracking-[-0.01em] text-foreground">
+                                  {step.title}
+                                </h3>
 
-                            <ul className="mt-6 space-y-3">
-                              {step.bullets.map((bullet, bulletIndex) => (
-                                <li key={bulletIndex} className="flex items-start gap-3">
-                                  <Check className="w-4 h-4 mt-[3px]" style={{ color: "hsl(var(--primary))" }} />
-                                  <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
+                                <p className="mt-2 text-[16px] leading-[26px] text-muted-foreground">{step.subtext}</p>
 
-                          {/* Image (right) */}
-                          <div>
-                            <div
-                              className="overflow-hidden"
-                              style={{
-                                borderRadius: 18,
-                                background: "var(--wiz-surface-2)",
-                                border: "1px solid var(--wiz-divider)",
-                              }}
-                            >
-                              <img
-                                src={step.image}
-                                alt={step.title}
-                                className="w-full object-cover"
-                                style={{ aspectRatio: "4 / 3" }}
-                                loading="lazy"
-                              />
+                                <ul className="mt-6 space-y-3">
+                                  {step.bullets.map((bullet, bulletIndex) => (
+                                    <li key={bulletIndex} className="flex items-start gap-3">
+                                      <Check className="w-4 h-4 mt-[3px]" style={{ color: "hsl(var(--primary))" }} />
+                                      <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+
+                              {/* Image (right) */}
+                              <div>
+                                <div
+                                  className="overflow-hidden"
+                                  style={{
+                                    borderRadius: 18,
+                                    background: "var(--wiz-surface-2)",
+                                    border: "1px solid var(--wiz-divider)",
+                                  }}
+                                >
+                                  <img
+                                    src={step.image}
+                                    alt={step.title}
+                                    className="w-full object-cover"
+                                    style={{ aspectRatio: "4 / 3" }}
+                                    loading="lazy"
+                                  />
+                                </div>
+                              </div>
                             </div>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    );
+                  })}
 
-                    {/* micro spacer */}
-                    <div aria-hidden="true" style={{ height: 1 }} />
-                  </div>
+                  {/* This invisible block gives the stack a stable height so the sticky stage layout is predictable */}
+                  <div aria-hidden="true" style={{ height: `calc(560px + ${LAYER_OFFSET * (steps.length - 1)}px)` }} />
                 </div>
-              );
-            })}
+              </div>
+
+              {/* Ensure cards sit below header consistently */}
+              <div aria-hidden="true" style={{ height: cardBaseTop - (HEADER_PT + HEADER_BLOCK_MIN_H + HEADER_PB) }} />
+            </div>
           </div>
 
-          {/* CTA */}
+          {/* CTA (sits AFTER the sticky stage height, so it won't be covered) */}
           <div className="mt-10 flex justify-center">
             <button
               type="button"
