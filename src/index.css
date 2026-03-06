@@ -27,17 +27,20 @@ Dark via data-theme="dark" (and compatible with .dark)
     --primary: 211 100% 50%; /* #007AFF */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 5% 96%; /* #F5F5F7 */
+    /* UPDATED (Light): blue-neutral surfaces (less grey) */
+    --secondary: 220 36% 97%; /* ~#F4F8FF */
     --secondary-foreground: 240 6% 12%;
 
-    --muted: 240 5% 96%;
-    --muted-foreground: 240 4% 46%; /* #6E6E73 */
+    /* UPDATED (Light): match blue-neutral system */
+    --muted: 220 36% 97%; /* ~#F4F8FF */
+    --muted-foreground: 220 10% 40%; /* cooler, slightly higher contrast */
 
     --accent: 211 100% 50%;
     --accent-foreground: 0 0% 100%;
 
-    --border: 240 6% 91%; /* #E5E5EA */
-    --input: 240 6% 91%;
+    /* UPDATED (Light): blue-neutral hairlines */
+    --border: 220 26% 90%;
+    --input: 220 26% 90%;
     --ring: 211 100% 50%;
 
     --radius: 0.75rem;
