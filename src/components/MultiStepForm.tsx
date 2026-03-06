@@ -450,9 +450,13 @@ const Segmented = ({
   const gridExtra = fixedHeight48 ? "h-full" : "";
   const btnHeightClass = fixedHeight48 ? "h-full" : "h-11 sm:h-8";
 
+  // ✅ FIX: On mobile (stacked vertical), rounded-full makes a huge “oval container”.
+  // We keep rounded-full on sm+ (horizontal), but use rounded-2xl on mobile.
+  const radiusClass = stackOnMobile ? "rounded-2xl sm:rounded-full" : "rounded-full";
+
   return (
     <div
-      className={`${trackClass} p-2 rounded-full`}
+      className={`${trackClass} p-2 ${radiusClass}`}
       style={{
         background: "var(--wiz-input-bg)",
         border: "1px solid var(--wiz-divider)",
