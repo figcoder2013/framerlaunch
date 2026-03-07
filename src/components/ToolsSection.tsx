@@ -4,12 +4,35 @@ const tools = [
     description:
       "Used to design interface systems by defining layout structure, typography scales, color systems, and reusable UI patterns before development begins.",
     logo: (
-      <svg viewBox="0 0 38 57" fill="none" aria-hidden="true" className="h-[4.25rem] w-[4.25rem]">
-        <path d="M19 28.5a9.5 9.5 0 1 1 19 0 9.5 9.5 0 0 1-19 0Z" fill="currentColor" />
-        <path d="M0 47.5A9.5 9.5 0 0 1 9.5 38H19v9.5a9.5 9.5 0 1 1-19 0Z" fill="currentColor" />
-        <path d="M19 0v19h9.5a9.5 9.5 0 1 0 0-19H19Z" fill="currentColor" />
-        <path d="M0 9.5A9.5 9.5 0 0 0 9.5 19H19V0H9.5A9.5 9.5 0 0 0 0 9.5Z" fill="currentColor" />
-        <path d="M0 28.5A9.5 9.5 0 0 0 9.5 38H19V19H9.5A9.5 9.5 0 0 0 0 28.5Z" fill="currentColor" />
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 346 512.36"
+        fill="none"
+        aria-hidden="true"
+        className="h-[4.25rem] w-[4.25rem]"
+      >
+        <g fillRule="nonzero">
+          <path
+            fill="currentColor"
+            d="M172.53 246.9c0-42.04 34.09-76.11 76.12-76.11h11.01c.3.01.63-.01.94-.01 47.16 0 85.4 38.25 85.4 85.4 0 47.15-38.24 85.39-85.4 85.39-.31 0-.64-.01-.95-.01l-11 .01c-42.03 0-76.12-34.09-76.12-76.12V246.9z"
+          />
+          <path
+            fill="currentColor"
+            d="M0 426.98c0-47.16 38.24-85.41 85.4-85.41l87.13.01v84.52c0 47.65-39.06 86.26-86.71 86.26C38.67 512.36 0 474.13 0 426.98z"
+          />
+          <path
+            fill="currentColor"
+            d="M172.53.01v170.78h87.13c.3-.01.63.01.94.01 47.16 0 85.4-38.25 85.4-85.4C346 38.24 307.76 0 260.6 0c-.31 0-.64.01-.95.01h-87.12z"
+          />
+          <path
+            fill="currentColor"
+            d="M0 85.39c0 47.16 38.24 85.4 85.4 85.4h87.13V.01H85.39C38.24.01 0 38.24 0 85.39z"
+          />
+          <path
+            fill="currentColor"
+            d="M0 256.18c0 47.16 38.24 85.4 85.4 85.4h87.13V170.8H85.39C38.24 170.8 0 209.03 0 256.18z"
+          />
+        </g>
       </svg>
     ),
   },
@@ -18,11 +41,19 @@ const tools = [
     description:
       "Used to build polished CMS websites with smooth animations and a live preview that makes the project instantly visible.",
     logo: (
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="h-[4.25rem] w-[4.25rem]">
-        <path d="M5 3h14v6h-7L5 3Z" fill="currentColor" />
-        <path d="M5 9h7l7 7H12L5 9Z" fill="currentColor" />
-        <path d="M5 9h7v7L5 9Z" fill="currentColor" />
-        <path d="M12 16h7l-7 5v-5Z" fill="currentColor" />
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 341 511.492"
+        fill="none"
+        aria-hidden="true"
+        className="h-[4.25rem] w-[4.25rem]"
+      >
+        <path
+          fill="currentColor"
+          fillRule="nonzero"
+          clipRule="evenodd"
+          d="M170.5 340.995v170.497L0 340.992V170.5h170.5L0 0h341v170.5H170.5L341 340.999z"
+        />
       </svg>
     ),
   },
@@ -46,9 +77,17 @@ const tools = [
     description:
       "Used to build AI tools, SaaS products, and PWA applications where functional workflows and rapid iteration shape the product.",
     logo: (
-      <svg viewBox="0 0 256 256" fill="none" aria-hidden="true" className="h-[4.25rem] w-[4.25rem]">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 512 512"
+        fill="none"
+        aria-hidden="true"
+        className="h-[4.25rem] w-[4.25rem]"
+      >
         <path
-          d="M128 216s-72-40.8-72-90.4C56 92.1 80.3 64 110 64c14.4 0 27.8 7.2 36 18 8.2-10.8 21.6-18 36-18 29.7 0 54 28.1 54 61.6C236 175.2 164 216 128 216Z"
+          fillRule="evenodd"
+          clipRule="evenodd"
+          d="M151.083 0c83.413 0 151.061 67.819 151.061 151.467v57.6h50.283c83.413 0 151.082 67.797 151.082 151.466 0 83.691-67.626 151.467-151.082 151.467H0V151.467C0 67.84 67.627 0 151.083 0z"
           fill="currentColor"
         />
       </svg>
@@ -61,10 +100,10 @@ const ToolsSection = () => {
     <section className="bg-[#F6F9FF] py-20 dark:bg-[#050117] md:py-32">
       <div className="container mx-auto px-4">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 className="fl-section-title text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
+          <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
             Built with the right tools
           </h2>
-          <p className="mt-4 text-[16px] leading-relaxed text-muted-foreground">
+          <p className="mt-5 text-[16px] leading-relaxed text-muted-foreground">
             Each project moves through the tools that best support the result whether that means clearer interface
             structure, faster iteration, or a more flexible final build.
           </p>
