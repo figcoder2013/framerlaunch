@@ -23,7 +23,7 @@ const caseStudies = [
 
 const CaseStudies = () => {
   return (
-    <section id="blog" className="py-20 md:py-32 bg-secondary/20">
+    <section id="case-studies" className="py-20 md:py-32 bg-secondary/20">
       <div className="container mx-auto px-4">
         <div className="text-center mb-16">
           <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
