@@ -26,7 +26,7 @@ const Index = () => {
 
       {/* Rest of the page uses normal background */}
       <HowItWorks />
-      <OneSentenceBenefit />
+      <ToolsSection />
       <Services />
       <BlogSection />
       <FAQ />
