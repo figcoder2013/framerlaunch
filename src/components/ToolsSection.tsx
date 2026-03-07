@@ -2,7 +2,7 @@ const tools = [
   {
     name: "Figma",
     description:
-      "Used to design interface systems by defining layout structure, typography scales, color systems, and reusable UI patterns before development begins.",
+      "Used to design interface systems by defining layout structure, typography scales, color systems, and reusable UI patterns before build begins.",
     logo: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -62,11 +62,20 @@ const tools = [
     description:
       "Used to generate a first website structure from prompts, then refine and polish the result into a fully structured page.",
     logo: (
-      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="h-[4.1rem] w-[4.1rem]">
+      <svg
+        viewBox="0 0 512 512"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        aria-hidden="true"
+        className="h-[4.55rem] w-[4.55rem]"
+      >
         <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M8.64368 11.7731C7.91976 11.7731 7.20901 11.5147 6.80099 10.9591L6.65707 11.6143L4 13L4.28684 11.6143L6.22186 3H8.59103L7.9066 6.03634C8.45941 5.44199 8.97273 5.22234 9.63083 5.22234C11.0523 5.22234 12 6.1397 12 7.81938C12 9.55074 10.9076 11.7731 8.64368 11.7731ZM9.55186 8.31036C9.55186 9.11144 8.97273 9.71871 8.22249 9.71871C7.8013 9.71871 7.4196 9.56366 7.16952 9.29233L7.53806 7.70309C7.81447 7.43176 8.13036 7.27671 8.49889 7.27671C9.06486 7.27671 9.55186 7.69017 9.55186 8.31036Z"
+          d="M505.998 130.999v250c0 69-56 124.999-125 124.999h-250C62 505.998 6 449.998 6 380.998v-250C6 62 62 6 131 6h250c69 0 124.999 56 124.999 125z"
+          fill="currentColor"
+          opacity={0.12}
+        />
+        <path
+          d="M276.124 373.905c-22.625 0-44.844-8.063-57.594-25.438l-4.5 20.469-83.031 43.312 8.969-43.312 60.468-269.187h74.031l-21.375 94.875c17.25-18.563 33.313-25.438 53.875-25.438 44.406 0 74.031 28.688 74.031 81.156 0 54.125-34.125 123.563-104.874 123.563zm28.374-108.219c0 25.031-18.093 44.031-41.562 44.031-13.156 0-25.062-4.844-32.875-13.344l11.5-49.656c8.625-8.468 18.5-13.312 30.031-13.312 17.688 0 32.906 12.906 32.906 32.281z"
           fill="currentColor"
         />
       </svg>
@@ -75,7 +84,7 @@ const tools = [
   {
     name: "Lovable.dev",
     description:
-      "Used to build AI tools, SaaS products, and PWA applications where functional workflows and rapid iteration shape the product.",
+      "Used to build AI tools, SaaS products, and PWAs where workflows and rapid iteration shape the product.",
     logo: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
