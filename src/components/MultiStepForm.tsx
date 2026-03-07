@@ -293,19 +293,13 @@ type StepProps = {
 };
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-text)" }}>
+  <div className="text-[16px] leading-[22px] font-medium" style={{ color: "var(--wiz-text)" }}>
     {children}
   </div>
 );
 
 const Helper = ({ children }: { children: React.ReactNode }) => (
   <div className="text-[14px] leading-[20px] font-normal" style={{ color: "var(--wiz-muted)" }}>
-    {children}
-  </div>
-);
-
-const StepTitle = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-[18px] leading-[24px] font-semibold" style={{ color: "var(--wiz-text)" }}>
     {children}
   </div>
 );
@@ -332,7 +326,7 @@ const WizInput = (props: React.ComponentProps<typeof Input>) => (
     {...props}
     className={[
       "h-[52px] border-0 shadow-none",
-      "text-[15px] font-normal",
+      "text-[16px] font-normal",
       "placeholder:opacity-100",
       "ring-0 ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0",
       focusOutline,
@@ -352,7 +346,7 @@ const WizTextarea = (props: React.ComponentProps<typeof Textarea>) => (
     {...props}
     className={[
       "border-0 shadow-none resize-none",
-      "text-[14px] font-normal",
+      "text-[16px] font-normal",
       "placeholder:opacity-100",
       "ring-0 ring-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0",
       focusOutline,
@@ -507,7 +501,7 @@ const Step1 = ({
 }) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
-      <StepTitle>Your name or brand name</StepTitle>
+      <Label>Your name or brand name</Label>
       <Helper>Enter your business name, or your full name if this is a personal brand.</Helper>
       <WizInput
         value={formData.name}
@@ -541,7 +535,7 @@ const Step1 = ({
 const Step2 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
-      <StepTitle>What should your website or design present?</StepTitle>
+      <Label>What should your website or design present?</Label>
       <Helper>Describe what should be presented clearly and the main value it should highlight.</Helper>
       <WizTextarea
         value={formData.businessDescription}
@@ -577,7 +571,7 @@ const Step3 = ({
 }) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
-      <StepTitle>What should be included?</StepTitle>
+      <Label>What should be included?</Label>
       <Helper>Select the features or sections your website should include.</Helper>
 
       <div className="grid grid-cols-2 gap-3">
@@ -643,7 +637,7 @@ const Step3 = ({
 const Step4 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
-      <StepTitle>Who is this for?</StepTitle>
+      <Label>Who is this for?</Label>
       <Helper>Describe the people this should speak to and what matters most to them.</Helper>
       <WizTextarea
         value={formData.idealCustomer}
@@ -669,7 +663,7 @@ const Step4 = ({ formData, updateField }: StepProps) => (
 const Step5 = ({ formData, updateField }: StepProps) => (
   <div className="space-y-6 fl-step-in">
     <div className="space-y-3">
-      <StepTitle>Anything else we should know?</StepTitle>
+      <Label>Anything else we should know?</Label>
       <Helper>Share any final context, priorities, constraints, or ideas that should be considered.</Helper>
 
       <WizTextarea
