@@ -137,10 +137,10 @@ const ToolsSection = () => {
 
               <div className="relative z-10 flex h-full flex-col p-6 sm:p-7 md:p-8">
                 <div
-                  className="flex min-h-[112px] items-start"
+                  className="flex min-h-[112px] items-start justify-center"
                   style={{ borderBottom: "1px solid var(--wiz-divider)" }}
                 >
-                  <div className="flex h-[5.25rem] w-[5.25rem] items-start justify-start text-foreground/82">
+                  <div className="flex h-[5.25rem] w-[5.25rem] items-start justify-center text-foreground/82">
                     {tool.logo}
                   </div>
                 </div>
