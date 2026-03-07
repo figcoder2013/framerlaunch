@@ -2,7 +2,7 @@ const tools = [
   {
     name: "Figma",
     description:
-      "Used to design interface systems with clear layout structure, typography scales, color systems, and reusable UI patterns before development begins.",
+      "Used to design interface systems with clear layout structure, typography, color systems, and reusable UI patterns before development begins.",
     logo: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
