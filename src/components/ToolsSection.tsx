@@ -2,7 +2,7 @@ const tools = [
   {
     name: "Figma",
     description:
-      "Used to design interface systems with clear layout structure, typography, color systems, and UI patterns before development begins.",
+      "Used to design interface systems with clear layout structure, typography, color systems, and reusable UI patterns before development begins.",
     logo: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -98,35 +98,59 @@ const tools = [
 const ToolsSection = () => {
   return (
     <section className="bg-[#F6F9FF] py-20 dark:bg-[#050117] md:py-32">
-      <div className="container mx-auto px-4">
-        <div className="mx-auto max-w-2xl text-center">
+      <div className="container mx-auto max-w-[1100px] px-4">
+        <div className="mb-16 text-center md:mb-18">
           <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
             Built with the right tools
           </h2>
-          <p className="mt-5 text-[16px] leading-relaxed text-muted-foreground">
+
+          <p className="mx-auto mt-5 max-w-2xl text-[16px] leading-[26px] text-muted-foreground">
             Each project moves through the tools that best support the result whether that means clearer interface
             structure, faster iteration, or a more flexible final build.
           </p>
         </div>
 
-        <div className="mx-auto mt-16 grid max-w-6xl grid-cols-1 gap-6 md:grid-cols-2 lg:mt-20 lg:grid-cols-4 lg:gap-8">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
           {tools.map((tool) => (
             <div
               key={tool.name}
-              className="group relative overflow-hidden rounded-[28px] border border-border/70 bg-card/92 p-8 transition-colors duration-200 hover:border-primary/15 lg:min-h-[336px] lg:p-9"
+              className="group relative overflow-hidden rounded-[24px] transition-[border-color,background-color] duration-300"
+              style={{
+                background: "var(--wiz-surface)",
+                border: "1px solid var(--wiz-divider)",
+                boxShadow: "var(--wiz-shadow)",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = "rgba(0,122,255,0.24)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = "var(--wiz-divider)";
+              }}
             >
-              <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-foreground/10 to-transparent" />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-6 top-0 h-px"
+                style={{
+                  background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.45) 50%, transparent 100%)",
+                }}
+              />
 
-              <div className="relative z-10 flex h-full flex-col">
-                <div className="flex min-h-[104px] items-start">
-                  <div className="flex h-[4.9rem] w-[4.9rem] items-center justify-start text-foreground/82">
+              <div className="relative z-10 flex h-full flex-col p-6 sm:p-7 md:p-8">
+                <div
+                  className="flex min-h-[112px] items-start"
+                  style={{ borderBottom: "1px solid var(--wiz-divider)" }}
+                >
+                  <div className="flex h-[5.25rem] w-[5.25rem] items-start justify-start text-foreground/82">
                     {tool.logo}
                   </div>
                 </div>
 
-                <div className="pt-1">
-                  <h3 className="text-[1.05rem] font-semibold tracking-[-0.02em] text-foreground">{tool.name}</h3>
-                  <p className="mt-3 text-[15px] leading-7 text-muted-foreground">{tool.description}</p>
+                <div className="pt-6">
+                  <h3 className="text-[20px] leading-[28px] font-semibold tracking-[-0.01em] text-foreground">
+                    {tool.name}
+                  </h3>
+
+                  <p className="mt-3 text-[15px] leading-[24px] text-muted-foreground">{tool.description}</p>
                 </div>
               </div>
             </div>
