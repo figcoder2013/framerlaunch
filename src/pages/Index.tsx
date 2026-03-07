@@ -4,7 +4,7 @@ import HeroSection from "@/components/HeroSection";
 import HowItWorks from "@/components/HowItWorks";
 import ToolsSection from "@/components/ToolsSection";
 import Services from "@/components/Services";
-import BlogSection from "@/components/BlogSection";
+import CaseStudies from "@/components/CaseStudies";
 import FAQ from "@/components/FAQ";
 import FramerTemplates from "@/components/FramerTemplates";
 import ContactSection from "@/components/ContactSection";
@@ -27,7 +27,7 @@ const Index = () => {
       {/* Rest of the page uses normal background */}
       <HowItWorks />
       <ToolsSection />
-      <BlogSection />
+      <CaseStudies />
       <Services />
       <FAQ />
       <FramerTemplates />
