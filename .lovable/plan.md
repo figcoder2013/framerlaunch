@@ -1,34 +1,35 @@
 
 
-# Diagnosis & Resolution: Stale Content on www.figcoder.com
+## Plan: Replace OneSentenceBenefit with ToolsSection
 
-## Root Cause
+### Files
+1. **Create** `src/components/ToolsSection.tsx`
+2. **Edit** `src/pages/Index.tsx` — swap import and tag
+3. **Delete** `src/components/OneSentenceBenefit.tsx`
 
-The site serves a cached/stale asset bundle from the CDN edge. Your DNS, domain binding, code, and edge functions are all correct. The CDN has not yet invalidated its cache for the new domain.
+### Design
 
-## Recommended Action: Republish Only
+**Section wrapper:**
+- `py-20 md:py-32` + `container mx-auto px-4` — identical to HowItWorks and Services
+- Background: `bg-[#F6F9FF] dark:bg-[#050117]` — same as HowItWorks, creating a continuous visual band between the two sections
 
-Click **Publish** in the Lovable editor (top-right). That is the only action needed.
+**Header:**
+- Centered H2 with existing section title styling (`text-3xl md:text-4xl font-semibold tracking-[-0.02em]`)
+- Paragraph: `text-muted-foreground max-w-2xl mx-auto text-center`, `mb-16 md:mb-16` spacing below (matching HowItWorks header gap)
 
-## Why Republish Is Safe
+**Card grid:**
+- `max-w-6xl mx-auto`, `grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8`
+- Cards: `rounded-2xl border border-border/60 bg-card p-8 lg:p-10`
+- Hover: `hover:border-primary/15 transition-colors` — minimal
 
-- Republish rebuilds and redeploys the **exact current codebase** — no code is modified.
-- It does not touch edge functions, secrets, environment variables, or database state.
-- It does not alter domain settings, DNS, or SSL certificates.
-- It does not change email verification flow, Resend configuration, or sender addresses.
-- It does not change routing logic, branding, or hardcoded domain references.
-- It triggers a CDN cache invalidation, which forces edge servers to fetch the fresh build.
-- All existing data, RLS policies, and auth flows remain untouched.
+**Logos:** Inline monochrome SVGs, `w-16 h-16`, `currentColor` via `text-foreground/80`, `mb-5` below
 
-## If Republish Does Not Resolve It
+**Typography:** Title `text-lg font-semibold`, Description `text-[15px] leading-relaxed text-muted-foreground`
 
-1. Hard-refresh your browser (`Ctrl+Shift+R` / `Cmd+Shift+R`) or open in Incognito.
-2. If still stale, contact Lovable support and request a manual CDN cache purge for `figcoder.com` and `www.figcoder.com`.
+### Steps
+1. Create `ToolsSection.tsx` with matching section background/spacing + header + 4 cards (Figma, Framer, Bolt.new, Lovable.dev)
+2. Update `Index.tsx` import/tag
+3. Delete `OneSentenceBenefit.tsx`
 
-## Out of Scope (intentionally deferred)
-
-- Updating hardcoded `framerlaunch.com` references
-- Updating secrets/environment variables
-- Removing old domain from project settings
-- Any code, edge function, or configuration changes
+Pure UI change only. Same page position. No functional modifications.
 
