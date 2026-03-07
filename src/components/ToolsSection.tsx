@@ -82,7 +82,7 @@ const tools = [
         viewBox="0 0 512 512"
         fill="none"
         aria-hidden="true"
-        className="h-[4.05rem] w-[4.05rem]"
+        className="h-[3.85rem] w-[3.85rem]"
       >
         <path
           fillRule="evenodd"
