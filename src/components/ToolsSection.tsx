@@ -2,7 +2,7 @@ const tools = [
   {
     name: "Figma",
     description:
-      "Used to design interface systems by defining layout structure, typography scales, color systems, and reusable UI patterns before build begins.",
+      "Used to design interface systems with clear layout structure, typography scales, color systems, and reusable UI patterns before development begins.",
     logo: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -39,7 +39,7 @@ const tools = [
   {
     name: "Framer",
     description:
-      "Used to build polished CMS websites with smooth animations and a live preview that makes the project instantly visible.",
+      "Used to build polished CMS websites with smooth animations and a live preview that makes each project instantly visible online.",
     logo: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -60,9 +60,9 @@ const tools = [
   {
     name: "Bolt.new",
     description:
-      "Used to generate a first website structure from prompts, then refine and polish the result into a fully structured page.",
+      "Used to generate a first website structure from prompts, then refine and polish the result into a fully structured final page.",
     logo: (
-      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="h-[4.6rem] w-[4.6rem]">
+      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="h-[5.2rem] w-[5.2rem]">
         <path
           fillRule="evenodd"
           clipRule="evenodd"
@@ -75,7 +75,7 @@ const tools = [
   {
     name: "Lovable.dev",
     description:
-      "Used to build AI tools, SaaS products, and PWAs where workflows and rapid iteration shape the product.",
+      "Used to build AI tools, SaaS products, and PWAs where strong workflows and rapid iteration shape the final product.",
     logo: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
