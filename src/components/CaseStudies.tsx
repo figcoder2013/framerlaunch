@@ -10,7 +10,7 @@ const caseStudies = [
     cta: "View case study →",
   },
   {
-    type: "Website / UI/UX",
+    type: "Website • UI/UX",
     title: "Combining structure, interface clarity, and implementation direction",
     description:
       "A complete project direction where website strategy, UI/UX design, and implementation planning work together as one aligned delivery path.",
