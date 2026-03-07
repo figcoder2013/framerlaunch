@@ -27,8 +27,8 @@ const Index = () => {
       {/* Rest of the page uses normal background */}
       <HowItWorks />
       <ToolsSection />
-      <Services />
       <BlogSection />
+      <Services />
       <FAQ />
       <FramerTemplates />
       <ContactSection />
