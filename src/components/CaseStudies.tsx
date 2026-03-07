@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 
-const blogPosts = [
+const caseStudies = [
   {
     title: "Why a Website Plan Saves You Money",
     description:
@@ -21,13 +21,13 @@ const blogPosts = [
   },
 ];
 
-const BlogSection = () => {
+const CaseStudies = () => {
   return (
     <section id="blog" className="py-20 md:py-32 bg-secondary/20">
       <div className="container mx-auto px-4">
         <div className="text-center mb-16">
           <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-            Latest from the Blog
+            Case Studies
           </h2>
           <p className="text-muted-foreground max-w-xl mx-auto">
             Insights and tips to help you build a better website.
@@ -35,7 +35,7 @@ const BlogSection = () => {
         </div>
 
         <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto mb-12">
-          {blogPosts.map((post, index) => (
+          {caseStudies.map((post, index) => (
             <article
               key={index}
               className="group rounded-2xl overflow-hidden border border-border bg-card hover:border-primary/50 transition-colors"
@@ -75,4 +75,4 @@ const BlogSection = () => {
   );
 };
 
-export default BlogSection;
+export default CaseStudies;
