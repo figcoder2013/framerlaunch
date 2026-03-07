@@ -2,7 +2,7 @@ import Navbar from "@/components/Navbar";
 import HeroBackground from "@/components/HeroBackground";
 import HeroSection from "@/components/HeroSection";
 import HowItWorks from "@/components/HowItWorks";
-import OneSentenceBenefit from "@/components/OneSentenceBenefit";
+import ToolsSection from "@/components/ToolsSection";
 import Services from "@/components/Services";
 import BlogSection from "@/components/BlogSection";
 import FAQ from "@/components/FAQ";
