@@ -39,7 +39,7 @@ const tools = [
   {
     name: "Framer",
     description:
-      "Used to build polished CMS websites with smooth animations and a live preview that makes each project instantly visible online.",
+      "Used to build polished CMS websites with smooth animations and a live preview that makes projects instantly visible online.",
     logo: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
