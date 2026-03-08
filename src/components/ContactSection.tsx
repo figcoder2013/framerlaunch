@@ -5,6 +5,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
+const SERVICE_OPTIONS = ["New Website", "UI/UX Design", "Website & Design", "AI Custom Tools"];
+
 const ContactSection = () => {
   const { toast } = useToast();
   const [formData, setFormData] = useState({
@@ -12,7 +14,14 @@ const ContactSection = () => {
     email: "",
     message: "",
   });
+  const [services, setServices] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const toggleService = (service: string) => {
+    setServices((prev) =>
+      prev.includes(service) ? prev.filter((s) => s !== service) : [...prev, service]
+    );
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,7 +29,12 @@ const ContactSection = () => {
 
     try {
       const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
-        body: formData, // landing mode (no lead_id)
+        body: {
+          ...formData,
+          message: services.length > 0
+            ? `[Interested in: ${services.join(", ")}]\n\n${formData.message}`
+            : formData.message,
+        },
       });
 
       if (submitError) throw submitError;
@@ -40,6 +54,7 @@ const ContactSection = () => {
             variant: "destructive",
           });
           setFormData({ name: "", email: "", message: "" });
+          setServices([]);
           return;
         }
       }
@@ -49,6 +64,7 @@ const ContactSection = () => {
         description: "We'll get back to you as soon as possible.",
       });
       setFormData({ name: "", email: "", message: "" });
+      setServices([]);
     } catch (error) {
       toast({
         title: "Failed to send message",
@@ -94,6 +110,29 @@ const ContactSection = () => {
               disabled={isSubmitting}
               className="bg-background border-border text-foreground placeholder:text-muted-foreground"
             />
+          </div>
+          <div className="space-y-2">
+            <span className="text-xs text-muted-foreground">Interested in (optional)</span>
+            <div className="flex flex-wrap gap-2">
+              {SERVICE_OPTIONS.map((service) => {
+                const isSelected = services.includes(service);
+                return (
+                  <button
+                    key={service}
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => toggleService(service)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
+                      isSelected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-primary text-primary bg-transparent hover:bg-primary/5"
+                    } disabled:opacity-50 disabled:pointer-events-none`}
+                  >
+                    {service}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <div className="space-y-2">
             <Textarea
