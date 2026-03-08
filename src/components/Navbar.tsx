@@ -143,7 +143,7 @@ const Navbar = () => {
                 whitespace-nowrap
               "
             >
-              AI Studio
+              AI Custom Tools
             </button>
 
             {/* Hamburger (tablet + mobile) */}
