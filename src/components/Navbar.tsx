@@ -129,8 +129,8 @@ const Navbar = () => {
             </button>
 
             {/* Desktop CTA */}
-            <a
-              href={AI_STUDIO_URL}
+            <button
+              onClick={() => scrollToSection(CTA_SECTION)}
               className="
                 hidden lg:inline-flex items-center justify-center
                 h-10 px-4
@@ -144,7 +144,7 @@ const Navbar = () => {
               "
             >
               AI Studio
-            </a>
+            </button>
 
             {/* Hamburger (tablet + mobile) */}
             <button
