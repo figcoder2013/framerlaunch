@@ -6,8 +6,9 @@ const HeroSection = () => {
       {/* Content */}
       <div className="relative z-10">
         <div className="container mx-auto max-w-[1100px] px-4">
-          {/* Combined with navbar = 100svh */}
-          <div className="h-[calc(100svh-4rem)] md:h-[calc(100svh-5rem)] flex flex-col pb-4 md:pb-6">
+          {/* Mobile: adaptive hero height
+              Desktop/Tablet: keep existing locked behavior */}
+          <div className="min-h-[calc(100dvh-4rem)] md:h-[calc(100svh-5rem)] flex flex-col pb-4 md:pb-6">
             {/* Hero header */}
             <div className="text-center pt-4 md:pt-6">
               <h1
