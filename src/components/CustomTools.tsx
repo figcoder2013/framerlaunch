@@ -24,4 +24,4 @@ const CustomTools = () => {
   );
 };
 
-export default FramerTemplates;
+export default CustomTools;
