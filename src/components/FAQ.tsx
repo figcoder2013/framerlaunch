@@ -45,11 +45,11 @@ const FAQ = () => {
   };
 
   return (
-    <section id="faq" className="py-20 md:py-32" style={{ background: "var(--wiz-surface)" }}>
+    <section id="faq" className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto px-4 max-w-[1100px]">
         {/* Header */}
         <div className="text-center mb-14 md:mb-16">
-          <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">Common questions</h2>
+          <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">FAQ</h2>
           <div aria-hidden="true" className="h-4 md:h-5" />
           <p
             className="text-[16px] md:text-[17px] leading-[26px] max-w-xl mx-auto"
