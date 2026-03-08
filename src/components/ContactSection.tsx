@@ -54,6 +54,7 @@ const ContactSection = () => {
             variant: "destructive",
           });
           setFormData({ name: "", email: "", message: "" });
+          setServices([]);
           return;
         }
       }
