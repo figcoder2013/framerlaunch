@@ -14,11 +14,11 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       {/* Global hero scene (covers Navbar + Hero only) */}
-      <div className="relative h-[100svh] overflow-hidden">
+      <div className="relative min-h-[100dvh] md:h-[100svh]">
         <HeroBackground />
 
         {/* Foreground content */}
-        <div className="relative z-10 h-full flex flex-col">
+        <div className="relative z-10 min-h-[100dvh] md:h-full flex flex-col">
           <Navbar />
           <HeroSection />
         </div>
