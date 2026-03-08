@@ -112,6 +112,28 @@ const ContactSection = () => {
             />
           </div>
           <div className="space-y-2">
+            <span className="text-xs text-muted-foreground">Interested in (optional)</span>
+            <div className="flex flex-wrap gap-2">
+              {SERVICE_OPTIONS.map((service) => {
+                const isSelected = services.includes(service);
+                return (
+                  <button
+                    key={service}
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => toggleService(service)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
+                      isSelected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-primary text-primary bg-transparent hover:bg-primary/5"
+                    } disabled:opacity-50 disabled:pointer-events-none`}
+                  >
+                    {service}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
             <Textarea
               value={formData.message}
               onChange={(e) => setFormData({ ...formData, message: e.target.value })}
