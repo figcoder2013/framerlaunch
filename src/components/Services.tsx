@@ -58,6 +58,7 @@ const customAiTools = {
     "AI tool, SaaS, or workflow concept shaped around real business needs",
     "A working product, not just a concept or prototype",
   ],
+  kicker: "For product builders",
   cta: "Get Started",
 };
 
@@ -222,8 +223,9 @@ const Services = () => {
                 </p>
               </div>
 
-              {/* Right — inner panel bullets + CTA */}
+              {/* Right — inner panel bullets + kicker + CTA */}
               <div className="flex h-full flex-col">
+                {/* Inner panel — bullets */}
                 <div
                   className="rounded-[16px] p-4"
                   style={{
@@ -241,15 +243,28 @@ const Services = () => {
                   </ul>
                 </div>
 
-                <div className="pt-7 md:mt-auto">
+                {/* Kicker + CTA */}
+                <div className="pt-7 md:mt-auto flex flex-col items-center md:items-start gap-2">
+                  <span
+                    className="text-[13px] leading-[18px] font-medium tracking-[-0.01em]"
+                    style={{ color: "var(--wiz-muted)" }}
+                  >
+                    {customAiTools.kicker}
+                  </span>
                   <Button
                     onClick={scrollToForm}
-                    className="h-11 rounded-full px-5 text-[15px] font-medium"
+                    className="h-11 rounded-full px-5 text-[15px] font-medium w-full md:w-auto"
                     style={{
-                      background: "hsl(var(--primary))",
-                      color: "hsl(var(--primary-foreground))",
-                      border: "1px solid transparent",
+                      background: "transparent",
+                      color: "hsl(var(--primary))",
+                      border: "1px solid hsl(var(--primary))",
                       boxShadow: "none",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = "var(--wiz-hover)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = "transparent";
                     }}
                   >
                     {customAiTools.cta}
