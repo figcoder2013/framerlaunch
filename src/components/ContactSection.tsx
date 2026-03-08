@@ -29,7 +29,12 @@ const ContactSection = () => {
 
     try {
       const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
-        body: formData, // landing mode (no lead_id)
+        body: {
+          ...formData,
+          message: services.length > 0
+            ? `[Interested in: ${services.join(", ")}]\n\n${formData.message}`
+            : formData.message,
+        },
       });
 
       if (submitError) throw submitError;
