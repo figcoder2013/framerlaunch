@@ -31,7 +31,7 @@ const Index = () => {
       <Services />
       <FAQ />
       <ContactSection />
-      <FramerTemplates />
+      <CustomTools />
       <Footer />
     </div>
   );
