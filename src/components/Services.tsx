@@ -5,7 +5,7 @@ const primaryServices = [
   {
     title: "New Website",
     description:
-      "For businesses that need a clear, modern website built from the ground up with the right structure, message, and visual direction.",
+      "For businesses that need a clear, modern website built from the ground up — structured around your message, your goals, and what your visitors should do next.",
     bullets: [
       "A new website planned around your business goals",
       "Clear page structure and user flow",
@@ -15,11 +15,12 @@ const primaryServices = [
     ],
     cta: "Contact Us",
     recommended: false,
+    limitedAvailability: false,
   },
   {
     title: "UI/UX Design",
     description:
-      "For teams that need a stronger interface before development begins, with clearer structure, better hierarchy, and a more refined user experience.",
+      "For teams that need a stronger interface before development begins — clearer structure, better hierarchy, and a more deliberate user experience.",
     bullets: [
       "Interface structure designed with clarity first",
       "Stronger layout, spacing, and visual hierarchy",
@@ -29,11 +30,12 @@ const primaryServices = [
     ],
     cta: "Contact Us",
     recommended: true,
+    limitedAvailability: false,
   },
   {
     title: "Website & Design",
     description:
-      "For projects that need both the design thinking and the final website execution aligned from the start as one complete direction.",
+      "For projects that need design thinking and website execution aligned from the start — one direction, from concept to launch.",
     bullets: [
       "Design and website work shaped as one system",
       "A more consistent result from concept to launch",
@@ -43,17 +45,18 @@ const primaryServices = [
     ],
     cta: "Contact Us",
     recommended: false,
+    limitedAvailability: true,
   },
 ];
 
 const customAiTools = {
   title: "Custom AI Tools",
   description:
-    "For businesses with a specific product idea, workflow problem, or AI opportunity that needs a custom app, AI tool, or SaaS-style solution.",
+    "For businesses with a specific product idea or workflow problem that needs a custom app, AI tool, or SaaS-style solution — built and launched on Lovable.",
   bullets: [
     "Custom product direction based on your idea or use case",
     "AI tool, SaaS, or workflow concept shaped around real business needs",
-    "A focused starting point for a dedicated custom build",
+    "A working product, not just a concept or prototype",
   ],
   cta: "Get Started",
 };
@@ -65,17 +68,18 @@ const Services = () => {
   };
 
   return (
-    <section id="services" className="py-20 md:py-32">
+    <section id="services" className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto max-w-[1100px] px-4">
+        {/* Header */}
         <div className="mb-16 text-center md:mb-18">
-          <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">Our Services</h2>
-
+          <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">Services</h2>
           <p className="mx-auto mt-5 max-w-2xl text-[16px] leading-[26px] text-muted-foreground">
-            Choose the path that fits your project best, whether you need a new website, stronger interface design, a
-            complete design-to-build direction, or a custom AI product.
+            Whether you need a website, a stronger interface, or both — each path is shaped around a clear outcome and
+            built for implementation.
           </p>
         </div>
 
+        {/* Primary 3-card grid */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3 lg:gap-8">
           {primaryServices.map((service) => (
             <div
@@ -85,7 +89,7 @@ const Services = () => {
                 background: service.recommended ? "var(--wiz-surface-2)" : "var(--wiz-surface)",
                 border: service.recommended ? "1px solid rgba(0,122,255,0.24)" : "1px solid var(--wiz-divider)",
                 boxShadow: "var(--wiz-shadow)",
-                transition: "border-color 300ms ease, background-color 300ms ease, transform 300ms ease",
+                transition: "border-color 300ms ease, background-color 300ms ease",
               }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.borderColor = service.recommended
@@ -96,6 +100,7 @@ const Services = () => {
                 e.currentTarget.style.borderColor = service.recommended ? "rgba(0,122,255,0.24)" : "var(--wiz-divider)";
               }}
             >
+              {/* Top highlight line */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-6 top-0 h-px"
@@ -105,9 +110,10 @@ const Services = () => {
               />
 
               <div className="relative z-10 flex h-full flex-col p-6 sm:p-7 md:p-8">
+                {/* Badge row */}
                 <div className="flex min-h-[34px] items-start justify-between gap-3">
                   <div />
-                  {service.recommended ? (
+                  {service.recommended && (
                     <span
                       className="inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium tracking-[-0.01em]"
                       style={{
@@ -118,26 +124,48 @@ const Services = () => {
                     >
                       Recommended
                     </span>
-                  ) : null}
+                  )}
+                  {service.limitedAvailability && (
+                    <span
+                      className="inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium tracking-[-0.01em]"
+                      style={{
+                        background: "var(--wiz-selected-tint)",
+                        color: "hsl(var(--primary))",
+                        border: "1px solid rgba(0,122,255,0.16)",
+                      }}
+                    >
+                      Limited Availability
+                    </span>
+                  )}
                 </div>
 
+                {/* Title + description */}
                 <div className="pt-3">
                   <h3 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] text-foreground">
                     {service.title}
                   </h3>
-
                   <p className="mt-3 text-[15px] leading-[24px] text-muted-foreground">{service.description}</p>
                 </div>
 
-                <ul className="mt-6 space-y-3">
-                  {service.bullets.map((bullet) => (
-                    <li key={bullet} className="flex items-start gap-3">
-                      <Check className="mt-[3px] h-4 w-4 shrink-0" style={{ color: "hsl(var(--primary))" }} />
-                      <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
-                    </li>
-                  ))}
-                </ul>
+                {/* Inner panel — bullets */}
+                <div
+                  className="mt-6 rounded-[16px] p-4"
+                  style={{
+                    background: service.recommended ? "var(--wiz-surface)" : "var(--wiz-surface-2)",
+                    border: "1px solid var(--wiz-divider)",
+                  }}
+                >
+                  <ul className="space-y-3">
+                    {service.bullets.map((bullet) => (
+                      <li key={bullet} className="flex items-start gap-3">
+                        <Check className="mt-[3px] h-4 w-4 shrink-0" style={{ color: "hsl(var(--primary))" }} />
+                        <span className="text-[14px] leading-[21px] text-foreground">{bullet}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
+                {/* CTA */}
                 <div className="mt-auto pt-7">
                   <Button
                     onClick={scrollToForm}
@@ -157,22 +185,24 @@ const Services = () => {
           ))}
         </div>
 
+        {/* Custom AI Tools — wide card */}
         <div className="mt-6 lg:mt-8">
           <div
             className="group relative overflow-hidden rounded-[24px]"
             style={{
               background: "var(--wiz-surface)",
-              border: "1px solid var(--wiz-divider)",
+              border: "1px solid rgba(0,122,255,0.16)",
               boxShadow: "var(--wiz-shadow)",
-              transition: "border-color 300ms ease, background-color 300ms ease",
+              transition: "border-color 300ms ease",
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = "rgba(0,122,255,0.22)";
+              e.currentTarget.style.borderColor = "rgba(0,122,255,0.28)";
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = "var(--wiz-divider)";
+              e.currentTarget.style.borderColor = "rgba(0,122,255,0.16)";
             }}
           >
+            {/* Top highlight line */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-6 top-0 h-px"
@@ -182,25 +212,34 @@ const Services = () => {
             />
 
             <div className="relative z-10 grid grid-cols-1 gap-8 p-6 sm:p-7 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] md:items-start md:p-8">
+              {/* Left — title + description */}
               <div>
                 <h3 className="text-[22px] leading-[30px] font-semibold tracking-[-0.01em] text-foreground">
                   {customAiTools.title}
                 </h3>
-
                 <p className="mt-3 max-w-2xl text-[15px] leading-[24px] text-muted-foreground">
                   {customAiTools.description}
                 </p>
               </div>
 
+              {/* Right — inner panel bullets + CTA */}
               <div className="flex h-full flex-col">
-                <ul className="space-y-3">
-                  {customAiTools.bullets.map((bullet) => (
-                    <li key={bullet} className="flex items-start gap-3">
-                      <Check className="mt-[3px] h-4 w-4 shrink-0" style={{ color: "hsl(var(--primary))" }} />
-                      <span className="text-[15px] leading-[22px] text-foreground">{bullet}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div
+                  className="rounded-[16px] p-4"
+                  style={{
+                    background: "var(--wiz-surface-2)",
+                    border: "1px solid var(--wiz-divider)",
+                  }}
+                >
+                  <ul className="space-y-3">
+                    {customAiTools.bullets.map((bullet) => (
+                      <li key={bullet} className="flex items-start gap-3">
+                        <Check className="mt-[3px] h-4 w-4 shrink-0" style={{ color: "hsl(var(--primary))" }} />
+                        <span className="text-[14px] leading-[21px] text-foreground">{bullet}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
                 <div className="pt-7 md:mt-auto">
                   <Button
