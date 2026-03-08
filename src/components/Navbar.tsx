@@ -199,8 +199,8 @@ const Navbar = () => {
                   ))}
 
                   <div className="mt-4 w-full flex justify-center">
-                    <a
-                      href={AI_STUDIO_URL}
+                    <button
+                      onClick={() => scrollToSection(CTA_SECTION)}
                       className="
                         inline-flex items-center justify-center
                         h-10 px-4
@@ -212,10 +212,9 @@ const Navbar = () => {
                         transition-opacity
                         whitespace-nowrap
                       "
-                      onClick={() => setMenuOpen(false)}
                     >
                       AI Studio
-                    </a>
+                    </button>
                   </div>
                 </div>
               </div>
