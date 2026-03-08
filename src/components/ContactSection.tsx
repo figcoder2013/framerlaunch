@@ -134,6 +134,7 @@ const ContactSection = () => {
               })}
             </div>
           </div>
+          <div className="space-y-2">
             <Textarea
               value={formData.message}
               onChange={(e) => setFormData({ ...formData, message: e.target.value })}
