@@ -126,34 +126,37 @@ const ContactSection = () => {
   return (
     <section id="contact" className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto px-4 max-w-[1100px]">
-        <div className="grid grid-cols-1 lg:grid-cols-[45fr_55fr] gap-12 lg:gap-16 items-center">
-          {/* Left — Info block */}
-          <div className="flex flex-col gap-8">
-            <div>
-              <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">Contact</h2>
-              <div aria-hidden="true" className="h-5" />
-              <p className="text-[16px] md:text-[17px] leading-[28px]" style={{ color: "var(--wiz-muted)" }}>
-                You've seen what's possible. If you're ready to move forward, or simply want to talk through your
-                project first, this is the right place to start.
-              </p>
-            </div>
+        {/* Header — top of section */}
+        <div className="text-center mb-14 md:mb-16">
+          <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">Contact</h2>
+          <div aria-hidden="true" className="h-4 md:h-5" />
+          <p
+            className="text-[16px] md:text-[17px] leading-[28px] max-w-xl mx-auto"
+            style={{ color: "var(--wiz-muted)" }}
+          >
+            You've seen what's possible. If you're ready to move forward, or simply want to talk through your project
+            first, this is the right place to start.
+          </p>
+        </div>
 
-            <ul className="flex flex-col gap-4">
-              {infoPoints.map((point, i) => (
-                <li key={i} className="flex items-start gap-3">
-                  <span
-                    className="text-[15px] leading-[24px] mt-[1px] flex-shrink-0"
-                    style={{ color: "hsl(var(--primary))" }}
-                  >
-                    ✦
-                  </span>
-                  <span className="text-[15px] leading-[24px]" style={{ color: "var(--wiz-muted)" }}>
-                    {point}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+        {/* Two column layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-[30fr_70fr] gap-10 lg:gap-14 items-start">
+          {/* Left — info points, aligned to top */}
+          <ul className="flex flex-col gap-4 pt-2">
+            {infoPoints.map((point, i) => (
+              <li key={i} className="flex items-start gap-3">
+                <span
+                  className="text-[15px] leading-[24px] mt-[1px] flex-shrink-0"
+                  style={{ color: "hsl(var(--primary))" }}
+                >
+                  ✦
+                </span>
+                <span className="text-[15px] leading-[24px]" style={{ color: "var(--wiz-muted)" }}>
+                  {point}
+                </span>
+              </li>
+            ))}
+          </ul>
 
           {/* Right — Form card */}
           <form
@@ -192,7 +195,9 @@ const ContactSection = () => {
                 <div className="text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-muted)" }}>
                   What are you interested in?
                 </div>
-                <div className="flex flex-wrap gap-2">
+
+                {/* Desktop: single row flex | Tablet+Mobile: 2x2 grid */}
+                <div className="hidden lg:flex flex-row gap-2">
                   {SERVICE_OPTIONS.map((service) => {
                     const isSelected = services.includes(service);
                     return (
@@ -201,7 +206,36 @@ const ContactSection = () => {
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => toggleService(service)}
-                        className="h-9 px-4 rounded-full text-[14px] font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                        className="flex-1 h-9 rounded-full text-[14px] font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                        style={{
+                          background: isSelected ? "var(--wiz-selected-tint)" : "var(--wiz-surface)",
+                          border: isSelected ? "1px solid #007AFF" : "1px solid var(--wiz-divider)",
+                          color: "var(--wiz-text)",
+                        }}
+                        onMouseEnter={(e) => {
+                          if (!isSelected) e.currentTarget.style.background = "var(--wiz-hover)";
+                        }}
+                        onMouseLeave={(e) => {
+                          if (!isSelected) e.currentTarget.style.background = "var(--wiz-surface)";
+                        }}
+                      >
+                        {service}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Tablet + Mobile: 2x2 grid, full width pills */}
+                <div className="grid grid-cols-2 gap-2 lg:hidden">
+                  {SERVICE_OPTIONS.map((service) => {
+                    const isSelected = services.includes(service);
+                    return (
+                      <button
+                        key={service}
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => toggleService(service)}
+                        className="w-full h-9 rounded-full text-[14px] font-medium text-center transition-colors disabled:opacity-50 disabled:pointer-events-none"
                         style={{
                           background: isSelected ? "var(--wiz-selected-tint)" : "var(--wiz-surface)",
                           border: isSelected ? "1px solid #007AFF" : "1px solid var(--wiz-divider)",
