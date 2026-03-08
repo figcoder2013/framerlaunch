@@ -166,8 +166,8 @@ const Services = () => {
                   </ul>
                 </div>
 
-                {/* CTA */}
-                <div className="mt-auto pt-7">
+                {/* CTA — centered, natural width */}
+                <div className="mt-auto pt-7 flex justify-center">
                   <Button
                     onClick={scrollToForm}
                     className="h-11 rounded-full px-5 text-[15px] font-medium"
