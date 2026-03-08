@@ -170,7 +170,7 @@ const MultiStepForm = () => {
           boxShadow: "var(--wiz-shadow)",
         }}
       >
-        <div className="flex flex-col h-[clamp(520px,70svh,700px)] md:h-[clamp(520px,72svh,740px)]">
+        <div className="flex flex-col min-h-[520px] md:h-[clamp(520px,72svh,740px)]">
           {/* Header */}
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
             <div className="px-5 md:px-10 pt-5 md:pt-8">
@@ -206,7 +206,7 @@ const MultiStepForm = () => {
 
           {/* Body */}
           <div
-            className="flex-1 overflow-y-auto px-5 md:px-10 py-5 md:py-8 wiz-scroll"
+            className="flex-1 px-5 md:px-10 py-5 md:py-8 md:overflow-y-auto wiz-scroll"
             style={{ background: "var(--wiz-surface-2)" }}
           >
             {step === 1 && (
