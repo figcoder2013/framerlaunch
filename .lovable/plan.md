@@ -1,34 +1,26 @@
 
 
-# Diagnosis & Resolution: Stale Content on www.figcoder.com
+## Add Optional Multi-Select Service Tabs to Contact Form
 
-## Root Cause
+### Single file: `src/components/ContactSection.tsx`
 
-The site serves a cached/stale asset bundle from the CDN edge. Your DNS, domain binding, code, and edge functions are all correct. The CDN has not yet invalidated its cache for the new domain.
+**State additions:**
+- `services: string[]` state (default `[]`)
+- `toggleService` handler that adds/removes from array
 
-## Recommended Action: Republish Only
+**UI block** — inserted between Email field (line 96) and Message field (line 98):
+- Label: `"Interested in (optional)"` — `text-xs text-muted-foreground` to keep it subtle
+- 4 buttons in `flex flex-wrap gap-2`: "New Website", "UI/UX Design", "Website & Design", "AI Custom Tools"
+- Sizing: `px-3 py-1.5 text-xs font-medium rounded-md` — compact, smaller than form inputs
+- Unselected: `border border-primary text-primary bg-transparent hover:bg-primary/5` — calm outlined blue
+- Selected: `border border-primary bg-primary text-primary-foreground` — filled blue
+- All buttons `type="button"`, disabled when `isSubmitting`
 
-Click **Publish** in the Lovable editor (top-right). That is the only action needed.
+**Submit logic:**
+- If `services.length > 0`, send message as: `[Interested in: X, Y]\n\n{original message}`
+- If no services selected, send message unchanged
 
-## Why Republish Is Safe
+**Reset:** `setServices([])` on both successful submit paths (lines 42 and 51)
 
-- Republish rebuilds and redeploys the **exact current codebase** — no code is modified.
-- It does not touch edge functions, secrets, environment variables, or database state.
-- It does not alter domain settings, DNS, or SSL certificates.
-- It does not change email verification flow, Resend configuration, or sender addresses.
-- It does not change routing logic, branding, or hardcoded domain references.
-- It triggers a CDN cache invalidation, which forces edge servers to fetch the fresh build.
-- All existing data, RLS policies, and auth flows remain untouched.
-
-## If Republish Does Not Resolve It
-
-1. Hard-refresh your browser (`Ctrl+Shift+R` / `Cmd+Shift+R`) or open in Incognito.
-2. If still stale, contact Lovable support and request a manual CDN cache purge for `figcoder.com` and `www.figcoder.com`.
-
-## Out of Scope (intentionally deferred)
-
-- Updating hardcoded `framerlaunch.com` references
-- Updating secrets/environment variables
-- Removing old domain from project settings
-- Any code, edge function, or configuration changes
+**Not touched:** MultiStepForm, backend, database, edge functions, all other components.
 
