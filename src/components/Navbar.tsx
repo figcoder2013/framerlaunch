@@ -9,7 +9,7 @@ const navLinks = [
 ];
 
 const THEME_STORAGE_KEY = "fl_theme";
-const AI_STUDIO_URL = "/ai-studio";
+const CTA_SECTION = "#custom-tools";
 
 const Navbar = () => {
   const [theme, setTheme] = useState<"light" | "dark">(() => {
@@ -129,8 +129,8 @@ const Navbar = () => {
             </button>
 
             {/* Desktop CTA */}
-            <a
-              href={AI_STUDIO_URL}
+            <button
+              onClick={() => scrollToSection(CTA_SECTION)}
               className="
                 hidden lg:inline-flex items-center justify-center
                 h-10 px-4
@@ -144,7 +144,7 @@ const Navbar = () => {
               "
             >
               AI Studio
-            </a>
+            </button>
 
             {/* Hamburger (tablet + mobile) */}
             <button
@@ -199,8 +199,8 @@ const Navbar = () => {
                   ))}
 
                   <div className="mt-4 w-full flex justify-center">
-                    <a
-                      href={AI_STUDIO_URL}
+                    <button
+                      onClick={() => scrollToSection(CTA_SECTION)}
                       className="
                         inline-flex items-center justify-center
                         h-10 px-4
@@ -212,10 +212,9 @@ const Navbar = () => {
                         transition-opacity
                         whitespace-nowrap
                       "
-                      onClick={() => setMenuOpen(false)}
                     >
                       AI Studio
-                    </a>
+                    </button>
                   </div>
                 </div>
               </div>
