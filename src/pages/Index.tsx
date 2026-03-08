@@ -30,8 +30,8 @@ const Index = () => {
       <CaseStudies />
       <Services />
       <FAQ />
-      <FramerTemplates />
       <ContactSection />
+      <FramerTemplates />
       <Footer />
     </div>
   );
