@@ -6,7 +6,7 @@ import ToolsSection from "@/components/ToolsSection";
 import Services from "@/components/Services";
 import CaseStudies from "@/components/CaseStudies";
 import FAQ from "@/components/FAQ";
-import FramerTemplates from "@/components/FramerTemplates";
+import CustomTools from "@/components/CustomTools";
 import ContactSection from "@/components/ContactSection";
 import Footer from "@/components/Footer";
 
@@ -31,7 +31,7 @@ const Index = () => {
       <Services />
       <FAQ />
       <ContactSection />
-      <FramerTemplates />
+      <CustomTools />
       <Footer />
     </div>
   );

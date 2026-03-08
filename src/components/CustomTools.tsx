@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/button";
 
-const FramerTemplates = () => {
+const CustomTools = () => {
   return (
-    <section id="framer-templates" className="py-20 md:py-32 bg-secondary/20">
+    <section id="custom-tools" className="py-20 md:py-32 bg-secondary/20">
       <div className="container mx-auto px-4 text-center">
         <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
           Explore Framer Templates
@@ -24,4 +24,4 @@ const FramerTemplates = () => {
   );
 };
 
-export default FramerTemplates;
+export default CustomTools;
