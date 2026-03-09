@@ -48,9 +48,7 @@ const CustomTools = () => {
             </div>
 
             {/* H2 */}
-            <h2
-              className="fl-hero-title text-4xl md:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.1]"
-            >
+            <h2 className="fl-hero-title text-4xl md:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.1]">
               AI Custom Tools
             </h2>
 
@@ -63,9 +61,7 @@ const CustomTools = () => {
             </p>
 
             {/* Features */}
-            <div
-              className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
-            >
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
               {features.map((feature, index) => (
                 <div key={feature} className="flex items-center gap-4">
                   <span
