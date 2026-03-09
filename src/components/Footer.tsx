@@ -47,21 +47,15 @@ const Footer = () => {
     element?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const logoFilter = isDark
-    ? "brightness(0) invert(1)"
-    : "brightness(0) opacity(0.82)";
+  const logoFilter = isDark ? "brightness(0) invert(1)" : "brightness(0) opacity(0.82)";
 
   return (
     <footer style={{ background: "var(--wiz-surface)", borderTop: "1px solid var(--wiz-divider)" }}>
-
-      {/* Main footer content */}
       <div className="py-14 md:py-16" style={{ borderBottom: "1px solid var(--wiz-divider)" }}>
         <div className="container mx-auto px-4 max-w-[1100px]">
           <div className="grid md:grid-cols-3 gap-12">
-
-            {/* Left — Logo, description, socials */}
             <div>
-              
+              <a
                 href="#"
                 onClick={(e) => {
                   e.preventDefault();
@@ -81,7 +75,7 @@ const Footer = () => {
               </p>
               <div className="flex gap-3">
                 {socialLinks.map((social) => (
-                  
+                  <a
                     key={social.label}
                     href={social.href}
                     aria-label={social.label}
@@ -106,7 +100,6 @@ const Footer = () => {
               </div>
             </div>
 
-            {/* Center — Navigation */}
             <div className="flex flex-col items-start md:items-center">
               <h4 className="text-[14px] font-semibold mb-4" style={{ color: "var(--wiz-text)" }}>
                 Navigation
@@ -128,7 +121,6 @@ const Footer = () => {
               </ul>
             </div>
 
-            {/* Right — Legal */}
             <div className="flex flex-col items-start">
               <h4 className="text-[14px] font-semibold mb-4" style={{ color: "var(--wiz-text)" }}>
                 Legal
@@ -149,12 +141,10 @@ const Footer = () => {
                 ))}
               </ul>
             </div>
-
           </div>
         </div>
       </div>
 
-      {/* Ready to start + CTA */}
       <div className="py-10 md:py-12">
         <div className="container mx-auto px-4 max-w-[1100px]">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
@@ -171,16 +161,13 @@ const Footer = () => {
             </button>
           </div>
 
-          {/* Copyright — container-width divider */}
           <div className="mt-10 pt-8" style={{ borderTop: "1px solid var(--wiz-divider)" }}>
             <p className="text-[13px] text-center" style={{ color: "var(--wiz-muted)" }}>
               © 2026 FigCoder. All rights reserved.
             </p>
           </div>
-
         </div>
       </div>
-
     </footer>
   );
 };
