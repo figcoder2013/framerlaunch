@@ -67,7 +67,7 @@ const CustomTools = () => {
               ))}
             </div>
 
-            
+            <a
               href={CREATOR_URL}
               className="mt-10 inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-full text-[16px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80"
               style={{ background: "hsl(var(--primary))" }}
