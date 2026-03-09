@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 634 634">
+
+  <defs>
+    <!-- Luminance gradient — same edge→center→edge signature as H1/H2 -->
+    <linearGradient id="blue-luminance" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#0055CC" />
+      <stop offset="45%"  stop-color="#007AFF" />
+      <stop offset="100%" stop-color="#0055CC" />
+    </linearGradient>
+
+    <!-- Soft radial overlay — mimics the center glow from H1 treatment -->
+    <radialGradient id="blue-glow" cx="45%" cy="42%" r="60%">
+      <stop offset="0%"   stop-color="#338FFF" />
+      <stop offset="60%"  stop-color="#007AFF" />
+      <stop offset="100%" stop-color="#004FBF" />
+    </radialGradient>
+  </defs>
+
+  <!-- C shape -->
+  <path
+    fill="url(#blue-glow)"
+    d="M 521,111
+       L 632,0
+       L 179.98,-0.23
+       A 194.03,194.03 0 1,0 244.57,380.67
+       L 357,275
+       L 185.03,274.46
+       A 81.98,81.98 0 0,1 178.08,111.55
+       L 521,111 Z"
+  />
+
+  <!-- Bottom pointer element -->
+  <path
+    fill="url(#blue-glow)"
+    d="M 0,352
+       A 250.91,250.91 0 0,0 111,430
+       L 111,521
+       L 0,632 Z"
+  />
+
+</svg>
