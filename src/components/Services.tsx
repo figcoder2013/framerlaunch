@@ -5,7 +5,7 @@ const primaryServices = [
   {
     title: "New Website",
     description:
-      "For businesses that need a clear, modern website built from the ground up — structured around your message, your goals, and what your visitors should do next.",
+      "For businesses that need a clear, modern website built from the ground up structured around your message, your goals, and what your visitors should do next.",
     bullets: [
       "A new website planned around your business goals",
       "Clear page structure and user flow",
