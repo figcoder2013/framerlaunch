@@ -1,7 +1,6 @@
 import { ArrowRight } from "lucide-react";
 
 const CREATOR_URL = "/creator";
-
 const features = ["AI Tools", "Micro SaaS", "Custom Products"];
 
 const CustomTools = () => {
@@ -34,13 +33,31 @@ const CustomTools = () => {
               `,
             }}
           />
-
           <div className="relative z-10 flex flex-col items-center">
-            <div className="fl-wiz-kicker text-[14px] leading-[20px] font-medium mb-6">
+
+            {/* Kicker — forced dark mode values regardless of theme */}
+            <div
+              className="text-[14px] leading-[20px] font-medium mb-6"
+              style={{
+                backgroundImage: "linear-gradient(90deg, rgba(210,222,240,0.72) 0%, rgba(245,247,251,0.92) 50%, rgba(210,222,240,0.72) 100%)",
+                WebkitBackgroundClip: "text",
+                backgroundClip: "text",
+                color: "transparent",
+              }}
+            >
               ✦ Your idea. Built with AI.
             </div>
 
-            <h2 className="fl-hero-title text-4xl md:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.1]">
+            {/* H2 — forced dark mode values regardless of theme */}
+            <h2
+              className="text-4xl md:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.1]"
+              style={{
+                backgroundImage: "linear-gradient(90deg, rgba(245,247,251,0.64) 0%, rgba(255,255,255,0.995) 50%, rgba(245,247,251,0.64) 100%)",
+                WebkitBackgroundClip: "text",
+                backgroundClip: "text",
+                color: "transparent",
+              }}
+            >
               AI Custom Tools
             </h2>
 
@@ -51,11 +68,12 @@ const CustomTools = () => {
               If you have an idea for an AI tool, a micro SaaS product, or a custom solution built around a specific problem, the gap between concept and a working product is smaller than it looks. The right approach makes the difference.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            {/* Features — flex-nowrap, reduced gap for single row on mobile */}
+            <div className="mt-8 flex flex-nowrap items-center justify-center gap-x-2 md:gap-x-4">
               {features.map((feature, index) => (
-                <div key={feature} className="flex items-center gap-4">
+                <div key={feature} className="flex items-center gap-2 md:gap-4">
                   <span
-                    className="text-[15px] leading-[24px] font-medium"
+                    className="text-[13px] md:text-[15px] leading-[24px] font-medium whitespace-nowrap"
                     style={{ color: "rgba(220,232,248,0.72)" }}
                   >
                     {feature}
@@ -67,7 +85,7 @@ const CustomTools = () => {
               ))}
             </div>
 
-            <a
+            
               href={CREATOR_URL}
               className="mt-10 inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-full text-[16px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80"
               style={{ background: "hsl(var(--primary))" }}
@@ -75,6 +93,7 @@ const CustomTools = () => {
               Meet the creator
               <ArrowRight className="w-4 h-4" />
             </a>
+
           </div>
         </div>
       </div>
