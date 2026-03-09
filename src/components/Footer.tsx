@@ -71,7 +71,8 @@ const Footer = () => {
                 />
               </a>
               <p className="text-[14px] leading-[22px] mb-6" style={{ color: "var(--wiz-muted)" }}>
-                FigCoder helps you turn your idea into a website, a design, or a custom AI product — with clarity from the first step.
+                FigCoder helps you turn your idea into a website, a design, or a custom AI product — with clarity from
+                the first step.
               </p>
               <div className="flex gap-3">
                 {socialLinks.map((social) => (
@@ -111,8 +112,12 @@ const Footer = () => {
                       onClick={() => scrollToSection(link.href)}
                       className="text-[14px] transition-colors"
                       style={{ color: "var(--wiz-muted)" }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--wiz-text)"; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--wiz-muted)"; }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-text)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-muted)";
+                      }}
                     >
                       {link.label}
                     </button>
@@ -132,8 +137,12 @@ const Footer = () => {
                       to={link.href}
                       className="text-[14px] transition-colors"
                       style={{ color: "var(--wiz-muted)" }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--wiz-text)"; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--wiz-muted)"; }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-text)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-muted)";
+                      }}
                     >
                       {link.label}
                     </Link>
@@ -148,7 +157,7 @@ const Footer = () => {
       <div className="py-10 md:py-12">
         <div className="container mx-auto px-4 max-w-[1100px]">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
-            <p className="text-[16px] md:text-[17px] leading-[26px] font-medium" style={{ color: "var(--wiz-text)" }}>
+            <p className="text-[16px] md:text-[24px] leading-[26px] font-medium" style={{ color: "var(--wiz-text)" }}>
               Ready to start?
             </p>
             <button
