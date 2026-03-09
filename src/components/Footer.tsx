@@ -1,16 +1,43 @@
-import { Instagram, Facebook } from "lucide-react";
+import { Instagram, Youtube, Linkedin } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const navLinks = [
   { label: "How it works", href: "#how-it-works" },
-  { label: "Services", href: "#services" },
   { label: "Case Studies", href: "#case-studies" },
+  { label: "Services", href: "#services" },
   { label: "Contact", href: "#contact" },
 ];
 
 const legalLinks = [
   { label: "Privacy Policy", href: "/privacy-policy" },
   { label: "Terms of Use", href: "/terms-of-use" },
+];
+
+const socialLinks = [
+  {
+    label: "YouTube",
+    href: "#",
+    icon: <Youtube className="w-5 h-5" />,
+  },
+  {
+    label: "X",
+    href: "#",
+    icon: (
+      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.746l7.73-8.835L1.254 2.25H8.08l4.259 5.63 5.905-5.63zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+      </svg>
+    ),
+  },
+  {
+    label: "LinkedIn",
+    href: "#",
+    icon: <Linkedin className="w-5 h-5" />,
+  },
+  {
+    label: "Instagram",
+    href: "#",
+    icon: <Instagram className="w-5 h-5" />,
+  },
 ];
 
 const Footer = () => {
@@ -21,83 +48,160 @@ const Footer = () => {
   };
 
   return (
-    <footer className="py-16 border-t border-border">
-      <div className="container mx-auto px-4">
-        <div className="grid md:grid-cols-3 gap-12 mb-12">
-          {/* Left - Logo & Description */}
-          <div>
-            <a href="#" className="text-2xl font-bold text-foreground mb-4 block">
-              FramerLaunch
-            </a>
-            <p className="text-muted-foreground text-sm mb-6">
-              FramerLaunch helps businesses define what their website should be — before building it.
+    <footer
+      style={{
+        background: "var(--wiz-surface)",
+        borderTop: "1px solid var(--wiz-divider)",
+      }}
+    >
+      {/* CTA strip */}
+      <div
+        className="py-10 md:py-12"
+        style={{ borderBottom: "1px solid var(--wiz-divider)" }}
+      >
+        <div className="container mx-auto px-4 max-w-[1100px]">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+            <p
+              className="text-[16px] md:text-[17px] leading-[26px] font-medium"
+              style={{ color: "var(--wiz-text)" }}
+            >
+              Ready to start?
             </p>
-            <div className="flex gap-4">
-              <a
-                href="#"
-                className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
-              >
-                <Instagram className="w-5 h-5" />
-              </a>
-              <a
-                href="#"
-                className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
-              >
-                <Facebook className="w-5 h-5" />
-              </a>
-              <a
-                href="#"
-                className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
-              >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z" />
-                </svg>
-              </a>
-            </div>
-          </div>
-
-          {/* Center - Navigation */}
-          <div className="flex flex-col items-start md:items-center">
-            <h4 className="font-semibold text-foreground mb-4">Navigation</h4>
-            <ul className="space-y-2">
-              {navLinks.map((link) => (
-                <li key={link.href}>
-                  <button
-                    onClick={() => scrollToSection(link.href)}
-                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {link.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Right - Legal */}
-          <div className="flex flex-col items-start md:items-end">
-            <h4 className="font-semibold text-foreground mb-4">Legal</h4>
-            <ul className="space-y-2">
-              {legalLinks.map((link) => (
-                <li key={link.label}>
-                  <Link
-                    to={link.href}
-                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              className="inline-flex items-center justify-center h-[52px] px-8 rounded-full text-[16px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80"
+              style={{ background: "hsl(var(--primary))" }}
+            >
+              Get my plan
+            </button>
           </div>
         </div>
+      </div>
 
-        {/* Disclaimer */}
-        <div className="pt-8 border-t border-border text-center">
-          <p className="text-xs text-muted-foreground mb-2">FramerLaunch is a product developed by FigCoder</p>
-          <p className="text-xs text-muted-foreground">
-            FramerLaunch is an independent platform and is not affiliated with, endorsed by, or officially connected to
-            Framer or its partners
-          </p>
+      {/* Main footer content */}
+      <div className="py-14 md:py-16">
+        <div className="container mx-auto px-4 max-w-[1100px]">
+          <div className="grid md:grid-cols-3 gap-12 mb-12">
+
+            {/* Left — Logo, description, socials */}
+            <div>
+              
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="text-[18px] font-semibold tracking-tight hover:opacity-80 transition-opacity block mb-4"
+                style={{ color: "var(--wiz-text)" }}
+              >
+                FigCoder
+              </a>
+              <p
+                className="text-[14px] leading-[22px] mb-6"
+                style={{ color: "var(--wiz-muted)" }}
+              >
+                FigCoder helps you turn your idea into a website, a design, or a custom AI product — with clarity from the first step.
+              </p>
+              <div className="flex gap-3">
+                {socialLinks.map((social) => (
+                  
+                    key={social.label}
+                    href={social.href}
+                    aria-label={social.label}
+                    className="w-10 h-10 rounded-full flex items-center justify-center transition-colors"
+                    style={{
+                      background: "var(--wiz-surface-2)",
+                      border: "1px solid var(--wiz-divider)",
+                      color: "var(--wiz-muted)",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.color = "var(--wiz-text)";
+                      e.currentTarget.style.borderColor = "rgba(0,122,255,0.28)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.color = "var(--wiz-muted)";
+                      e.currentTarget.style.borderColor = "var(--wiz-divider)";
+                    }}
+                  >
+                    {social.icon}
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            {/* Center — Navigation */}
+            <div className="flex flex-col items-start md:items-center">
+              <h4
+                className="text-[14px] font-semibold mb-4"
+                style={{ color: "var(--wiz-text)" }}
+              >
+                Navigation
+              </h4>
+              <ul className="space-y-3">
+                {navLinks.map((link) => (
+                  <li key={link.href}>
+                    <button
+                      onClick={() => scrollToSection(link.href)}
+                      className="text-[14px] transition-colors"
+                      style={{ color: "var(--wiz-muted)" }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-text)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-muted)";
+                      }}
+                    >
+                      {link.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Right — Legal */}
+            <div className="flex flex-col items-start md:items-end">
+              <h4
+                className="text-[14px] font-semibold mb-4"
+                style={{ color: "var(--wiz-text)" }}
+              >
+                Legal
+              </h4>
+              <ul className="space-y-3">
+                {legalLinks.map((link) => (
+                  <li key={link.label}>
+                    <Link
+                      to={link.href}
+                      className="text-[14px] transition-colors"
+                      style={{ color: "var(--wiz-muted)" }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-text)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-muted)";
+                      }}
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+          </div>
+
+          {/* Copyright */}
+          <div
+            className="pt-8"
+            style={{ borderTop: "1px solid var(--wiz-divider)" }}
+          >
+            <p
+              className="text-[13px] text-center"
+              style={{ color: "var(--wiz-muted)" }}
+            >
+              © 2026 FigCoder. All rights reserved.
+            </p>
+          </div>
         </div>
       </div>
     </footer>
