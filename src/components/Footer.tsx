@@ -157,7 +157,7 @@ const Footer = () => {
       <div className="py-10 md:py-12">
         <div className="container mx-auto px-4 max-w-[1100px]">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
-            <p className="text-[16px] md:text-[24px] leading-[26px] font-medium" style={{ color: "var(--wiz-text)" }}>
+            <p className="text-[20px] md:text-[24px] leading-[32px] font-medium" style={{ color: "var(--wiz-text)" }}>
               Ready to start?
             </p>
             <button
