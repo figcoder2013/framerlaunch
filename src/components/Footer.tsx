@@ -14,11 +14,7 @@ const legalLinks = [
 ];
 
 const socialLinks = [
-  {
-    label: "YouTube",
-    href: "#",
-    icon: <Youtube className="w-5 h-5" />,
-  },
+  { label: "YouTube", href: "#", icon: <Youtube className="w-5 h-5" /> },
   {
     label: "X",
     href: "#",
@@ -28,16 +24,8 @@ const socialLinks = [
       </svg>
     ),
   },
-  {
-    label: "LinkedIn",
-    href: "#",
-    icon: <Linkedin className="w-5 h-5" />,
-  },
-  {
-    label: "Instagram",
-    href: "#",
-    icon: <Instagram className="w-5 h-5" />,
-  },
+  { label: "LinkedIn", href: "#", icon: <Linkedin className="w-5 h-5" /> },
+  { label: "Instagram", href: "#", icon: <Instagram className="w-5 h-5" /> },
 ];
 
 const Footer = () => {
@@ -48,23 +36,11 @@ const Footer = () => {
   };
 
   return (
-    <footer
-      style={{
-        background: "var(--wiz-surface)",
-        borderTop: "1px solid var(--wiz-divider)",
-      }}
-    >
-      {/* CTA strip */}
-      <div
-        className="py-10 md:py-12"
-        style={{ borderBottom: "1px solid var(--wiz-divider)" }}
-      >
+    <footer style={{ background: "var(--wiz-surface)", borderTop: "1px solid var(--wiz-divider)" }}>
+      <div className="py-10 md:py-12" style={{ borderBottom: "1px solid var(--wiz-divider)" }}>
         <div className="container mx-auto px-4 max-w-[1100px]">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
-            <p
-              className="text-[16px] md:text-[17px] leading-[26px] font-medium"
-              style={{ color: "var(--wiz-text)" }}
-            >
+            <p className="text-[16px] md:text-[17px] leading-[26px] font-medium" style={{ color: "var(--wiz-text)" }}>
               Ready to start?
             </p>
             <button
@@ -79,14 +55,11 @@ const Footer = () => {
         </div>
       </div>
 
-      {/* Main footer content */}
       <div className="py-14 md:py-16">
         <div className="container mx-auto px-4 max-w-[1100px]">
           <div className="grid md:grid-cols-3 gap-12 mb-12">
-
-            {/* Left — Logo, description, socials */}
             <div>
-              
+              <a
                 href="#"
                 onClick={(e) => {
                   e.preventDefault();
@@ -97,15 +70,12 @@ const Footer = () => {
               >
                 FigCoder
               </a>
-              <p
-                className="text-[14px] leading-[22px] mb-6"
-                style={{ color: "var(--wiz-muted)" }}
-              >
+              <p className="text-[14px] leading-[22px] mb-6" style={{ color: "var(--wiz-muted)" }}>
                 FigCoder helps you turn your idea into a website, a design, or a custom AI product — with clarity from the first step.
               </p>
               <div className="flex gap-3">
                 {socialLinks.map((social) => (
-                  
+                  <a
                     key={social.label}
                     href={social.href}
                     aria-label={social.label}
@@ -130,14 +100,8 @@ const Footer = () => {
               </div>
             </div>
 
-            {/* Center — Navigation */}
             <div className="flex flex-col items-start md:items-center">
-              <h4
-                className="text-[14px] font-semibold mb-4"
-                style={{ color: "var(--wiz-text)" }}
-              >
-                Navigation
-              </h4>
+              <h4 className="text-[14px] font-semibold mb-4" style={{ color: "var(--wiz-text)" }}>Navigation</h4>
               <ul className="space-y-3">
                 {navLinks.map((link) => (
                   <li key={link.href}>
@@ -145,12 +109,8 @@ const Footer = () => {
                       onClick={() => scrollToSection(link.href)}
                       className="text-[14px] transition-colors"
                       style={{ color: "var(--wiz-muted)" }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.color = "var(--wiz-text)";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.color = "var(--wiz-muted)";
-                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--wiz-text)"; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--wiz-muted)"; }}
                     >
                       {link.label}
                     </button>
@@ -159,14 +119,8 @@ const Footer = () => {
               </ul>
             </div>
 
-            {/* Right — Legal */}
-            <div className="flex flex-col items-start md:items-end">
-              <h4
-                className="text-[14px] font-semibold mb-4"
-                style={{ color: "var(--wiz-text)" }}
-              >
-                Legal
-              </h4>
+            <div className="flex flex-col items-start">
+              <h4 className="text-[14px] font-semibold mb-4" style={{ color: "var(--wiz-text)" }}>Legal</h4>
               <ul className="space-y-3">
                 {legalLinks.map((link) => (
                   <li key={link.label}>
@@ -174,12 +128,8 @@ const Footer = () => {
                       to={link.href}
                       className="text-[14px] transition-colors"
                       style={{ color: "var(--wiz-muted)" }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.color = "var(--wiz-text)";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.color = "var(--wiz-muted)";
-                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--wiz-text)"; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--wiz-muted)"; }}
                     >
                       {link.label}
                     </Link>
@@ -187,18 +137,10 @@ const Footer = () => {
                 ))}
               </ul>
             </div>
-
           </div>
 
-          {/* Copyright */}
-          <div
-            className="pt-8"
-            style={{ borderTop: "1px solid var(--wiz-divider)" }}
-          >
-            <p
-              className="text-[13px] text-center"
-              style={{ color: "var(--wiz-muted)" }}
-            >
+          <div className="pt-8" style={{ borderTop: "1px solid var(--wiz-divider)" }}>
+            <p className="text-[13px] text-center" style={{ color: "var(--wiz-muted)" }}>
               © 2026 FigCoder. All rights reserved.
             </p>
           </div>
