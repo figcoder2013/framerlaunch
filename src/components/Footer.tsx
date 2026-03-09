@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Instagram, Youtube, Linkedin } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -29,53 +30,58 @@ const socialLinks = [
 ];
 
 const Footer = () => {
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () => setIsDark(root.getAttribute("data-theme") === "dark");
+    read();
+    const obs = new MutationObserver(read);
+    obs.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => obs.disconnect();
+  }, []);
+
   const scrollToSection = (href: string) => {
     if (href === "#") return;
     const element = document.querySelector(href);
     element?.scrollIntoView({ behavior: "smooth" });
   };
 
+  const logoFilter = isDark
+    ? "brightness(0) invert(1)"
+    : "brightness(0) opacity(0.82)";
+
   return (
     <footer style={{ background: "var(--wiz-surface)", borderTop: "1px solid var(--wiz-divider)" }}>
-      <div className="py-10 md:py-12" style={{ borderBottom: "1px solid var(--wiz-divider)" }}>
-        <div className="container mx-auto px-4 max-w-[1100px]">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
-            <p className="text-[16px] md:text-[17px] leading-[26px] font-medium" style={{ color: "var(--wiz-text)" }}>
-              Ready to start?
-            </p>
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="inline-flex items-center justify-center h-[52px] px-8 rounded-full text-[16px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80"
-              style={{ background: "hsl(var(--primary))" }}
-            >
-              Get my plan
-            </button>
-          </div>
-        </div>
-      </div>
 
-      <div className="py-14 md:py-16">
+      {/* Main footer content */}
+      <div className="py-14 md:py-16" style={{ borderBottom: "1px solid var(--wiz-divider)" }}>
         <div className="container mx-auto px-4 max-w-[1100px]">
-          <div className="grid md:grid-cols-3 gap-12 mb-12">
+          <div className="grid md:grid-cols-3 gap-12">
+
+            {/* Left — Logo, description, socials */}
             <div>
-              <a
+              
                 href="#"
                 onClick={(e) => {
                   e.preventDefault();
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="text-[18px] font-semibold tracking-tight hover:opacity-80 transition-opacity block mb-4"
-                style={{ color: "var(--wiz-text)" }}
+                className="hover:opacity-70 transition-opacity block mb-4"
               >
-                FigCoder
+                <img
+                  src="/logo.svg"
+                  alt="FigCoder"
+                  className="h-7 w-auto"
+                  style={{ filter: logoFilter, transition: "filter 200ms ease" }}
+                />
               </a>
               <p className="text-[14px] leading-[22px] mb-6" style={{ color: "var(--wiz-muted)" }}>
                 FigCoder helps you turn your idea into a website, a design, or a custom AI product — with clarity from the first step.
               </p>
               <div className="flex gap-3">
                 {socialLinks.map((social) => (
-                  <a
+                  
                     key={social.label}
                     href={social.href}
                     aria-label={social.label}
@@ -100,8 +106,11 @@ const Footer = () => {
               </div>
             </div>
 
+            {/* Center — Navigation */}
             <div className="flex flex-col items-start md:items-center">
-              <h4 className="text-[14px] font-semibold mb-4" style={{ color: "var(--wiz-text)" }}>Navigation</h4>
+              <h4 className="text-[14px] font-semibold mb-4" style={{ color: "var(--wiz-text)" }}>
+                Navigation
+              </h4>
               <ul className="space-y-3">
                 {navLinks.map((link) => (
                   <li key={link.href}>
@@ -119,8 +128,11 @@ const Footer = () => {
               </ul>
             </div>
 
+            {/* Right — Legal */}
             <div className="flex flex-col items-start">
-              <h4 className="text-[14px] font-semibold mb-4" style={{ color: "var(--wiz-text)" }}>Legal</h4>
+              <h4 className="text-[14px] font-semibold mb-4" style={{ color: "var(--wiz-text)" }}>
+                Legal
+              </h4>
               <ul className="space-y-3">
                 {legalLinks.map((link) => (
                   <li key={link.label}>
@@ -137,15 +149,38 @@ const Footer = () => {
                 ))}
               </ul>
             </div>
+
+          </div>
+        </div>
+      </div>
+
+      {/* Ready to start + CTA */}
+      <div className="py-10 md:py-12">
+        <div className="container mx-auto px-4 max-w-[1100px]">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+            <p className="text-[16px] md:text-[17px] leading-[26px] font-medium" style={{ color: "var(--wiz-text)" }}>
+              Ready to start?
+            </p>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              className="inline-flex items-center justify-center h-[52px] px-8 rounded-full text-[16px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80"
+              style={{ background: "hsl(var(--primary))" }}
+            >
+              Get my plan
+            </button>
           </div>
 
-          <div className="pt-8" style={{ borderTop: "1px solid var(--wiz-divider)" }}>
+          {/* Copyright — container-width divider */}
+          <div className="mt-10 pt-8" style={{ borderTop: "1px solid var(--wiz-divider)" }}>
             <p className="text-[13px] text-center" style={{ color: "var(--wiz-muted)" }}>
               © 2026 FigCoder. All rights reserved.
             </p>
           </div>
+
         </div>
       </div>
+
     </footer>
   );
 };
