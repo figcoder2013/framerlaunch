@@ -20,7 +20,7 @@ const primaryServices = [
   {
     title: "UI/UX Design",
     description:
-      "For teams that need a stronger interface before development begins — clearer structure, better hierarchy, and a more deliberate user experience.",
+      "For teams that need a stronger interface before development begins clearer structure, better hierarchy, and a more deliberate user experience.",
     bullets: [
       "Interface structure designed with clarity first",
       "Stronger layout, spacing, and visual hierarchy",
