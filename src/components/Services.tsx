@@ -50,7 +50,7 @@ const primaryServices = [
 ];
 
 const customAiTools = {
-  title: "Custom AI Tools",
+  title: "AI Custom Tools",
   description:
     "For businesses with a specific product idea or workflow problem that needs a custom app, AI tool, or SaaS-style solution — built and launched on Lovable.",
   bullets: [
