@@ -58,11 +58,14 @@ const Analysis = () => {
   const logoFilter = isDark ? "brightness(0) invert(1)" : "brightness(0) opacity(0.82)";
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col" style={{ background: "var(--wiz-surface)" }}>
+    <div className="flex flex-col overflow-hidden" style={{ height: "100dvh", background: "var(--wiz-surface)" }}>
       {/* Minimal Navbar */}
       <nav
-        className="flex-shrink-0 flex items-center justify-center h-16 md:h-20"
-        style={{ borderBottom: "1px solid var(--wiz-divider)" }}
+        className="flex-shrink-0 flex items-center justify-center h-16"
+        style={{
+          background: "var(--wiz-surface)",
+          borderBottom: "1px solid var(--wiz-divider)",
+        }}
       >
         <img
           src="/logo.svg"
