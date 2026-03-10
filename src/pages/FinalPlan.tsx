@@ -30,6 +30,9 @@ const FinalPlan = () => {
   const [hasReplied, setHasReplied] = useState(false);
 
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
+  const [builderTools, setBuilderTools] = useState<string[]>([]);
+  const BUILDER_OPTIONS = ["Figma", "Framer", "Bolt.new", "Lovable.dev"];
+  const toggleBuilder = (b: string) => setBuilderTools(prev => prev.includes(b) ? prev.filter(x => x !== b) : [...prev, b]);
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [isSubmittingContact, setIsSubmittingContact] = useState(false);
   const [isSubmittingRefinement, setIsSubmittingRefinement] = useState(false);
