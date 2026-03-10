@@ -655,7 +655,7 @@ const PlanPreview = () => {
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder="Enter your email"
-                disabled={submissionState === "loading"}
+                disabled={submissionState !== "idle"}
                 className="flex-1 bg-transparent border-none outline-none min-w-0 text-[15px]"
                 style={{
                   color: "var(--wiz-text)",
