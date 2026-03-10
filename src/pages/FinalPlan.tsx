@@ -311,9 +311,13 @@ const FinalPlan = () => {
     setIsSubmittingContact(true);
 
     try {
+      const finalMessage = builderTools.length > 0
+        ? `[Preferred builder: ${builderTools.join(", ")}]\n\n${formData.message}`
+        : formData.message;
       const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
         body: {
           ...formData,
+          message: finalMessage,
           lead_id: leadId || undefined,
         },
       });
