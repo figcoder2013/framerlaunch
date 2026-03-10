@@ -30,6 +30,9 @@ const FinalPlan = () => {
   const [hasReplied, setHasReplied] = useState(false);
 
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
+  const [builderTools, setBuilderTools] = useState<string[]>([]);
+  const BUILDER_OPTIONS = ["Figma", "Framer", "Bolt.new", "Lovable.dev"];
+  const toggleBuilder = (b: string) => setBuilderTools(prev => prev.includes(b) ? prev.filter(x => x !== b) : [...prev, b]);
   const [formSubmitted, setFormSubmitted] = useState(false);
   const [isSubmittingContact, setIsSubmittingContact] = useState(false);
   const [isSubmittingRefinement, setIsSubmittingRefinement] = useState(false);
@@ -308,9 +311,13 @@ const FinalPlan = () => {
     setIsSubmittingContact(true);
 
     try {
+      const finalMessage = builderTools.length > 0
+        ? `[Preferred builder: ${builderTools.join(", ")}]\n\n${formData.message}`
+        : formData.message;
       const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
         body: {
           ...formData,
+          message: finalMessage,
           lead_id: leadId || undefined,
         },
       });
@@ -611,6 +618,29 @@ const FinalPlan = () => {
                   disabled={isSubmittingContact}
                   className="bg-white border-form-border text-form-foreground placeholder:text-form-muted"
                 />
+                <div className="space-y-2">
+                  <label className="text-sm text-form-muted">Preferred builder tool (optional)</label>
+                  <div className="flex flex-wrap gap-2">
+                    {BUILDER_OPTIONS.map((opt) => {
+                      const selected = builderTools.includes(opt);
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={isSubmittingContact}
+                          onClick={() => toggleBuilder(opt)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                            selected
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-form-border bg-white text-form-muted hover:border-primary/50"
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <Textarea
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}

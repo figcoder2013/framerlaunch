@@ -1,29 +1,34 @@
 
 
-## Add Builder Tool Multi-Select to FinalPlan Contact Form
+# Diagnosis & Resolution: Stale Content on www.figcoder.com
 
-**What:** Add an optional multi-select pill field (Figma, Framer, Bolt.new, Lovable.dev) between the Email input and Message textarea in the FinalPlan.tsx contact form, following the same pattern as ContactSection.tsx.
+## Root Cause
 
-**File:** `src/pages/FinalPlan.tsx`
+The site serves a cached/stale asset bundle from the CDN edge. Your DNS, domain binding, code, and edge functions are all correct. The CDN has not yet invalidated its cache for the new domain.
 
-### Changes
+## Recommended Action: Republish Only
 
-1. **New state** (next to existing `formData` state, ~line 38):
-   - Add `const [builderTools, setBuilderTools] = useState<string[]>([]);`
-   - Add `const BUILDER_OPTIONS = ["Figma", "Framer", "Bolt.new", "Lovable.dev"];`
-   - Add toggle helper: `const toggleBuilder = (b: string) => setBuilderTools(prev => prev.includes(b) ? prev.filter(x => x !== b) : [...prev, b]);`
+Click **Publish** in the Lovable editor (top-right). That is the only action needed.
 
-2. **Update message in handleFormSubmit** (~line 311-316):
-   - Change the `body` to prepend builder selections to the message, same pattern as ContactSection:
-   ```ts
-   message: builderTools.length > 0
-     ? `[Preferred builder: ${builderTools.join(", ")}]\n\n${formData.message}`
-     : formData.message,
-   ```
-   - Everything else in handleFormSubmit stays identical.
+## Why Republish Is Safe
 
-3. **Add pill UI between Email and Message** (~after line 613, before line 614):
-   - Add a `<div className="space-y-2">` block with label "Preferred builder tool (optional)" and four pill buttons in a flex-wrap row, styled consistently with the existing form (white bg, `border-form-border`, primary border when selected, primary/10 background when selected).
+- Republish rebuilds and redeploys the **exact current codebase** — no code is modified.
+- It does not touch edge functions, secrets, environment variables, or database state.
+- It does not alter domain settings, DNS, or SSL certificates.
+- It does not change email verification flow, Resend configuration, or sender addresses.
+- It does not change routing logic, branding, or hardcoded domain references.
+- It triggers a CDN cache invalidation, which forces edge servers to fetch the fresh build.
+- All existing data, RLS policies, and auth flows remain untouched.
 
-4. **No other changes** — no new imports needed (already has everything), no routing/API/styling changes elsewhere.
+## If Republish Does Not Resolve It
+
+1. Hard-refresh your browser (`Ctrl+Shift+R` / `Cmd+Shift+R`) or open in Incognito.
+2. If still stale, contact Lovable support and request a manual CDN cache purge for `figcoder.com` and `www.figcoder.com`.
+
+## Out of Scope (intentionally deferred)
+
+- Updating hardcoded `framerlaunch.com` references
+- Updating secrets/environment variables
+- Removing old domain from project settings
+- Any code, edge function, or configuration changes
 
