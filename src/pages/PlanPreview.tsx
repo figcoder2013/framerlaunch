@@ -586,27 +586,10 @@ const PlanPreview = () => {
           </div>
         )}
 
-        {/* Unlock list */}
-        <p className="text-[13px] font-medium mb-[10px]" style={{ color: "var(--wiz-muted)" }}>
-          Unlock the full plan to see:
-        </p>
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-[5px] mb-[14px]">
-          {[
-            "Full page-by-page structure",
-            "Conversion-focused copy examples",
-            "CTA and booking optimization",
-            "Common mistakes to avoid",
-          ].map((item) => (
-            <li
-              key={item}
-              className="flex items-center gap-[7px]"
-              style={{ fontSize: "13px", color: "var(--wiz-muted)", lineHeight: 1.4 }}
-            >
-              <Check className="w-[14px] h-[14px] flex-shrink-0" style={{ color: "hsl(var(--primary))" }} />
-              {item}
-            </li>
-          ))}
-        </ul>
+        {/* Kicker — above shared container */}
+        <div className="fl-wiz-kicker text-[12px] font-medium leading-[1.5]" style={{ marginBottom: "10px" }}>
+          ✦ Your AI-generated plan is ready — enter your email to unlock the full version
+        </div>
 
         {/* Shared container — loading state */}
         {submissionState === "loading" ? (
@@ -637,11 +620,6 @@ const PlanPreview = () => {
             onFocus={() => setContainerFocused(true)}
             onBlur={() => setContainerFocused(false)}
           >
-            {/* Kicker */}
-            <div className="fl-wiz-kicker px-4 pt-[13px] text-[12px] font-medium leading-[1.5]">
-              ✦ Your AI-generated plan is ready — enter your email to unlock the full version
-            </div>
-            {/* Input + Send button */}
             <div className="flex items-center gap-2 px-4 pt-[10px] pb-[10px]">
               <input
                 type="email"
@@ -667,7 +645,7 @@ const PlanPreview = () => {
                 type="button"
                 onClick={handleSubmit}
                 disabled={!isInputActive}
-                className="flex-shrink-0 w-9 h-9 rounded-[10px] flex items-center justify-center transition-opacity"
+                className="flex-shrink-0 w-9 h-9 rounded-[10px] flex items-center justify-center"
                 style={{
                   background: "hsl(var(--primary))",
                   color: "#fff",
@@ -802,8 +780,8 @@ const PlanPreview = () => {
           )}
         </div>
 
-        {/* Gradient overlay */}
-        <div className="absolute inset-x-0 bottom-0 pointer-events-none" style={{ height: "54%", ...gradientStyle }} />
+        {/* Gradient overlay — subtle fade */}
+        <div className="absolute inset-x-0 bottom-0 pointer-events-none" style={{ height: "20%", ...gradientStyle }} />
       </div>
 
       {/* Email gate */}
