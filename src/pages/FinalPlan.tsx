@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowUp, Check, Loader2 } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -34,6 +34,7 @@ const FinalPlan = () => {
   const [userMessage, setUserMessage] = useState("");
   const [hasReplied, setHasReplied] = useState(false);
   const [showContactForm, setShowContactForm] = useState(false);
+  const [isContactCollapsed, setIsContactCollapsed] = useState(false);
 
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
   const [builderTools, setBuilderTools] = useState<string[]>([]);
@@ -53,10 +54,10 @@ const FinalPlan = () => {
   const isInitialRenderScrollRef = useRef(true);
   const shouldAutoScrollToBottomRef = useRef(false);
 
-  // Auto-switch to contact form after refinement reply
   useEffect(() => {
     if (hasReplied) {
       setShowContactForm(true);
+      setIsContactCollapsed(true);
     }
   }, [hasReplied]);
 
@@ -439,22 +440,24 @@ const FinalPlan = () => {
 
   const logoFilter = isDark ? "brightness(0) invert(1)" : "brightness(0) opacity(0.82)";
 
-  // canGoBack: only when contact form opened via pill, before refinement reply
   const canGoBack = showContactForm && !hasReplied;
 
   const isSendDisabled =
     isSubmittingContact || !formData.name.trim() || !formData.email.trim() || !formData.message.trim();
 
-  // Loading screen
+  const onFocusInset = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    e.currentTarget.style.boxShadow = "inset 0 0 0 1.5px rgba(0,122,255,0.42)";
+  };
+  const onBlurInset = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    e.currentTarget.style.boxShadow = "inset 0 0 0 1px var(--wiz-divider)";
+  };
+
   if (planLoading || generatingPlan) {
     return (
       <div className="flex flex-col overflow-hidden" style={{ height: "100dvh", background: "var(--wiz-surface)" }}>
         <nav
           className="flex-shrink-0 flex items-center justify-center h-16"
-          style={{
-            background: "var(--wiz-surface)",
-            borderBottom: "1px solid var(--wiz-divider)",
-          }}
+          style={{ background: "var(--wiz-surface)", borderBottom: "1px solid var(--wiz-divider)" }}
         >
           <img
             src="/logo.svg"
@@ -480,16 +483,12 @@ const FinalPlan = () => {
     );
   }
 
-  // Error screen
   if (planError) {
     return (
       <div className="flex flex-col overflow-hidden" style={{ height: "100dvh", background: "var(--wiz-surface)" }}>
         <nav
           className="flex-shrink-0 flex items-center justify-center h-16"
-          style={{
-            background: "var(--wiz-surface)",
-            borderBottom: "1px solid var(--wiz-divider)",
-          }}
+          style={{ background: "var(--wiz-surface)", borderBottom: "1px solid var(--wiz-divider)" }}
         >
           <img
             src="/logo.svg"
@@ -517,15 +516,11 @@ const FinalPlan = () => {
   }
 
   const renderInputBar = () => {
-    // State 4 — Contact success
     if (formSubmitted) {
       return (
         <div
           className="rounded-[18px] px-4 py-4 flex items-center gap-3"
-          style={{
-            background: "rgba(0,122,255,0.06)",
-            boxShadow: "inset 0 0 0 1px rgba(0,122,255,0.18)",
-          }}
+          style={{ background: "rgba(0,122,255,0.06)", boxShadow: "inset 0 0 0 1px rgba(0,122,255,0.18)" }}
         >
           <Check className="w-4 h-4 flex-shrink-0" style={{ color: "hsl(var(--primary))" }} />
           <span className="text-[14px]" style={{ color: "var(--wiz-text)" }}>
@@ -535,15 +530,11 @@ const FinalPlan = () => {
       );
     }
 
-    // State 2 — Loading (generating refined plan)
     if (isSubmittingRefinement) {
       return (
         <div
           className="flex items-center gap-[10px] rounded-[18px] px-4 py-[14px]"
-          style={{
-            background: "var(--wiz-input-bg)",
-            boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
-          }}
+          style={{ background: "var(--wiz-input-bg)", boxShadow: "inset 0 0 0 1px var(--wiz-divider)" }}
         >
           <Loader2 className="w-[18px] h-[18px] animate-spin flex-shrink-0" style={{ color: "hsl(var(--primary))" }} />
           <span className="text-[14px]" style={{ color: "var(--wiz-muted)" }}>
@@ -553,105 +544,136 @@ const FinalPlan = () => {
       );
     }
 
-    // State 3 — Contact form
     if (showContactForm) {
-      return (
-        <>
-          {/* Note above container — only after refinement */}
-          {hasReplied && (
-            <div className="flex items-center justify-between mb-2 px-1">
-              <span className="fl-wiz-kicker text-[12px] font-medium leading-[1.5]">
-                ✦ You've used your one refinement — get in touch to continue.
-              </span>
-              <span
-                className="text-[12px] font-medium flex-shrink-0 ml-3 px-3 py-1 rounded-full"
-                style={{
-                  background: "var(--wiz-selected-tint)",
-                  color: "hsl(var(--primary))",
-                  border: "1px solid rgba(0,122,255,0.2)",
-                }}
-              >
-                Starting from $15/hr
-              </span>
-            </div>
-          )}
-
-          {/* Shared container */}
+      if (isContactCollapsed) {
+        return (
           <div
             className="rounded-[18px] overflow-hidden"
             style={{
               background: "var(--wiz-input-bg)",
               boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
+              cursor: "pointer",
             }}
+            onClick={() => setIsContactCollapsed(false)}
           >
-            {/* Name */}
-            <div style={{ padding: "10px 10px 0" }}>
-              <input
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Your name"
-                maxLength={100}
-                disabled={isSubmittingContact}
-                className="w-full text-[15px] rounded-[10px]"
-                style={{
-                  height: "52px",
-                  padding: "0 14px",
-                  background: "var(--wiz-surface)",
-                  boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
-                  border: "none",
-                  outline: "none",
-                  color: "var(--wiz-text)",
-                  fontFamily: "inherit",
-                  caretColor: "hsl(var(--primary))",
-                }}
-                onFocus={(e) => {
-                  e.currentTarget.style.boxShadow = "inset 0 0 0 1.5px rgba(0,122,255,0.42)";
-                }}
-                onBlur={(e) => {
-                  e.currentTarget.style.boxShadow = "inset 0 0 0 1px var(--wiz-divider)";
-                }}
-              />
-            </div>
-
-            {/* Email */}
-            <div style={{ padding: "8px 10px 0" }}>
-              <input
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="Your email"
-                maxLength={255}
-                disabled={isSubmittingContact}
-                className="w-full text-[15px] rounded-[10px]"
-                style={{
-                  height: "52px",
-                  padding: "0 14px",
-                  background: "var(--wiz-surface)",
-                  boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
-                  border: "none",
-                  outline: "none",
-                  color: "var(--wiz-text)",
-                  fontFamily: "inherit",
-                  caretColor: "hsl(var(--primary))",
-                }}
-                onFocus={(e) => {
-                  e.currentTarget.style.boxShadow = "inset 0 0 0 1.5px rgba(0,122,255,0.42)";
-                }}
-                onBlur={(e) => {
-                  e.currentTarget.style.boxShadow = "inset 0 0 0 1px var(--wiz-divider)";
-                }}
-              />
-            </div>
-
-            {/* Builder pills */}
-            <div style={{ padding: "8px 10px 0" }}>
+            <div className="flex items-center justify-between" style={{ padding: "14px 12px 14px 18px", gap: "12px" }}>
+              <span
+                className="text-[15px] flex-1"
+                style={{ color: "var(--wiz-muted)", lineHeight: "1.5", userSelect: "none" }}
+              >
+                Your plan is ready — let's bring it to life.
+              </span>
               <div
-                className="flex flex-wrap gap-2 rounded-[10px] px-3 py-2"
+                className="flex-shrink-0 flex items-center justify-center rounded-full"
+                style={{ width: "34px", height: "34px", background: "hsl(var(--primary))" }}
+              >
+                <ChevronDown className="w-4 h-4" style={{ color: "#fff", transform: "rotate(180deg)" }} />
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div
+          className="rounded-[18px] overflow-hidden"
+          style={{ background: "var(--wiz-input-bg)", boxShadow: "inset 0 0 0 1px var(--wiz-divider)" }}
+        >
+          <div
+            className="flex items-center justify-between"
+            style={{ padding: "13px 14px 13px 16px", cursor: "pointer", userSelect: "none" }}
+            onClick={() => setIsContactCollapsed(true)}
+          >
+            <div className="flex-1 min-w-0">
+              <span className="fl-wiz-kicker text-[12px] font-medium leading-[1.5]">
+                ✦ You've used your one refinement — get in touch to continue.
+              </span>
+            </div>
+            <div className="flex items-center flex-shrink-0 ml-3" style={{ gap: "8px" }}>
+              <span
+                className="text-[11px] font-semibold px-[10px] rounded-full flex items-center"
                 style={{
+                  height: "24px",
+                  background: "var(--wiz-selected-tint)",
+                  color: "hsl(var(--primary))",
+                  border: "1px solid rgba(0,122,255,0.2)",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Starting from $15/hr
+              </span>
+              <div
+                className="flex items-center justify-center rounded-full flex-shrink-0"
+                style={{
+                  width: "26px",
+                  height: "26px",
                   background: "var(--wiz-surface)",
                   boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
                 }}
               >
+                <ChevronDown className="w-[14px] h-[14px]" style={{ color: "var(--wiz-muted)" }} />
+              </div>
+            </div>
+          </div>
+
+          <div style={{ height: "1px", background: "var(--wiz-divider)", margin: "0 14px" }} />
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px", padding: "12px 14px" }}>
+            <input
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="Your name"
+              maxLength={100}
+              disabled={isSubmittingContact}
+              className="w-full text-[15px] rounded-[10px]"
+              style={{
+                height: "52px",
+                padding: "0 14px",
+                background: "var(--wiz-surface)",
+                boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
+                border: "none",
+                outline: "none",
+                color: "var(--wiz-text)",
+                fontFamily: "inherit",
+                caretColor: "hsl(var(--primary))",
+              }}
+              onFocus={onFocusInset}
+              onBlur={onBlurInset}
+            />
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              placeholder="Your email"
+              maxLength={255}
+              disabled={isSubmittingContact}
+              className="w-full text-[15px] rounded-[10px]"
+              style={{
+                height: "52px",
+                padding: "0 14px",
+                background: "var(--wiz-surface)",
+                boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
+                border: "none",
+                outline: "none",
+                color: "var(--wiz-text)",
+                fontFamily: "inherit",
+                caretColor: "hsl(var(--primary))",
+              }}
+              onFocus={onFocusInset}
+              onBlur={onBlurInset}
+            />
+            <div
+              className="rounded-[10px]"
+              style={{
+                padding: "10px 12px",
+                background: "var(--wiz-surface)",
+                boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
+              }}
+            >
+              <p className="text-[12px] font-medium mb-2" style={{ color: "var(--wiz-muted)" }}>
+                Preferred tool (optional)
+              </p>
+              <div style={{ display: "flex", gap: "6px", justifyContent: "space-between" }}>
                 {BUILDER_OPTIONS.map((opt) => {
                   const selected = builderTools.includes(opt);
                   return (
@@ -660,11 +682,15 @@ const FinalPlan = () => {
                       type="button"
                       disabled={isSubmittingContact}
                       onClick={() => toggleBuilder(opt)}
-                      className="px-3 py-1 rounded-full text-[12px] font-medium transition-colors"
+                      className="rounded-full text-[13px] font-medium transition-colors"
                       style={{
+                        flex: "1",
+                        height: "30px",
+                        padding: "0",
+                        textAlign: "center",
                         border: selected ? "1px solid #007AFF" : "1px solid var(--wiz-divider)",
                         background: selected ? "var(--wiz-selected-tint)" : "transparent",
-                        color: selected ? "hsl(var(--primary))" : "var(--wiz-muted)",
+                        color: selected ? "hsl(var(--primary))" : "var(--wiz-text)",
                         cursor: "pointer",
                       }}
                     >
@@ -674,108 +700,114 @@ const FinalPlan = () => {
                 })}
               </div>
             </div>
+            <textarea
+              value={formData.message}
+              onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+              placeholder="Your message"
+              maxLength={5000}
+              disabled={isSubmittingContact}
+              rows={3}
+              className="w-full text-[15px] rounded-[10px] resize-none"
+              style={{
+                padding: "14px",
+                background: "var(--wiz-surface)",
+                boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
+                border: "none",
+                outline: "none",
+                color: "var(--wiz-text)",
+                fontFamily: "inherit",
+                caretColor: "hsl(var(--primary))",
+              }}
+              onFocus={onFocusInset}
+              onBlur={onBlurInset}
+            />
+          </div>
 
-            {/* Message */}
-            <div style={{ padding: "8px 10px 0" }}>
-              <textarea
-                value={formData.message}
-                onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                placeholder="Your message"
-                maxLength={5000}
-                disabled={isSubmittingContact}
-                rows={3}
-                className="w-full text-[15px] rounded-[10px] resize-none"
-                style={{
-                  padding: "14px",
-                  background: "var(--wiz-surface)",
-                  boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
-                  border: "none",
-                  outline: "none",
-                  color: "var(--wiz-text)",
-                  fontFamily: "inherit",
-                  caretColor: "hsl(var(--primary))",
-                }}
-                onFocus={(e) => {
-                  e.currentTarget.style.boxShadow = "inset 0 0 0 1.5px rgba(0,122,255,0.42)";
-                }}
-                onBlur={(e) => {
-                  e.currentTarget.style.boxShadow = "inset 0 0 0 1px var(--wiz-divider)";
-                }}
-              />
-            </div>
-
-            {/* Footer */}
-            <div className="flex items-center justify-between" style={{ padding: "10px 10px 10px" }}>
-              {canGoBack ? (
-                <button
-                  type="button"
-                  onClick={() => setShowContactForm(false)}
-                  className="text-[13px] font-medium transition-colors"
-                  style={{
-                    color: "var(--wiz-muted)",
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    padding: "0 6px",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.color = "var(--wiz-text)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.color = "var(--wiz-muted)";
-                  }}
-                >
-                  ← Back
-                </button>
-              ) : (
-                <div />
-              )}
+          <div className="flex items-center justify-between" style={{ padding: "8px 12px 10px 14px" }}>
+            {canGoBack ? (
               <button
                 type="button"
-                onClick={handleFormSubmit}
-                disabled={isSendDisabled}
-                className="flex-shrink-0 w-9 h-9 rounded-[10px] flex items-center justify-center"
+                onClick={() => setShowContactForm(false)}
+                className="inline-flex items-center gap-[6px] text-[13px] font-medium rounded-full transition-colors"
                 style={{
-                  background: "hsl(var(--primary))",
-                  color: "#fff",
-                  border: "none",
-                  opacity: isSendDisabled ? 0.28 : 1,
-                  cursor: isSendDisabled ? "not-allowed" : "pointer",
-                  transition: "opacity 200ms ease, transform 120ms ease",
+                  height: "30px",
+                  padding: "0 12px",
+                  border: "1px solid var(--wiz-divider)",
+                  background: "transparent",
+                  color: "var(--wiz-muted)",
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
                 }}
                 onMouseEnter={(e) => {
-                  if (!isSendDisabled) e.currentTarget.style.opacity = "0.88";
+                  e.currentTarget.style.borderColor = "rgba(0,122,255,0.35)";
+                  e.currentTarget.style.color = "hsl(var(--primary))";
+                  e.currentTarget.style.background = "rgba(0,122,255,0.05)";
                 }}
                 onMouseLeave={(e) => {
-                  if (!isSendDisabled) e.currentTarget.style.opacity = "1";
-                }}
-                onMouseDown={(e) => {
-                  if (!isSendDisabled) e.currentTarget.style.transform = "scale(0.95)";
-                }}
-                onMouseUp={(e) => {
-                  e.currentTarget.style.transform = "scale(1)";
+                  e.currentTarget.style.borderColor = "var(--wiz-divider)";
+                  e.currentTarget.style.color = "var(--wiz-muted)";
+                  e.currentTarget.style.background = "transparent";
                 }}
               >
-                {isSubmittingContact ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                Add a comment
               </button>
-            </div>
+            ) : (
+              <div />
+            )}
+            <button
+              type="button"
+              onClick={handleFormSubmit}
+              disabled={isSendDisabled}
+              className="flex-shrink-0 flex items-center justify-center rounded-full"
+              style={{
+                width: "34px",
+                height: "34px",
+                background: "hsl(var(--primary))",
+                color: "#fff",
+                border: "none",
+                opacity: isSendDisabled ? 0.28 : 1,
+                cursor: isSendDisabled ? "not-allowed" : "pointer",
+                transition: "opacity 200ms ease, transform 120ms ease",
+              }}
+              onMouseEnter={(e) => {
+                if (!isSendDisabled) e.currentTarget.style.opacity = "0.88";
+              }}
+              onMouseLeave={(e) => {
+                if (!isSendDisabled) e.currentTarget.style.opacity = "1";
+              }}
+              onMouseDown={(e) => {
+                if (!isSendDisabled) e.currentTarget.style.transform = "scale(0.95)";
+              }}
+              onMouseUp={(e) => {
+                e.currentTarget.style.transform = "scale(1)";
+              }}
+            >
+              {isSubmittingContact ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
+            </button>
           </div>
-        </>
+        </div>
       );
     }
 
-    // State 1 — Default (textarea for comment)
     const isMessageActive = userMessage.trim().length > 0;
 
     return (
       <div
         className="rounded-[18px] overflow-hidden"
-        style={{
-          background: "var(--wiz-input-bg)",
-          boxShadow: "inset 0 0 0 1px var(--wiz-divider)",
-        }}
+        style={{ background: "var(--wiz-input-bg)", boxShadow: "inset 0 0 0 1px var(--wiz-divider)" }}
       >
-        {/* Textarea */}
         <textarea
           value={userMessage}
           onChange={(e) => setUserMessage(e.target.value)}
@@ -791,39 +823,57 @@ const FinalPlan = () => {
             caretColor: "hsl(var(--primary))",
           }}
         />
-
-        {/* Footer inside container */}
         <div className="flex items-center justify-between" style={{ padding: "0 10px 10px" }}>
-          {/* Contact Us pill */}
           <button
             type="button"
-            onClick={() => setShowContactForm(true)}
-            className="text-[12px] font-medium px-3 py-1 rounded-full transition-colors"
+            onClick={() => {
+              setShowContactForm(true);
+              setIsContactCollapsed(false);
+            }}
+            className="inline-flex items-center gap-[6px] text-[13px] font-medium rounded-full transition-colors"
             style={{
+              height: "30px",
+              padding: "0 12px",
               border: "1px solid var(--wiz-divider)",
               background: "transparent",
               color: "var(--wiz-muted)",
               cursor: "pointer",
+              whiteSpace: "nowrap",
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = "rgba(0,122,255,0.28)";
-              e.currentTarget.style.color = "var(--wiz-text)";
+              e.currentTarget.style.borderColor = "rgba(0,122,255,0.35)";
+              e.currentTarget.style.color = "hsl(var(--primary))";
+              e.currentTarget.style.background = "rgba(0,122,255,0.05)";
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.borderColor = "var(--wiz-divider)";
               e.currentTarget.style.color = "var(--wiz-muted)";
+              e.currentTarget.style.background = "transparent";
             }}
           >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+              <polyline points="22,6 12,13 2,6" />
+            </svg>
             Contact Us
           </button>
-
-          {/* Send button */}
           <button
             type="button"
             onClick={handleSendMessage}
             disabled={!isMessageActive}
-            className="flex-shrink-0 w-9 h-9 rounded-[10px] flex items-center justify-center"
+            className="flex-shrink-0 flex items-center justify-center rounded-full"
             style={{
+              width: "34px",
+              height: "34px",
               background: "hsl(var(--primary))",
               color: "#fff",
               border: "none",
@@ -853,13 +903,9 @@ const FinalPlan = () => {
 
   return (
     <div className="flex flex-col overflow-hidden" style={{ height: "100dvh", background: "var(--wiz-surface)" }}>
-      {/* Minimal Navbar */}
       <nav
         className="flex-shrink-0 flex items-center justify-center h-16"
-        style={{
-          background: "var(--wiz-surface)",
-          borderBottom: "1px solid var(--wiz-divider)",
-        }}
+        style={{ background: "var(--wiz-surface)", borderBottom: "1px solid var(--wiz-divider)" }}
       >
         <img
           src="/logo.svg"
@@ -869,7 +915,6 @@ const FinalPlan = () => {
         />
       </nav>
 
-      {/* Chat zone — only scrollable element */}
       <div
         ref={chatContainerRef}
         className="flex-1 overflow-y-auto wiz-scroll"
@@ -892,8 +937,6 @@ const FinalPlan = () => {
               )}
             </div>
           ))}
-
-          {/* Typing indicator */}
           {isSubmittingRefinement && (
             <div className="flex justify-start mb-4">
               <div className="flex items-center gap-1 px-1 py-3">
@@ -911,7 +954,6 @@ const FinalPlan = () => {
             </div>
           )}
         </div>
-
         <style>{`
           @keyframes fp-bounce {
             0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
@@ -920,7 +962,6 @@ const FinalPlan = () => {
         `}</style>
       </div>
 
-      {/* Input bar */}
       <div
         className="flex-shrink-0"
         style={{
