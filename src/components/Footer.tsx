@@ -71,8 +71,8 @@ const Footer = () => {
                 />
               </a>
               <p className="text-[14px] leading-[22px] mb-6" style={{ color: "var(--wiz-muted)" }}>
-                FigCoder helps you turn your idea into a website, a design, or a custom AI product — with clarity from
-                the first step.
+                FigCoder helps you turn your idea into a website, a design, or a custom AI product with clarity from the
+                first step.
               </p>
               <div className="flex gap-3">
                 {socialLinks.map((social) => (
