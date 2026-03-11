@@ -38,7 +38,7 @@ const FinalPlan = () => {
 
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
   const [builderTools, setBuilderTools] = useState<string[]>([]);
-  const BUILDER_OPTIONS = ["Figma", "Framer", "Bolt.new", "Lovable.dev"];
+  const BUILDER_OPTIONS = ["Figma", "Framer", "Bolt.new", "Lovable"];
   const toggleBuilder = (b: string) =>
     setBuilderTools((prev) => (prev.includes(b) ? prev.filter((x) => x !== b) : [...prev, b]));
   const [formSubmitted, setFormSubmitted] = useState(false);
