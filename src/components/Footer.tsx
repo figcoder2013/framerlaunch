@@ -172,7 +172,7 @@ const Footer = () => {
 
           <div className="mt-10 pt-8" style={{ borderTop: "1px solid var(--wiz-divider)" }}>
             <p className="text-[13px] text-center" style={{ color: "var(--wiz-muted)" }}>
-              © 2026 FigCoder. All rights reserved.
+              © 2026 FigCoder. All rights reserved
             </p>
           </div>
         </div>
