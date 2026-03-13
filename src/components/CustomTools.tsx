@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const CREATOR_URL = "/creator";
 const features = ["AI Tools", "Micro SaaS", "Custom Products"];
