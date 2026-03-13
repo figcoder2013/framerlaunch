@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 
 const primaryServices = [
   {
@@ -63,6 +64,8 @@ const customAiTools = {
 };
 
 const Services = () => {
+  const navigate = useNavigate();
+
   const scrollToForm = () => {
     const element = document.getElementById("hero-form");
     element?.scrollIntoView({ behavior: "smooth" });
@@ -252,7 +255,7 @@ const Services = () => {
                     {customAiTools.kicker}
                   </span>
                   <Button
-                    onClick={scrollToForm}
+                    onClick={() => navigate("/ai-custom-tools")}
                     className="h-11 rounded-full px-5 text-[15px] font-medium w-full md:w-auto"
                     style={{
                       background: "transparent",

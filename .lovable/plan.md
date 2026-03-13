@@ -1,43 +1,34 @@
 
 
-## Revised Plan: AI Custom Tools Page (`/ai-custom-tools`)
+# Diagnosis & Resolution: Stale Content on www.figcoder.com
 
-### Corrections Applied
+## Root Cause
 
-1. **Contact section** — Reuse the existing `ContactSection` component directly (import it as-is). No new service values, no preselection, no payload changes. Same `SERVICE_OPTIONS`, same `submit-contact` + `notify-contact` flow. Only the section title/helper text above the form will be customized via a wrapper or by rendering a custom header above the imported component.
+The site serves a cached/stale asset bundle from the CDN edge. Your DNS, domain binding, code, and edge functions are all correct. The CDN has not yet invalidated its cache for the new domain.
 
-2. **Use Case CTA** — The "View use case" link will be a non-navigating element (`href="#"` or `onClick` with no action). No route, no detail page created. Component structured so the link target can be swapped in later.
+## Recommended Action: Republish Only
 
-3. **FAQ** — Reuse the exact same accordion pattern from `src/components/FAQ.tsx` (same styling, same open/close logic, same icon, same tokens). Only the questions/answers data array changes.
+Click **Publish** in the Lovable editor (top-right). That is the only action needed.
 
-4. **Tokens** — Use existing `--wiz-*` CSS custom properties, `bg-[#F6F9FF] dark:bg-[#050117]` section bands, `rounded-[24px]`/`rounded-[16px]` card radii, `hsl(var(--primary))` accents, and `text-muted-foreground` throughout. No new design tokens introduced.
+## Why Republish Is Safe
 
----
+- Republish rebuilds and redeploys the **exact current codebase** — no code is modified.
+- It does not touch edge functions, secrets, environment variables, or database state.
+- It does not alter domain settings, DNS, or SSL certificates.
+- It does not change email verification flow, Resend configuration, or sender addresses.
+- It does not change routing logic, branding, or hardcoded domain references.
+- It triggers a CDN cache invalidation, which forces edge servers to fetch the fresh build.
+- All existing data, RLS policies, and auth flows remain untouched.
 
-### Files to Create
+## If Republish Does Not Resolve It
 
-| File | Purpose |
-|------|---------|
-| `src/pages/AICustomTools.tsx` | Page shell: Navbar → 7 sections → Footer |
-| `src/components/ai-tools/AIToolsHero.tsx` | Hero with H1, subtitle, fake chat input (scrolls to `#ai-tools-contact`) |
-| `src/components/ai-tools/AIToolsProcess.tsx` | 4-step process cards (desktop: 4-col grid, mobile: stacked horizontal) |
-| `src/components/ai-tools/AIToolsCategories.tsx` | 2×2 card grid with bullets + text links (href="#") |
-| `src/components/ai-tools/AIToolsAudience.tsx` | Editorial stacked rows with dividers |
-| `src/components/ai-tools/AIToolsUseCases.tsx` | Single WeddiSnap card, CTA is inert (`href="#"`) |
-| `src/components/ai-tools/AIToolsFAQ.tsx` | Same accordion pattern as Home FAQ, AI-specific Q&A data |
-| `src/components/ai-tools/AIToolsContact.tsx` | Wrapper with custom heading + helper text, then renders the existing `ContactSection` component unchanged inside it, with `id="ai-tools-contact"` on the outer wrapper |
+1. Hard-refresh your browser (`Ctrl+Shift+R` / `Cmd+Shift+R`) or open in Incognito.
+2. If still stale, contact Lovable support and request a manual CDN cache purge for `figcoder.com` and `www.figcoder.com`.
 
-### Files to Modify
+## Out of Scope (intentionally deferred)
 
-| File | Change |
-|------|--------|
-| `src/App.tsx` | Add route: `/ai-custom-tools` → `AICustomTools` |
-| `src/components/Services.tsx` | Import `useNavigate`; change AI Custom Tools card's `onClick` from `scrollToForm` to `navigate("/ai-custom-tools")` |
-
-### Key Implementation Details
-
-- **Services.tsx change** is minimal: only the `onClick` handler on the "Get Started" button (line 255) changes from `scrollToForm` to `navigate("/ai-custom-tools")`. No other card behavior touched.
-- **AIToolsContact** wraps `ContactSection` — it does NOT fork or modify the component. It adds a custom header section above it and wraps it in a div with the scroll target id.
-- **AIToolsFAQ** is a new component that duplicates the accordion *pattern* (same JSX structure, same `--wiz-*` tokens, same icon SVG) but with a different `faqs` array containing the 6 AI-specific questions.
-- **AIToolsUseCases** CTA renders as a styled span/anchor with no real destination — ready to be wired to `/use-case/weddisnap` later.
+- Updating hardcoded `framerlaunch.com` references
+- Updating secrets/environment variables
+- Removing old domain from project settings
+- Any code, edge function, or configuration changes
 
