@@ -64,6 +64,8 @@ const customAiTools = {
 };
 
 const Services = () => {
+  const navigate = useNavigate();
+
   const scrollToForm = () => {
     const element = document.getElementById("hero-form");
     element?.scrollIntoView({ behavior: "smooth" });
