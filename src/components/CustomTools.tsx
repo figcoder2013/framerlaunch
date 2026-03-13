@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const CREATOR_URL = "/creator";
 const features = ["AI Tools", "Micro SaaS", "Custom Products"];
@@ -62,10 +63,10 @@ const CustomTools = () => {
                 </div>
               ))}
             </div>
-            <a href={CREATOR_URL} className="mt-10 inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-full text-[16px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80" style={{ background: "hsl(var(--primary))" }}>
+            <Link to={CREATOR_URL} className="mt-10 inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-full text-[16px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80" style={{ background: "hsl(var(--primary))" }}>
               Meet the creator
               <ArrowRight className="w-4 h-4" />
-            </a>
+            </Link>
           </div>
         </div>
       </div>

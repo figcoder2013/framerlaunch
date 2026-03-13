@@ -1,26 +1,34 @@
 
 
-## Refined Plan: Creator Page (`/creator`)
+# Diagnosis & Resolution: Stale Content on www.figcoder.com
 
-### Refinements Applied to Original Plan
+## Root Cause
 
-**1. CTA Linking**
-Both "Get in touch" CTAs (Hero + Next Step) will use React Router `Link` to `/#contact` instead of any in-page scroll. No `id="creator-next-step"` scroll target needed.
+The site serves a cached/stale asset bundle from the CDN edge. Your DNS, domain binding, code, and edge functions are all correct. The CDN has not yet invalidated its cache for the new domain.
 
-**2. Focus Blocks & Business Model Logic Blocks — Editorial, Not Cards**
-- No `--wiz-surface-2` background fills, no box shadows, no visible borders on these blocks
-- Separation via subtle top-border using `--wiz-divider` (a thin 1px line) or generous whitespace alone
-- Text-driven: title in `font-semibold`, body in `--wiz-muted` color, no padding that creates a "card" feel
-- Think editorial column items, not boxed tiles
+## Recommended Action: Republish Only
 
-**3. Section Spacing — Proportional, Not Uniform**
-- **Hero**: `py-24 md:py-36` — strongest vertical presence
-- **Business Model**: `py-20 md:py-32` — second strongest
-- **Focus**: `py-16 md:py-24` — mid-weight, content-dense
-- **Perspective & FigCoder**: `py-14 md:py-20` — compact editorial sections, intentionally lighter
-- **Next Step**: `py-16 md:py-24` — closing weight
+Click **Publish** in the Lovable editor (top-right). That is the only action needed.
 
-### Everything Else Unchanged
+## Why Republish Is Safe
 
-All files to create/modify, routing, component structure, design tokens, image placeholders, and scope restrictions remain exactly as in the approved plan. Only the three refinements above are applied during implementation.
+- Republish rebuilds and redeploys the **exact current codebase** — no code is modified.
+- It does not touch edge functions, secrets, environment variables, or database state.
+- It does not alter domain settings, DNS, or SSL certificates.
+- It does not change email verification flow, Resend configuration, or sender addresses.
+- It does not change routing logic, branding, or hardcoded domain references.
+- It triggers a CDN cache invalidation, which forces edge servers to fetch the fresh build.
+- All existing data, RLS policies, and auth flows remain untouched.
+
+## If Republish Does Not Resolve It
+
+1. Hard-refresh your browser (`Ctrl+Shift+R` / `Cmd+Shift+R`) or open in Incognito.
+2. If still stale, contact Lovable support and request a manual CDN cache purge for `figcoder.com` and `www.figcoder.com`.
+
+## Out of Scope (intentionally deferred)
+
+- Updating hardcoded `framerlaunch.com` references
+- Updating secrets/environment variables
+- Removing old domain from project settings
+- Any code, edge function, or configuration changes
 
