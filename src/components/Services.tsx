@@ -255,7 +255,7 @@ const Services = () => {
                     {customAiTools.kicker}
                   </span>
                   <Button
-                    onClick={scrollToForm}
+                    onClick={() => navigate("/ai-custom-tools")}
                     className="h-11 rounded-full px-5 text-[15px] font-medium w-full md:w-auto"
                     style={{
                       background: "transparent",
