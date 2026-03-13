@@ -14,6 +14,7 @@ import AdminLeadDetail from "./pages/AdminLeadDetail";
 import AdminPlanView from "./pages/AdminPlanView";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfUse from "./pages/TermsOfUse";
+import AICustomTools from "./pages/AICustomTools";
 
 const queryClient = new QueryClient();
 
