@@ -2,15 +2,15 @@ const CreatorPerspective = () => {
   return (
     <section className="py-16 md:py-24">
       <div className="container mx-auto px-4 max-w-[1100px]">
-        {/* Top — full width */}
-        <span className="text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
+        {/* Top — full width, centered */}
+        <span className="block text-center text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
           ✦ Perspective
         </span>
-        <h2 className="mt-3 text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] pb-1 fl-section-title">
+        <h2 className="mt-3 text-center text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] pb-1 fl-section-title">
           Good work starts before the build
         </h2>
         <p
-          className="mt-4 text-[16px] md:text-[17px] leading-[28px] max-w-[640px]"
+          className="mt-4 mx-auto text-center text-[16px] md:text-[17px] leading-[28px] max-w-[640px]"
           style={{ color: "var(--wiz-muted)" }}
         >
           Every problem opens up different directions. The real value comes from choosing the one that fits the
