@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Instagram, Youtube, Linkedin } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 const navLinks = [
   { label: "How it works", href: "#how-it-works" },
@@ -31,6 +31,8 @@ const socialLinks = [
 
 const Footer = () => {
   const [isDark, setIsDark] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -41,10 +43,23 @@ const Footer = () => {
     return () => obs.disconnect();
   }, []);
 
+  const handleLogoClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (location.pathname === "/") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      navigate("/");
+    }
+  };
+
   const scrollToSection = (href: string) => {
     if (href === "#") return;
-    const element = document.querySelector(href);
-    element?.scrollIntoView({ behavior: "smooth" });
+    if (location.pathname === "/") {
+      const element = document.querySelector(href);
+      element?.scrollIntoView({ behavior: "smooth" });
+    } else {
+      navigate("/" + href);
+    }
   };
 
   const logoFilter = isDark ? "brightness(0) invert(1)" : "brightness(0) opacity(0.82)";
@@ -55,13 +70,10 @@ const Footer = () => {
         <div className="container mx-auto px-4 max-w-[1100px]">
           <div className="grid md:grid-cols-3 gap-12">
             <div>
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-                className="hover:opacity-70 transition-opacity block mb-4"
+              
+                href="/"
+                onClick={handleLogoClick}
+                className="block mb-4"
               >
                 <img
                   src="/logo.svg"
@@ -76,7 +88,7 @@ const Footer = () => {
               </p>
               <div className="flex gap-3">
                 {socialLinks.map((social) => (
-                  <a
+                  
                     key={social.label}
                     href={social.href}
                     aria-label={social.label}
@@ -112,12 +124,8 @@ const Footer = () => {
                       onClick={() => scrollToSection(link.href)}
                       className="text-[14px] transition-colors"
                       style={{ color: "var(--wiz-muted)" }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.color = "var(--wiz-text)";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.color = "var(--wiz-muted)";
-                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--wiz-text)"; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--wiz-muted)"; }}
                     >
                       {link.label}
                     </button>
@@ -137,12 +145,8 @@ const Footer = () => {
                       to={link.href}
                       className="text-[14px] transition-colors"
                       style={{ color: "var(--wiz-muted)" }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.color = "var(--wiz-text)";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.color = "var(--wiz-muted)";
-                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--wiz-text)"; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--wiz-muted)"; }}
                     >
                       {link.label}
                     </Link>
