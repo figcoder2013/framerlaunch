@@ -5,7 +5,6 @@ import CreatorHero from "@/components/creator/CreatorHero";
 import CreatorPerspective from "@/components/creator/CreatorPerspective";
 import CreatorFocus from "@/components/creator/CreatorFocus";
 import CreatorBusinessModel from "@/components/creator/CreatorBusinessModel";
-import CreatorFigCoder from "@/components/creator/CreatorFigCoder";
 import CreatorNextStep from "@/components/creator/CreatorNextStep";
 
 const CreatorPage = () => {
@@ -23,7 +22,6 @@ const CreatorPage = () => {
       <CreatorPerspective />
       <CreatorFocus />
       <CreatorBusinessModel />
-      <CreatorFigCoder />
       <CreatorNextStep />
       <Footer />
     </div>
