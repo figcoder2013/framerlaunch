@@ -70,7 +70,7 @@ const Footer = () => {
         <div className="container mx-auto px-4 max-w-[1100px]">
           <div className="grid md:grid-cols-3 gap-12">
             <div>
-              
+              <a
                 href="/"
                 onClick={handleLogoClick}
                 className="block mb-4"
@@ -88,7 +88,7 @@ const Footer = () => {
               </p>
               <div className="flex gap-3">
                 {socialLinks.map((social) => (
-                  
+                  <a
                     key={social.label}
                     href={social.href}
                     aria-label={social.label}
