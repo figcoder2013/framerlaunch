@@ -1,12 +1,10 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import HeroBackground from "@/components/HeroBackground";
 
 const CreatorHero = () => {
   return (
-    <section className="relative py-24 md:py-36">
-      <HeroBackground />
-      <div className="relative z-10 container mx-auto px-4 max-w-[1100px]">
+    <section className="flex-1 flex items-center py-24 md:py-36">
+      <div className="container mx-auto px-4 max-w-[1100px] w-full">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center">
           {/* Text */}
           <div className="flex flex-col">
