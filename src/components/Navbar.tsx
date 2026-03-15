@@ -48,6 +48,16 @@ const Navbar = () => {
     setTheme((t) => (t === "dark" ? "light" : "dark"));
   };
 
+  const handleLogoClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMenuOpen(false);
+    if (location.pathname === "/") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      navigate("/");
+    }
+  };
+
   const scrollToSection = (href: string) => {
     if (location.pathname === "/") {
       const element = document.querySelector(href);
@@ -67,15 +77,7 @@ const Navbar = () => {
     >
       <div className="mx-auto max-w-[1100px] px-4 md:px-6">
         <div className="relative flex h-16 md:h-20 items-center justify-between">
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
-              setMenuOpen(false);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className="hover:opacity-70 transition-opacity"
-          >
+          <a href="/" onClick={handleLogoClick}>
             <img
               src="/logo.svg"
               alt="FigCoder"
