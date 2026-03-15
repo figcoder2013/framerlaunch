@@ -1,6 +1,6 @@
 const CreatorPerspective = () => {
   return (
-    <section className="py-16 md:py-24">
+    <section className="py-16 md:py-24 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto px-4 max-w-[1100px]">
         {/* Top — full width, centered */}
         <span className="block text-center text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
