@@ -34,10 +34,3 @@ const AICustomTools = () => {
 };
 
 export default AICustomTools;
-```
-
----
-
-**Lovable prompt za `AIToolsHero.tsx`:**
-```
-Replace the entire content of `src/components/ai-tools/AIToolsHero.tsx` with the following code. Delete everything currently in the file and replace with exactly this. Do not change any other file, logic, or routing:
