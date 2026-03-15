@@ -17,19 +17,22 @@ const CreatorFocus = () => {
   return (
     <section className="py-16 md:py-24 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto px-4 max-w-[1100px]">
-        <span className="text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
-          Focus
+        {/* Top — full width, centered */}
+        <span className="block text-center text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
+          ✦ Focus
         </span>
-        <h2 className="mt-3 text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] fl-section-title">
+        <h2 className="mt-3 text-center text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] pb-1 fl-section-title">
           Where my work takes shape
         </h2>
         <p
-          className="mt-4 text-[16px] md:text-[17px] leading-[28px] max-w-[560px]"
+          className="mt-4 mx-auto text-center text-[16px] md:text-[17px] leading-[28px] max-w-[640px]"
           style={{ color: "var(--wiz-muted)" }}
         >
-          The work itself can take different forms, but it usually comes back to a few core areas where clear thinking leads to practical outcomes.
+          The work takes different forms depending on what the problem needs. It usually comes back to a few core areas
+          where clear thinking leads to something that actually works.
         </p>
 
+        {/* Blocks */}
         <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-0">
           {blocks.map((block, i) => (
             <div
@@ -38,16 +41,10 @@ const CreatorFocus = () => {
               style={{ borderColor: "var(--wiz-divider)" }}
             >
               <div className={`${i > 0 ? "md:pl-8" : ""}`}>
-                <h3
-                  className="text-[17px] font-semibold leading-[24px]"
-                  style={{ color: "var(--wiz-text)" }}
-                >
+                <h3 className="text-[17px] font-semibold leading-[24px]" style={{ color: "var(--wiz-text)" }}>
                   {block.title}
                 </h3>
-                <p
-                  className="mt-3 text-[15px] leading-[26px]"
-                  style={{ color: "var(--wiz-muted)" }}
-                >
+                <p className="mt-3 text-[15px] leading-[26px]" style={{ color: "var(--wiz-muted)" }}>
                   {block.copy}
                 </p>
               </div>
