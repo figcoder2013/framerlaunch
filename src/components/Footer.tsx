@@ -88,7 +88,7 @@ const Footer = () => {
               </p>
               <div className="flex gap-3">
                 {socialLinks.map((social) => (
-                  
+                  <a
                     key={social.label}
                     href={social.href}
                     aria-label={social.label}
