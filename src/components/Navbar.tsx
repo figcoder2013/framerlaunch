@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const navLinks = [
   { label: "How it works", href: "#how-it-works" },
@@ -19,6 +20,8 @@ const Navbar = () => {
   });
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -34,62 +37,158 @@ const Navbar = () => {
   }, [theme]);
 
   useEffect(() => {
-    const onResize = () => { if (window.innerWidth >= 1024) setMenuOpen(false); };
+    const onResize = () => {
+      if (window.innerWidth >= 1024) setMenuOpen(false);
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const toggleTheme = () => { setTheme((t) => (t === "dark" ? "light" : "dark")); };
+  const toggleTheme = () => {
+    setTheme((t) => (t === "dark" ? "light" : "dark"));
+  };
 
   const scrollToSection = (href: string) => {
-    const element = document.querySelector(href);
-    element?.scrollIntoView({ behavior: "smooth" });
+    if (location.pathname === "/") {
+      const element = document.querySelector(href);
+      element?.scrollIntoView({ behavior: "smooth" });
+    } else {
+      navigate("/" + href);
+    }
     setMenuOpen(false);
   };
 
   const logoFilter = theme === "dark" ? "brightness(0) invert(1)" : "brightness(0) opacity(0.82)";
 
   return (
-    <nav className="relative z-50 border-b" style={{ background: "transparent", borderBottomColor: "var(--fl-nav-separator)" }}>
+    <nav
+      className="relative z-50 border-b"
+      style={{ background: "transparent", borderBottomColor: "var(--fl-nav-separator)" }}
+    >
       <div className="mx-auto max-w-[1100px] px-4 md:px-6">
         <div className="relative flex h-16 md:h-20 items-center justify-between">
-          <a href="#" onClick={(e) => { e.preventDefault(); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="hover:opacity-70 transition-opacity">
-            <img src="/logo.svg" alt="FigCoder" className="h-7 w-auto" style={{ filter: logoFilter, transition: "filter 200ms ease" }} />
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              setMenuOpen(false);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="hover:opacity-70 transition-opacity"
+          >
+            <img
+              src="/logo.svg"
+              alt="FigCoder"
+              className="h-7 w-auto"
+              style={{ filter: logoFilter, transition: "filter 200ms ease" }}
+            />
           </a>
 
           <div className="hidden lg:flex items-center gap-8">
             {navLinks.map((link) => (
-              <button key={link.href} onClick={() => scrollToSection(link.href)} className="text-[14px] font-medium transition-colors" style={{ color: "var(--fl-nav-link)" }} onMouseEnter={(e) => { e.currentTarget.style.color = "var(--fl-nav-link-hover)"; }} onMouseLeave={(e) => { e.currentTarget.style.color = "var(--fl-nav-link)"; }}>
+              <button
+                key={link.href}
+                onClick={() => scrollToSection(link.href)}
+                className="text-[14px] font-medium transition-colors"
+                style={{ color: "var(--fl-nav-link)" }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.color = "var(--fl-nav-link-hover)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.color = "var(--fl-nav-link)";
+                }}
+              >
                 {link.label}
               </button>
             ))}
           </div>
 
           <div className="flex items-center gap-3">
-            <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="relative inline-flex items-center h-9 w-[60px] rounded-full transition-colors" style={{ padding: "3px", background: "var(--fl-nav-toggle-track)", border: "1px solid var(--fl-nav-toggle-border)", boxShadow: "var(--fl-nav-toggle-shadow)" }}>
-              <span className="inline-flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ height: 28, width: 28, transform: `translateX(${theme === "dark" ? 26 : 0}px)`, background: "var(--fl-nav-toggle-thumb)", boxShadow: "var(--fl-nav-toggle-thumb-shadow)" }}>
-                {theme === "dark" ? <Sun className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} /> : <Moon className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="relative inline-flex items-center h-9 w-[60px] rounded-full transition-colors"
+              style={{
+                padding: "3px",
+                background: "var(--fl-nav-toggle-track)",
+                border: "1px solid var(--fl-nav-toggle-border)",
+                boxShadow: "var(--fl-nav-toggle-shadow)",
+              }}
+            >
+              <span
+                className="inline-flex items-center justify-center rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  height: 28,
+                  width: 28,
+                  transform: `translateX(${theme === "dark" ? 26 : 0}px)`,
+                  background: "var(--fl-nav-toggle-thumb)",
+                  boxShadow: "var(--fl-nav-toggle-thumb-shadow)",
+                }}
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
+                ) : (
+                  <Moon className="h-[14px] w-[14px]" style={{ color: "var(--fl-nav-toggle-icon)" }} />
+                )}
               </span>
             </button>
 
-            <button onClick={() => scrollToSection(CTA_SECTION)} className="hidden lg:inline-flex items-center justify-center h-10 px-4 rounded-full bg-[hsl(var(--primary))] text-white text-[15px] font-medium hover:opacity-90 active:opacity-80 transition-opacity whitespace-nowrap">
+            <button
+              onClick={() => scrollToSection(CTA_SECTION)}
+              className="hidden lg:inline-flex items-center justify-center h-10 px-4 rounded-full bg-[hsl(var(--primary))] text-white text-[15px] font-medium hover:opacity-90 active:opacity-80 transition-opacity whitespace-nowrap"
+            >
               AI Custom Tools
             </button>
 
-            <button type="button" onClick={() => setMenuOpen((v) => !v)} aria-label="Toggle navigation menu" aria-expanded={menuOpen} className="lg:hidden inline-flex items-center justify-center h-10 w-10 rounded-full transition-colors" style={{ background: "var(--fl-nav-toggle-track)", border: "1px solid var(--fl-nav-toggle-border)", boxShadow: "var(--fl-nav-toggle-shadow)", color: "var(--fl-nav-link)" }}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label="Toggle navigation menu"
+              aria-expanded={menuOpen}
+              className="lg:hidden inline-flex items-center justify-center h-10 w-10 rounded-full transition-colors"
+              style={{
+                background: "var(--fl-nav-toggle-track)",
+                border: "1px solid var(--fl-nav-toggle-border)",
+                boxShadow: "var(--fl-nav-toggle-shadow)",
+                color: "var(--fl-nav-link)",
+              }}
+            >
               {menuOpen ? <X className="h-[18px] w-[18px]" /> : <Menu className="h-[18px] w-[18px]" />}
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 top-full mt-3 w-[min(92vw,340px)] rounded-[24px] p-4 lg:hidden" style={{ background: "var(--fl-nav-panel-bg)", border: "1px solid var(--fl-nav-panel-border)", backdropFilter: "blur(18px)", boxShadow: "var(--fl-nav-panel-shadow)" }}>
+              <div
+                className="absolute right-0 top-full mt-3 w-[min(92vw,340px)] rounded-[24px] p-4 lg:hidden"
+                style={{
+                  background: "var(--fl-nav-panel-bg)",
+                  border: "1px solid var(--fl-nav-panel-border)",
+                  backdropFilter: "blur(18px)",
+                  boxShadow: "var(--fl-nav-panel-shadow)",
+                }}
+              >
                 <div className="flex flex-col items-start gap-1">
                   {navLinks.map((link) => (
-                    <button key={link.href} onClick={() => scrollToSection(link.href)} className="w-full text-left px-2 py-2 text-[15px] font-medium transition-colors" style={{ color: "var(--fl-nav-link)" }} onMouseEnter={(e) => { e.currentTarget.style.color = "var(--fl-nav-link-hover)"; }} onMouseLeave={(e) => { e.currentTarget.style.color = "var(--fl-nav-link)"; }}>
+                    <button
+                      key={link.href}
+                      onClick={() => scrollToSection(link.href)}
+                      className="w-full text-left px-2 py-2 text-[15px] font-medium transition-colors"
+                      style={{ color: "var(--fl-nav-link)" }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = "var(--fl-nav-link-hover)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = "var(--fl-nav-link)";
+                      }}
+                    >
                       {link.label}
                     </button>
                   ))}
                   <div className="mt-4 w-full flex justify-center">
-                    <button onClick={() => scrollToSection(CTA_SECTION)} className="inline-flex items-center justify-center h-10 px-4 rounded-full bg-[hsl(var(--primary))] text-white text-[15px] font-medium hover:opacity-90 active:opacity-80 transition-opacity whitespace-nowrap">
+                    <button
+                      onClick={() => scrollToSection(CTA_SECTION)}
+                      className="inline-flex items-center justify-center h-10 px-4 rounded-full bg-[hsl(var(--primary))] text-white text-[15px] font-medium hover:opacity-90 active:opacity-80 transition-opacity whitespace-nowrap"
+                    >
                       AI Custom Tools
                     </button>
                   </div>
