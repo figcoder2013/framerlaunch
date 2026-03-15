@@ -52,6 +52,14 @@ const Footer = () => {
     }
   };
 
+  const handleGetMyPlan = () => {
+    if (location.pathname === "/") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      navigate("/");
+    }
+  };
+
   const scrollToSection = (href: string) => {
     if (href === "#") return;
     if (location.pathname === "/") {
@@ -70,7 +78,7 @@ const Footer = () => {
         <div className="container mx-auto px-4 max-w-[1100px]">
           <div className="grid md:grid-cols-3 gap-12">
             <div>
-              <a
+              
                 href="/"
                 onClick={handleLogoClick}
                 className="block mb-4"
@@ -88,7 +96,7 @@ const Footer = () => {
               </p>
               <div className="flex gap-3">
                 {socialLinks.map((social) => (
-                  <a
+                  
                     key={social.label}
                     href={social.href}
                     aria-label={social.label}
@@ -166,7 +174,7 @@ const Footer = () => {
             </p>
             <button
               type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              onClick={handleGetMyPlan}
               className="inline-flex items-center justify-center h-[52px] px-8 rounded-full text-[16px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80"
               style={{ background: "hsl(var(--primary))" }}
             >
