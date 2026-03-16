@@ -3,28 +3,28 @@ const categories = [
     title: "AI Micro SaaS",
     tagline: "Turn a focused idea into a working product",
     audience:
-      "For founders with a specific niche, a workflow gap, or an early-stage concept that needs a clear and buildable digital form.",
+      "For founders with a specific niche, a workflow gap, or an early-stage concept that needs a clear and buildable digital form. A focused scope makes the difference between an idea that stays stuck and one that ships.",
     outcome: "A lightweight, usable product built around one clear problem.",
   },
   {
     title: "AI Chatbot",
     tagline: "Replace static forms with a guided experience",
     audience:
-      "For businesses that need a smarter first contact layer. Something that answers, qualifies, and routes users without any manual effort on your side.",
+      "For businesses that need a smarter first contact layer. Something that answers, qualifies, and routes users without any manual effort on your side. Better than a form. More useful than a FAQ page.",
     outcome: "Fewer missed inquiries and a more useful first impression.",
   },
   {
     title: "AI Internal Tools",
     tagline: "Build the tool your team actually needs",
     audience:
-      "For teams with repetitive manual work, scattered operations, or slow internal processes that need a more structured and useful system behind the scenes.",
+      "For teams with repetitive manual work, scattered operations, or slow internal processes that need a more structured system. Not a bloated platform. The right tool for a specific problem, built with the right scope.",
     outcome: "Less overhead and more time on the work that matters.",
   },
   {
     title: "AI Lead Generators",
     tagline: "Qualify interest before it reaches you",
     audience:
-      "For businesses that want better inquiry quality. An interactive, AI-led experience that filters noise and delivers a cleaner path to a real conversation.",
+      "For businesses that want better inquiry quality. An interactive, AI-led experience that filters noise and prepares a cleaner path to a real conversation. More useful than a contact form. More deliberate than a landing page.",
     outcome: "Higher-value leads and a more deliberate contact flow.",
   },
 ];
@@ -45,12 +45,12 @@ const AIToolsCategories = () => {
           </p>
         </div>
 
-        {/* Stacked cards */}
-        <div className="flex flex-col gap-3 max-w-[760px] mx-auto">
+        {/* Grid */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
           {categories.map((cat) => (
             <div
               key={cat.title}
-              className="overflow-hidden rounded-[20px] transition-all duration-200"
+              className="flex flex-col overflow-hidden rounded-[20px] transition-all duration-200"
               style={{
                 background: "var(--wiz-surface)",
                 border: "1px solid var(--wiz-divider)",
@@ -63,71 +63,33 @@ const AIToolsCategories = () => {
                 e.currentTarget.style.borderColor = "var(--wiz-divider)";
               }}
             >
-              {/* Desktop: two-column layout */}
-              <div className="hidden md:grid md:grid-cols-[1fr_1.4fr]">
-                {/* Left */}
-                <div
-                  className="flex flex-col justify-center gap-2 p-8"
-                  style={{ borderRight: "1px solid var(--wiz-divider)" }}
+              {/* Top — name + tagline */}
+              <div className="flex flex-col gap-1.5 px-7 py-6" style={{ borderBottom: "1px solid var(--wiz-divider)" }}>
+                <h3
+                  className="text-[20px] font-semibold leading-[28px] tracking-[-0.01em]"
+                  style={{ color: "var(--wiz-text)" }}
                 >
-                  <h3
-                    className="text-[20px] font-semibold leading-[28px] tracking-[-0.01em]"
-                    style={{ color: "var(--wiz-text)" }}
-                  >
-                    {cat.title}
-                  </h3>
-                  <p className="text-[14px] font-medium leading-[22px]" style={{ color: "hsl(var(--primary))" }}>
-                    {cat.tagline}
-                  </p>
-                </div>
-
-                {/* Right */}
-                <div className="flex flex-col justify-center gap-3 p-8">
-                  <p className="text-[14px] leading-[24px]" style={{ color: "var(--wiz-muted)" }}>
-                    {cat.audience}
-                  </p>
-                  <p
-                    className="text-[14px] font-medium leading-[22px] pt-3"
-                    style={{
-                      color: "var(--wiz-text)",
-                      borderTop: "1px solid var(--wiz-divider)",
-                    }}
-                  >
-                    {cat.outcome}
-                  </p>
-                </div>
+                  {cat.title}
+                </h3>
+                <p className="text-[14px] font-medium leading-[22px]" style={{ color: "hsl(var(--primary))" }}>
+                  {cat.tagline}
+                </p>
               </div>
 
-              {/* Mobile: stacked layout */}
-              <div className="flex flex-col md:hidden">
-                {/* Top */}
-                <div className="flex flex-col gap-1 px-6 py-5" style={{ borderBottom: "1px solid var(--wiz-divider)" }}>
-                  <h3
-                    className="text-[18px] font-semibold leading-[26px] tracking-[-0.01em]"
-                    style={{ color: "var(--wiz-text)" }}
-                  >
-                    {cat.title}
-                  </h3>
-                  <p className="text-[13px] font-medium leading-[20px]" style={{ color: "hsl(var(--primary))" }}>
-                    {cat.tagline}
-                  </p>
-                </div>
-
-                {/* Bottom */}
-                <div className="flex flex-col gap-3 px-6 py-5">
-                  <p className="text-[14px] leading-[24px]" style={{ color: "var(--wiz-muted)" }}>
-                    {cat.audience}
-                  </p>
-                  <p
-                    className="text-[14px] font-medium leading-[22px] pt-3"
-                    style={{
-                      color: "var(--wiz-text)",
-                      borderTop: "1px solid var(--wiz-divider)",
-                    }}
-                  >
-                    {cat.outcome}
-                  </p>
-                </div>
+              {/* Bottom — audience + outcome */}
+              <div className="flex flex-1 flex-col gap-0 px-7 py-6">
+                <p className="flex-1 text-[14px] leading-[24px]" style={{ color: "var(--wiz-muted)" }}>
+                  {cat.audience}
+                </p>
+                <p
+                  className="mt-4 pt-4 text-[14px] font-medium leading-[22px]"
+                  style={{
+                    color: "var(--wiz-text)",
+                    borderTop: "1px solid var(--wiz-divider)",
+                  }}
+                >
+                  {cat.outcome}
+                </p>
               </div>
             </div>
           ))}
