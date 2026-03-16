@@ -13,8 +13,7 @@ const faqs = [
   },
   {
     question: "Do I need to know the exact solution before we start?",
-    answer:
-      "No. Part of the process is helping define the right direction before moving into implementation.",
+    answer: "No. Part of the process is helping define the right direction before moving into implementation.",
   },
   {
     question: "Is this for internal tools or customer-facing products?",
@@ -41,11 +40,11 @@ const AIToolsFAQ = () => {
   };
 
   return (
-    <section className="py-20 md:py-32" style={{ background: "var(--wiz-surface)" }}>
+    <section className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto px-4 max-w-[1100px]">
         {/* Header */}
         <div className="text-center mb-14 md:mb-16">
-          <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">FAQ</h2>
+          <h2 className="fl-section-title pb-1 text-3xl md:text-4xl font-semibold tracking-[-0.02em]">FAQ</h2>
           <div aria-hidden="true" className="h-4 md:h-5" />
           <p
             className="text-[16px] md:text-[17px] leading-[26px] max-w-xl mx-auto"
@@ -65,7 +64,7 @@ const AIToolsFAQ = () => {
                 key={index}
                 className="rounded-[16px] overflow-hidden transition-all duration-200"
                 style={{
-                  background: "var(--wiz-surface-2)",
+                  background: "var(--wiz-surface)",
                   border: isOpen ? "1px solid rgba(0,122,255,0.28)" : "1px solid var(--wiz-divider)",
                 }}
               >
@@ -81,7 +80,7 @@ const AIToolsFAQ = () => {
                     if (!isOpen) e.currentTarget.style.background = "var(--wiz-hover)";
                   }}
                   onMouseLeave={(e) => {
-                    if (!isOpen) e.currentTarget.style.background = isOpen ? "var(--wiz-hover)" : "transparent";
+                    if (!isOpen) e.currentTarget.style.background = "transparent";
                   }}
                 >
                   <span
