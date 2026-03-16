@@ -126,9 +126,8 @@ const ContactSection = () => {
   return (
     <section id="contact" className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto px-4 max-w-[1100px]">
-        {/* Header — top of section */}
         <div className="text-center mb-14 md:mb-16">
-          <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">Contact</h2>
+          <h2 className="fl-section-title pb-1 text-3xl md:text-4xl font-semibold tracking-[-0.02em]">Contact</h2>
           <div aria-hidden="true" className="h-4 md:h-5" />
           <p
             className="text-[16px] md:text-[17px] leading-[28px] max-w-xl mx-auto"
@@ -139,9 +138,7 @@ const ContactSection = () => {
           </p>
         </div>
 
-        {/* Two column layout */}
         <div className="grid grid-cols-1 lg:grid-cols-[30fr_70fr] gap-10 lg:gap-14 items-start">
-          {/* Left — info points, aligned to top */}
           <ul className="flex flex-col gap-4 pt-2">
             {infoPoints.map((point, i) => (
               <li key={i} className="flex items-start gap-3">
@@ -158,7 +155,6 @@ const ContactSection = () => {
             ))}
           </ul>
 
-          {/* Right — Form card */}
           <form
             onSubmit={handleSubmit}
             className="rounded-[20px] overflow-hidden"
@@ -169,7 +165,6 @@ const ContactSection = () => {
             }}
           >
             <div className="p-6 md:p-8 space-y-5" style={{ background: "var(--wiz-surface-2)" }}>
-              {/* Name */}
               <WizInput
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -179,7 +174,6 @@ const ContactSection = () => {
                 disabled={isSubmitting}
               />
 
-              {/* Email */}
               <WizInput
                 type="email"
                 value={formData.email}
@@ -190,13 +184,11 @@ const ContactSection = () => {
                 disabled={isSubmitting}
               />
 
-              {/* Service pills */}
               <div className="space-y-3">
                 <div className="text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-muted)" }}>
                   What are you interested in?
                 </div>
 
-                {/* Desktop: single row flex | Tablet+Mobile: 2x2 grid */}
                 <div className="hidden lg:flex flex-row gap-2">
                   {SERVICE_OPTIONS.map((service) => {
                     const isSelected = services.includes(service);
@@ -225,7 +217,6 @@ const ContactSection = () => {
                   })}
                 </div>
 
-                {/* Tablet + Mobile: 2x2 grid, full width pills */}
                 <div className="grid grid-cols-2 gap-2 lg:hidden">
                   {SERVICE_OPTIONS.map((service) => {
                     const isSelected = services.includes(service);
@@ -255,7 +246,6 @@ const ContactSection = () => {
                 </div>
               </div>
 
-              {/* Message */}
               <WizTextarea
                 value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })}
@@ -267,9 +257,8 @@ const ContactSection = () => {
               />
             </div>
 
-            {/* Footer / Submit */}
             <div
-              className="px-6 md:px-8 py-4"
+              className="px-6 md:px-8 py-4 flex justify-center"
               style={{
                 background: "var(--wiz-surface)",
                 borderTop: "1px solid var(--wiz-divider)",
@@ -278,7 +267,7 @@ const ContactSection = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full h-[52px] rounded-full text-[16px] font-medium text-white inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 disabled:cursor-not-allowed hover:opacity-90 active:opacity-80"
+                className="h-[52px] px-10 w-auto rounded-full text-[16px] font-medium text-white inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 disabled:cursor-not-allowed hover:opacity-90 active:opacity-80"
                 style={{ background: "hsl(var(--primary))" }}
               >
                 {isSubmitting ? (
