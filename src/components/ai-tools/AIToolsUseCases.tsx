@@ -56,7 +56,7 @@ const AIToolsUseCases = () => {
                   border: "1px solid rgba(0,122,255,0.16)",
                 }}
               >
-                Example Project
+                AI Custom Tool
               </span>
 
               <h3
@@ -76,7 +76,7 @@ const AIToolsUseCases = () => {
                 everything in one place.
               </p>
 
-              <a
+              
                 href="#"
                 className="mt-7 inline-flex w-fit items-center gap-2 text-[14px] font-medium transition-opacity hover:opacity-75"
                 style={{ color: "hsl(var(--primary))" }}
@@ -140,7 +140,7 @@ const AIToolsUseCases = () => {
                   border: "1px solid rgba(0,122,255,0.16)",
                 }}
               >
-                Example Project
+                AI Custom Tool
               </span>
 
               <h3
@@ -160,7 +160,7 @@ const AIToolsUseCases = () => {
                 everything in one place.
               </p>
 
-              <a
+              
                 href="#"
                 className="mt-6 inline-flex w-fit items-center gap-2 text-[14px] font-medium transition-opacity hover:opacity-75"
                 style={{ color: "hsl(var(--primary))" }}
