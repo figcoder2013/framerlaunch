@@ -31,7 +31,7 @@ const categories = [
 
 const AIToolsCategories = () => {
   return (
-    <section className="py-20 md:py-32" style={{ background: "var(--wiz-surface)" }}>
+    <section className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto max-w-[1100px] px-4">
         {/* Header */}
         <div className="mb-14 text-center md:mb-16">
@@ -52,7 +52,7 @@ const AIToolsCategories = () => {
               key={cat.title}
               className="flex flex-col overflow-hidden rounded-[20px] transition-all duration-200"
               style={{
-                background: "var(--wiz-surface-2)",
+                background: "var(--wiz-surface)",
                 border: "1px solid var(--wiz-divider)",
                 boxShadow: "var(--wiz-shadow)",
               }}
