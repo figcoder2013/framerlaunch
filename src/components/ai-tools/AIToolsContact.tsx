@@ -170,7 +170,6 @@ const AIToolsContact = () => {
             }}
           >
             <div className="p-6 md:p-8 space-y-5" style={{ background: "var(--wiz-surface-2)" }}>
-              {/* Name */}
               <WizInput
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -180,7 +179,6 @@ const AIToolsContact = () => {
                 disabled={isSubmitting}
               />
 
-              {/* Email */}
               <WizInput
                 type="email"
                 value={formData.email}
@@ -191,7 +189,6 @@ const AIToolsContact = () => {
                 disabled={isSubmitting}
               />
 
-              {/* Service pills */}
               <div className="space-y-3">
                 <div className="text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-muted)" }}>
                   What are you interested in?
@@ -256,7 +253,6 @@ const AIToolsContact = () => {
                 </div>
               </div>
 
-              {/* Message */}
               <WizTextarea
                 value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })}
@@ -270,7 +266,7 @@ const AIToolsContact = () => {
 
             {/* Footer / Submit */}
             <div
-              className="px-6 md:px-8 py-4"
+              className="px-6 md:px-8 py-4 flex justify-center"
               style={{
                 background: "var(--wiz-surface)",
                 borderTop: "1px solid var(--wiz-divider)",
@@ -279,7 +275,7 @@ const AIToolsContact = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full h-[52px] rounded-full text-[16px] font-medium text-white inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 disabled:cursor-not-allowed hover:opacity-90 active:opacity-80"
+                className="h-[52px] px-10 w-auto rounded-full text-[16px] font-medium text-white inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-60 disabled:cursor-not-allowed hover:opacity-90 active:opacity-80"
                 style={{ background: "hsl(var(--primary))" }}
               >
                 {isSubmitting ? (
