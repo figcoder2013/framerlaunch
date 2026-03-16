@@ -1,6 +1,6 @@
 const AIToolsUseCases = () => {
   return (
-    <section className="py-20 md:py-32" style={{ background: "var(--wiz-surface)" }}>
+    <section className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto max-w-[1100px] px-4">
         {/* Header */}
         <div className="mb-14 text-center md:mb-16">
@@ -56,7 +56,7 @@ const AIToolsUseCases = () => {
                   border: "1px solid rgba(0,122,255,0.16)",
                 }}
               >
-                AI Custom Tool
+                AI Micro SaaS
               </span>
 
               <h3
@@ -140,7 +140,7 @@ const AIToolsUseCases = () => {
                   border: "1px solid rgba(0,122,255,0.16)",
                 }}
               >
-                AI Custom Tool
+                AI Micro SaaS
               </span>
 
               <h3
