@@ -12,7 +12,7 @@ const entries = [
   {
     title: "Service businesses that need smarter user flows",
     description:
-      "You want a better way to guide, qualify, or capture demand through a more interactive experience than a standard form or static landing page.",
+      "You need a more interactive way to guide, qualify, and capture demand. Something more useful than a standard form and more deliberate than a static landing page.",
   },
   {
     title: "Teams that need a niche solution, not a bloated platform",
@@ -27,13 +27,16 @@ const AIToolsAudience = () => {
       <div className="container mx-auto max-w-[1100px] px-4">
         {/* Header */}
         <div className="mb-14 text-center md:mb-16">
-          <h2 className="fl-section-title text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
+          <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
             Who This Is For
           </h2>
           <div aria-hidden="true" className="h-4 md:h-5" />
-          <p className="mx-auto max-w-2xl text-[16px] leading-[26px] md:text-[17px]" style={{ color: "var(--wiz-muted)" }}>
-            This offer is designed for businesses, founders, and teams that need a more useful digital solution than
-            another generic website page or a disconnected software stack.
+          <p
+            className="mx-auto max-w-2xl text-[16px] leading-[26px] md:text-[17px]"
+            style={{ color: "var(--wiz-muted)" }}
+          >
+            This offer is for businesses and founders that need a specific digital solution, not another generic website
+            or a disconnected software stack.
           </p>
         </div>
 
@@ -53,7 +56,7 @@ const AIToolsAudience = () => {
               >
                 {entry.title}
               </h3>
-              <p className="mt-3 text-[15px] leading-[24px]" style={{ color: "var(--wiz-muted)" }}>
+              <p className="mt-3 text-[15px] leading-[26px]" style={{ color: "var(--wiz-muted)" }}>
                 {entry.description}
               </p>
             </div>
