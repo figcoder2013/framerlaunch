@@ -1,64 +1,96 @@
-const entries = [
+const categories = [
   {
-    title: "Founders with a focused idea",
-    description:
-      "You have a clear concept, niche workflow, or product direction in mind and need help shaping it into something practical and buildable.",
+    title: "AI Micro SaaS",
+    tagline: "Turn a focused idea into a working product",
+    audience:
+      "For founders with a specific niche, a workflow gap, or an early-stage concept that needs a clear and buildable digital form. A focused scope makes the difference between an idea that stays stuck and one that ships.",
+    outcome: "A lightweight, usable product built around one clear problem.",
   },
   {
-    title: "Businesses with repetitive manual work",
-    description:
-      "Your team spends too much time on admin, coordination, or scattered tasks that could be improved through a more structured internal tool.",
+    title: "AI Chatbot",
+    tagline: "Replace static forms with a guided experience",
+    audience:
+      "For businesses that need a smarter first contact layer. Something that answers, qualifies, and routes users without any manual effort on your side. Better than a form. More useful than a FAQ page.",
+    outcome: "Fewer missed inquiries and a more useful first impression.",
   },
   {
-    title: "Service businesses that need smarter user flows",
-    description:
-      "You need a more interactive way to guide, qualify, and capture demand. Something more useful than a standard form and more deliberate than a static landing page.",
+    title: "AI Internal Tools",
+    tagline: "Build the tool your team actually needs",
+    audience:
+      "For teams with repetitive manual work, scattered operations, or slow internal processes that need a more structured system. Not a bloated platform. The right tool for a specific problem, built with the right scope.",
+    outcome: "Less overhead and more time on the work that matters.",
   },
   {
-    title: "Teams that need a niche solution, not a bloated platform",
-    description:
-      "You do not need a huge system. You need the right tool for a specific problem, built with clarity and realistic scope.",
+    title: "AI Lead Generators",
+    tagline: "Qualify interest before it reaches you",
+    audience:
+      "For businesses that want better inquiry quality. An interactive, AI-led experience that filters noise and prepares a cleaner path to a real conversation. More useful than a contact form. More deliberate than a landing page.",
+    outcome: "Higher-value leads and a more deliberate contact flow.",
   },
 ];
 
-const AIToolsAudience = () => {
+const AIToolsCategories = () => {
   return (
     <section className="py-20 md:py-32" style={{ background: "var(--wiz-surface)" }}>
       <div className="container mx-auto max-w-[1100px] px-4">
         {/* Header */}
         <div className="mb-14 text-center md:mb-16">
-          <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
-            Who This Is For
-          </h2>
+          <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">What I Build</h2>
           <div aria-hidden="true" className="h-4 md:h-5" />
           <p
-            className="mx-auto max-w-2xl text-[16px] leading-[26px] md:text-[17px]"
+            className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px]"
             style={{ color: "var(--wiz-muted)" }}
           >
-            This offer is for businesses and founders that need a specific digital solution, not another generic website
-            or a disconnected software stack.
+            Four distinct solutions under one offer. Each built for a specific problem and a specific type of client.
           </p>
         </div>
 
-        {/* Stacked rows */}
-        <div className="mx-auto max-w-[760px]">
-          {entries.map((entry, i) => (
+        {/* Grid */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
+          {categories.map((cat) => (
             <div
-              key={entry.title}
-              className="py-7 md:py-8"
+              key={cat.title}
+              className="flex flex-col overflow-hidden rounded-[20px] transition-all duration-200"
               style={{
-                borderBottom: i < entries.length - 1 ? "1px solid var(--wiz-divider)" : "none",
+                background: "var(--wiz-surface-2)",
+                border: "1px solid var(--wiz-divider)",
+                boxShadow: "var(--wiz-shadow)",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = "rgba(0,122,255,0.28)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = "var(--wiz-divider)";
               }}
             >
-              <h3
-                className="text-[18px] font-semibold leading-[26px] tracking-[-0.01em] md:text-[20px]"
-                style={{ color: "var(--wiz-text)" }}
-              >
-                {entry.title}
-              </h3>
-              <p className="mt-3 text-[15px] leading-[26px]" style={{ color: "var(--wiz-muted)" }}>
-                {entry.description}
-              </p>
+              {/* Top — name + tagline */}
+              <div className="flex flex-col gap-1.5 px-7 py-6" style={{ borderBottom: "1px solid var(--wiz-divider)" }}>
+                <h3
+                  className="text-[20px] font-semibold leading-[28px] tracking-[-0.01em]"
+                  style={{ color: "var(--wiz-text)" }}
+                >
+                  {cat.title}
+                </h3>
+                <p className="text-[14px] font-medium leading-[22px]" style={{ color: "hsl(var(--primary))" }}>
+                  {cat.tagline}
+                </p>
+              </div>
+
+              {/* Bottom — audience + outcome */}
+              <div className="flex flex-1 flex-col px-7 py-6">
+                <p className="flex-1 text-[14px] leading-[24px]" style={{ color: "var(--wiz-muted)" }}>
+                  {cat.audience}
+                </p>
+                <p
+                  className="mt-4 pt-4 text-[14px] font-medium leading-[22px]"
+                  style={{
+                    color: "var(--wiz-text)",
+                    borderTop: "1px solid var(--wiz-divider)",
+                  }}
+                >
+                  {cat.outcome}
+                </p>
+              </div>
             </div>
           ))}
         </div>
@@ -67,4 +99,4 @@ const AIToolsAudience = () => {
   );
 };
 
-export default AIToolsAudience;
+export default AIToolsCategories;
