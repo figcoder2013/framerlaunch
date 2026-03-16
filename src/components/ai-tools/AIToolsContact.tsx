@@ -124,7 +124,7 @@ const AIToolsContact = () => {
   };
 
   return (
-    <section id="ai-tools-contact" className="py-20 md:py-32" style={{ background: "var(--wiz-surface)" }}>
+    <section id="ai-tools-contact" className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto px-4 max-w-[1100px]">
         {/* Header */}
         <div className="text-center mb-14 md:mb-16">
