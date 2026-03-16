@@ -1,9 +1,9 @@
 import Navbar from "@/components/Navbar";
 import HeroBackground from "@/components/HeroBackground";
 import AIToolsHero from "@/components/ai-tools/AIToolsHero";
-import AIToolsProcess from "@/components/ai-tools/AIToolsProcess";
 import AIToolsCategories from "@/components/ai-tools/AIToolsCategories";
 import AIToolsAudience from "@/components/ai-tools/AIToolsAudience";
+import AIToolsProcess from "@/components/ai-tools/AIToolsProcess";
 import AIToolsUseCases from "@/components/ai-tools/AIToolsUseCases";
 import AIToolsFAQ from "@/components/ai-tools/AIToolsFAQ";
 import AIToolsContact from "@/components/ai-tools/AIToolsContact";
@@ -21,10 +21,10 @@ const AICustomTools = () => {
         </div>
       </div>
 
-      {/* Rest of the page uses normal background */}
-      <AIToolsProcess />
+      {/* Rest of the page */}
       <AIToolsCategories />
       <AIToolsAudience />
+      <AIToolsProcess />
       <AIToolsUseCases />
       <AIToolsFAQ />
       <AIToolsContact />
