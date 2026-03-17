@@ -5,7 +5,13 @@ import Footer from "@/components/Footer";
 import HeroBackground from "@/components/HeroBackground";
 
 const FramerIcon = ({ className = "h-4 w-4" }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 341 511.492" fill="none" aria-hidden="true" className={className}>
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 341 511.492"
+    fill="none"
+    aria-hidden="true"
+    className={className}
+  >
     <path
       fill="currentColor"
       fillRule="nonzero"
@@ -97,11 +103,7 @@ const DomTrifuncevicPage = () => {
   }, []);
 
   const ctaContainerStyle = isDark
-    ? {
-        background: "#060A12",
-        border: "1px solid rgba(0,122,255,0.18)",
-        boxShadow: "0 34px 110px rgba(0,0,0,0.5)",
-      }
+    ? { background: "#060A12", border: "1px solid rgba(0,122,255,0.18)", boxShadow: "0 34px 110px rgba(0,0,0,0.5)" }
     : {
         background: "#EEF4FF",
         border: "1px solid rgba(0,122,255,0.22)",
@@ -152,6 +154,26 @@ const DomTrifuncevicPage = () => {
 
   const ctaPColor = isDark ? "rgba(220,232,248,0.82)" : "var(--wiz-muted)";
 
+  const builtWithNode = (
+    <div className="mt-1.5 flex items-center gap-2">
+      <span className="inline-flex items-center gap-1.5" style={{ color: "var(--wiz-text)" }}>
+        <FramerIcon className="h-[13px] w-[13px]" style={{ color: "var(--wiz-muted)" }} />
+        <span className="text-[14px] font-semibold leading-[20px]">Framer</span>
+      </span>
+      <span className="inline-block w-px h-3 flex-shrink-0" style={{ background: "var(--wiz-divider)" }} />
+      <span className="inline-flex items-center gap-1.5" style={{ color: "var(--wiz-text)" }}>
+        <BoltIcon className="h-[13px] w-[13px]" style={{ color: "var(--wiz-muted)" }} />
+        <span className="text-[14px] font-semibold leading-[20px]">Bolt.new</span>
+      </span>
+    </div>
+  );
+
+  const metaCells: { label: string; value?: string; node?: React.ReactNode }[] = [
+    { label: "Client", value: "Dom Trifunčević" },
+    { label: "Type", value: "Website & Design" },
+    { label: "Built with", node: builtWithNode },
+  ];
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F9FF] dark:bg-[#050117]">
       {/* ── Hero ── */}
@@ -163,14 +185,13 @@ const DomTrifuncevicPage = () => {
             className="flex flex-col items-center justify-center text-center px-4 pt-12 pb-16"
             style={{ minHeight: 360 }}
           >
-            <p className="fl-wiz-kicker mb-4 text-[14px] font-medium leading-[20px]">
-              ✦ Website &amp; Design
-            </p>
+            <p className="fl-wiz-kicker mb-4 text-[14px] font-medium leading-[20px]">✦ Website &amp; Design</p>
             <h1 className="fl-hero-title pb-[2px] font-semibold tracking-[-0.025em] text-[32px] leading-[1.15] md:text-[44px]">
               Dom Trifunčević
             </h1>
             <p className="fl-hero-subtext mt-4 mx-auto max-w-[560px] text-[16px] md:text-[17px] leading-[28px]">
-              A care home website built for a family that needed trust before a decision. Clear room options, 24/7 medical care highlighted upfront, and a structure designed to turn a first visit into a scheduled tour.
+              A care home website built for a family that needed trust before a decision. Clear room options, 24/7
+              medical care highlighted upfront, and a structure designed to turn a first visit into a scheduled tour.
             </p>
           </section>
         </div>
@@ -179,7 +200,6 @@ const DomTrifuncevicPage = () => {
       {/* ── Featured image + Meta ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-12 md:py-16">
         <div className="mx-auto max-w-[1100px] px-4">
-          {/* Featured image */}
           <div
             className="overflow-hidden rounded-[20px]"
             style={{ border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}
@@ -202,11 +222,7 @@ const DomTrifuncevicPage = () => {
               boxShadow: "var(--wiz-shadow)",
             }}
           >
-            {[
-              { label: "Client", value: "Care home, BA" },
-              { label: "Type", value: "Website & Design" },
-              { label: "Built with", value: "Framer + Bolt.new" },
-            ].map((m, i) => (
+            {metaCells.map((m, i) => (
               <div
                 key={m.label}
                 className="px-5 py-4"
@@ -221,9 +237,13 @@ const DomTrifuncevicPage = () => {
                 >
                   {m.label}
                 </p>
-                <p className="mt-1.5 text-[14px] font-semibold leading-[20px]" style={{ color: "var(--wiz-text)" }}>
-                  {m.value}
-                </p>
+                {m.node ? (
+                  m.node
+                ) : (
+                  <p className="mt-1.5 text-[14px] font-semibold leading-[20px]" style={{ color: "var(--wiz-text)" }}>
+                    {m.value}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -237,7 +257,6 @@ const DomTrifuncevicPage = () => {
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             One decision. One website to support it.
           </h2>
-
           <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6">
             {[
               {
@@ -260,7 +279,6 @@ const DomTrifuncevicPage = () => {
                   boxShadow: "var(--wiz-shadow)",
                 }}
               >
-                {/* Top highlight */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-6 top-0 h-px"
@@ -297,7 +315,6 @@ const DomTrifuncevicPage = () => {
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             From brief to delivered website.
           </h2>
-
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {processSteps.map((s) => (
               <div
@@ -347,7 +364,6 @@ const DomTrifuncevicPage = () => {
           >
             Every section designed to answer one question: can I trust this place with someone I love?
           </p>
-
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
             {screens.map((s) => (
               <div
@@ -380,7 +396,6 @@ const DomTrifuncevicPage = () => {
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             What the project delivered.
           </h2>
-
           <div
             className="relative overflow-hidden mt-12 rounded-[20px] p-6 md:p-10"
             style={{
@@ -423,9 +438,7 @@ const DomTrifuncevicPage = () => {
             className="relative overflow-hidden rounded-[28px] px-8 py-14 md:px-16 md:py-16"
             style={ctaContainerStyle}
           >
-            {/* Glow */}
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none" style={ctaGlowStyle} />
-
             <div className="relative z-10 text-center">
               <span className="text-[13px] font-medium leading-[20px]" style={ctaKickerStyle}>
                 ✦ Ready to start your project?
@@ -448,8 +461,6 @@ const DomTrifuncevicPage = () => {
               </button>
             </div>
           </div>
-
-          {/* Back link */}
           <div className="mt-8 flex justify-center">
             <Link
               to="/use-cases"
