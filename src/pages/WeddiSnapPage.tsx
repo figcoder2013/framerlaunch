@@ -1,0 +1,216 @@
+import { useNavigate, Link } from "react-router-dom";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import HeroBackground from "@/components/HeroBackground";
+
+const FigmaIcon = ({ className = "h-4 w-4" }: { className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 346 512.36" fill="none" aria-hidden="true" className={className}>
+    <g fillRule="nonzero">
+      <path fill="currentColor" d="M172.53 246.9c0-42.04 34.09-76.11 76.12-76.11h11.01c.3.01.63-.01.94-.01 47.16 0 85.4 38.25 85.4 85.4 0 47.15-38.24 85.39-85.4 85.39-.31 0-.64-.01-.95-.01l-11 .01c-42.03 0-76.12-34.09-76.12-76.12V246.9z" />
+      <path fill="currentColor" d="M0 426.98c0-47.16 38.24-85.41 85.4-85.41l87.13.01v84.52c0 47.65-39.06 86.26-86.71 86.26C38.67 512.36 0 474.13 0 426.98z" />
+      <path fill="currentColor" d="M172.53.01v170.78h87.13c.3-.01.63.01.94.01 47.16 0 85.4-38.25 85.4-85.4C346 38.24 307.76 0 260.6 0c-.31 0-.64.01-.95.01h-87.12z" />
+      <path fill="currentColor" d="M0 85.39c0 47.16 38.24 85.4 85.4 85.4h87.13V.01H85.39C38.24.01 0 38.24 0 85.39z" />
+      <path fill="currentColor" d="M0 256.18c0 47.16 38.24 85.4 85.4 85.4h87.13V170.8H85.39C38.24 170.8 0 209.03 0 256.18z" />
+    </g>
+  </svg>
+);
+
+const LovableIcon = ({ className = "h-4 w-4" }: { className?: string }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" aria-hidden="true" className={className}>
+    <path fillRule="evenodd" clipRule="evenodd" d="M151.083 0c83.413 0 151.061 67.819 151.061 151.467v57.6h50.283c83.413 0 151.082 67.797 151.082 151.466 0 83.691-67.626 151.467-151.082 151.467H0V151.467C0 67.84 67.627 0 151.083 0z" fill="currentColor" />
+  </svg>
+);
+
+const processSteps = [
+  { num: "01", title: "Discovery", subtitle: "Understanding the funnel", body: "Mapped how guests interact with the event and where the agency loses contact." },
+  { num: "02", title: "Structure", subtitle: "Information architecture", body: "Defined the gallery flow, upload experience and how leads are captured passively." },
+  { num: "03", title: "Design", subtitle: "UI/UX in Figma", body: "Built a calm, mobile-first interface that works in a noisy event environment." },
+  { num: "04", title: "Build", subtitle: "Handoff to Lovable", body: "Delivered a production-ready design spec and assisted in the build phase." },
+];
+
+const screens = [
+  { label: "QR code entry", img: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&auto=format&fit=crop&q=70" },
+  { label: "Video gallery", img: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400&auto=format&fit=crop&q=70" },
+  { label: "Upload experience", img: "https://images.unsplash.com/photo-1529543544282-ea99407407c1?w=400&auto=format&fit=crop&q=70" },
+  { label: "Live wall", img: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400&auto=format&fit=crop&q=70" },
+];
+
+const outcomes = [
+  { title: "A working lead system", body: "Every event now generates a list of engaged guests who have already interacted with the agency's product." },
+  { title: "Zero friction upload", body: "The QR entry and upload flow works without an account, app install, or any technical knowledge." },
+  { title: "Reusable for any event", body: "WeddiSnap is not a wedding product. It works for any celebration: birthdays, corporate events, graduations." },
+];
+
+const WeddiSnapPage = () => {
+  const navigate = useNavigate();
+
+  return (
+    <div className="min-h-screen flex flex-col" style={{ background: "var(--wiz-surface)" }}>
+      {/* ── Hero ── */}
+      <div className="relative">
+        <HeroBackground />
+        <div className="relative z-10">
+          <Navbar />
+          <section className="flex flex-col items-center justify-center text-center px-4 pt-12 pb-16" style={{ minHeight: 360 }}>
+            <Link to="/use-cases" className="inline-flex items-center gap-1 text-[13px] font-medium mb-6" style={{ color: "hsl(var(--primary))" }}>
+              ← All case studies
+            </Link>
+            <p className="fl-wiz-kicker mb-4">✦ UI/UX Design · AI Lead Generator</p>
+            <h1 className="fl-hero-title">WeddiSnap</h1>
+            <p className="fl-hero-subtext mx-auto mt-5 max-w-2xl">
+              A private video gallery app for celebrations. Built for a photography agency in Slovenia as a tool that brings in new clients through every event it powers.
+            </p>
+
+            {/* Pills + tools row */}
+            <div className="flex flex-wrap items-center justify-center gap-2 mt-7">
+              <span className="inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium" style={{ background: "var(--wiz-selected-tint)", color: "hsl(var(--primary))", border: "1px solid rgba(0,122,255,0.16)" }}>
+                UI/UX Design
+              </span>
+              <span className="inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium" style={{ background: "transparent", color: "hsl(var(--primary))", border: "1px solid hsl(var(--primary))" }}>
+                AI Lead Generator
+              </span>
+              <span className="text-muted-foreground text-[10px]">·</span>
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium" style={{ color: "var(--wiz-muted)" }}>
+                <FigmaIcon className="h-3.5 w-3.5" /> Figma
+              </span>
+              <span className="h-3 w-px" style={{ background: "var(--wiz-divider)" }} />
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium" style={{ color: "var(--wiz-muted)" }}>
+                <LovableIcon className="h-3.5 w-3.5" /> Lovable.dev
+              </span>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {/* ── Featured image + Meta ── */}
+      <section className="bg-[#F6F9FF] dark:bg-[#050117] py-12 md:py-16">
+        <div className="mx-auto max-w-[1100px] px-4">
+          <div className="overflow-hidden rounded-[20px]" style={{ border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}>
+            <div className="relative w-full" style={{ aspectRatio: "16/9" }}>
+              <img src="https://images.unsplash.com/photo-1519741497674-611481863552?w=1200&auto=format&fit=crop&q=80" alt="WeddiSnap project" className="absolute inset-0 h-full w-full object-cover" />
+            </div>
+          </div>
+
+          {/* Meta strip */}
+          <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4 rounded-[16px] p-5" style={{ background: "var(--wiz-surface)", border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}>
+            {[
+              { label: "Client", value: "Photography agency, SL" },
+              { label: "Category", value: "UI/UX Design" },
+              { label: "Tools", value: "Figma + Lovable.dev" },
+              { label: "Status", value: "80% Complete" },
+            ].map((m) => (
+              <div key={m.label}>
+                <p className="text-[12px] font-medium uppercase tracking-wider" style={{ color: "var(--wiz-muted)" }}>{m.label}</p>
+                <p className="mt-1 text-[14px] font-semibold" style={{ color: "var(--wiz-text)" }}>{m.value}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Problem / Solution ── */}
+      <section className="py-16 md:py-24" style={{ background: "var(--wiz-surface)" }}>
+        <div className="mx-auto max-w-[1100px] px-4">
+          <p className="fl-wiz-kicker mb-4 text-center">✦ The brief</p>
+          <h2 className="fl-section-title text-center text-3xl font-semibold tracking-[-0.02em] md:text-4xl">One problem. One clear solution.</h2>
+
+          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6">
+            {[
+              { label: "Problem", title: "Guests leave with memories. The agency leaves with nothing.", body: "After every event, guests shot hundreds of videos. Those videos never reached the agency and the agency had no system to turn happy guests into future leads." },
+              { label: "Solution", title: "A private gallery that works as a lead funnel.", body: "WeddiSnap gives guests a QR-accessible space to upload and share their videos. In return, the agency builds a direct connection with every person who attended the event." },
+            ].map((card) => (
+              <div key={card.label} className="rounded-[16px] p-6 md:p-8" style={{ background: "var(--wiz-surface)", border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}>
+                <span className="inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium mb-4" style={{ background: "var(--wiz-selected-tint)", color: "hsl(var(--primary))", border: "1px solid rgba(0,122,255,0.16)" }}>
+                  {card.label}
+                </span>
+                <h3 className="text-[18px] font-semibold leading-snug mb-3" style={{ color: "var(--wiz-text)" }}>{card.title}</h3>
+                <p className="text-[15px] leading-relaxed" style={{ color: "var(--wiz-muted)" }}>{card.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Design Process ── */}
+      <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
+        <div className="mx-auto max-w-[1100px] px-4">
+          <p className="fl-wiz-kicker mb-4 text-center">✦ Design process</p>
+          <h2 className="fl-section-title text-center text-3xl font-semibold tracking-[-0.02em] md:text-4xl">From brief to delivered interface.</h2>
+
+          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {processSteps.map((s) => (
+              <div key={s.num} className="rounded-[16px] p-6" style={{ background: "var(--wiz-surface)", border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}>
+                <span className="text-[12px] font-bold uppercase tracking-wider" style={{ color: "hsl(var(--primary))" }}>Step {s.num}</span>
+                <h3 className="mt-3 text-[17px] font-semibold" style={{ color: "var(--wiz-text)" }}>{s.subtitle}</h3>
+                <p className="mt-2 text-[14px] leading-relaxed" style={{ color: "var(--wiz-muted)" }}>{s.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Interface Screens ── */}
+      <section className="py-16 md:py-24" style={{ background: "var(--wiz-surface)" }}>
+        <div className="mx-auto max-w-[1100px] px-4">
+          <p className="fl-wiz-kicker mb-4 text-center">✦ Interface</p>
+          <h2 className="fl-section-title text-center text-3xl font-semibold tracking-[-0.02em] md:text-4xl">Designed for events. Built for phones.</h2>
+          <p className="mx-auto mt-5 max-w-2xl text-center text-[16px] leading-[26px] text-muted-foreground">
+            Every screen built around one question: what would a guest do at 11 PM, at a wedding, with one hand free?
+          </p>
+
+          <div className="mt-12 grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+            {screens.map((s) => (
+              <div key={s.label} className="rounded-[16px] overflow-hidden" style={{ background: "var(--wiz-surface)", border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}>
+                <div className="relative w-full" style={{ aspectRatio: "9/16" }}>
+                  <img src={s.img} alt={s.label} className="absolute inset-0 h-full w-full object-cover" />
+                </div>
+                <p className="px-3 py-3 text-center text-[13px] font-medium" style={{ color: "var(--wiz-text)" }}>{s.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Outcome ── */}
+      <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
+        <div className="mx-auto max-w-[1100px] px-4">
+          <p className="fl-wiz-kicker mb-4 text-center">✦ Outcome</p>
+          <h2 className="fl-section-title text-center text-3xl font-semibold tracking-[-0.02em] md:text-4xl">What the project delivered.</h2>
+
+          <div className="mt-12 rounded-[20px] p-6 md:p-8" style={{ background: "var(--wiz-surface)", border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-0">
+              {outcomes.map((o, i) => (
+                <div key={o.title} className={`${i > 0 ? "border-t md:border-t-0 md:border-l pt-6 md:pt-0 md:pl-6" : ""}`} style={{ borderColor: "var(--wiz-divider)" }}>
+                  <h3 className="text-[17px] font-semibold mb-2" style={{ color: "var(--wiz-text)" }}>{o.title}</h3>
+                  <p className="text-[14px] leading-relaxed" style={{ color: "var(--wiz-muted)" }}>{o.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── CTA ── */}
+      <section className="py-16 md:py-24" style={{ background: "var(--wiz-surface)" }}>
+        <div className="mx-auto max-w-[700px] px-4">
+          <div className="rounded-[20px] p-8 md:p-12 text-center" style={{ background: "var(--wiz-surface)", border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}>
+            <p className="fl-wiz-kicker mb-4">✦ Ready to start your project?</p>
+            <h2 className="fl-section-title text-2xl font-semibold tracking-[-0.02em] md:text-3xl">Let's build something that works for your business.</h2>
+            <p className="mt-4 text-[15px] leading-relaxed text-muted-foreground">Start with an AI-generated plan, or reach out directly.</p>
+            <button
+              onClick={() => navigate("/")}
+              className="mt-8 inline-flex items-center justify-center h-11 px-6 rounded-full text-[15px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80"
+              style={{ background: "hsl(var(--primary))" }}
+            >
+              Get my plan
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <Footer />
+    </div>
+  );
+};
+
+export default WeddiSnapPage;
