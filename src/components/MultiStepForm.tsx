@@ -109,11 +109,11 @@ const MultiStepForm = () => {
   const handleSubmit = async () => {
     setIsSubmitting(true);
 
-    let leadId = localStorage.getItem("preview_lead_id");
-    if (!leadId) {
-      leadId = crypto.randomUUID();
-      localStorage.setItem("preview_lead_id", leadId);
-    }
+    // Always generate a new lead_id for each submission.
+    // Reusing a stale lead_id from localStorage causes cached AI output
+    // and LEAD_NOT_FOUND errors in request-verification.
+    const leadId = crypto.randomUUID();
+    localStorage.setItem("preview_lead_id", leadId);
 
     // Build backend-safe payload (compatibility + new signal)
     const wizardPayload = buildWizardPayload(formData);
@@ -444,7 +444,7 @@ const Segmented = ({
   const gridExtra = fixedHeight48 ? "h-full" : "";
   const btnHeightClass = fixedHeight48 ? "h-full" : "h-11 sm:h-8";
 
-  // ✅ FIX: On mobile (stacked vertical), rounded-full makes a huge “oval container”.
+  // ✅ FIX: On mobile (stacked vertical), rounded-full makes a huge "oval container".
   // We keep rounded-full on sm+ (horizontal), but use rounded-2xl on mobile.
   const radiusClass = stackOnMobile ? "rounded-2xl sm:rounded-full" : "rounded-full";
 
