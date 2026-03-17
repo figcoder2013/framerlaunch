@@ -17,6 +17,7 @@ import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfUse from "./pages/TermsOfUse";
 import AICustomTools from "./pages/AICustomTools";
 import CreatorPage from "./pages/CreatorPage";
+import AllCaseStudies from "./pages/AllCaseStudies";
 
 const queryClient = new QueryClient();
 
@@ -40,6 +41,7 @@ const App = () => (
           <Route path="/terms-of-use" element={<TermsOfUse />} />
           <Route path="/ai-custom-tools" element={<AICustomTools />} />
           <Route path="/creator" element={<CreatorPage />} />
+          <Route path="/use-cases" element={<AllCaseStudies />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

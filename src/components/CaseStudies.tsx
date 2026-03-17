@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
 const caseStudies = [
@@ -20,6 +21,7 @@ const caseStudies = [
 ];
 
 const CaseStudies = () => {
+  const navigate = useNavigate();
   return (
     <section className="bg-[#F6F9FF] py-20 dark:bg-[#050117] md:py-32" id="case-studies">
       <div className="container mx-auto max-w-[1100px] px-4">
@@ -110,6 +112,7 @@ const CaseStudies = () => {
         <div className="mt-12 text-center">
           <Button
             variant="outline"
+            onClick={() => navigate("/use-cases")}
             className="h-11 rounded-full px-5 text-[15px] font-medium text-foreground transition-colors"
             style={{
               borderColor: "hsl(var(--primary))",
