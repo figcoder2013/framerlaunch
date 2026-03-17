@@ -112,6 +112,7 @@ const CaseStudies = () => {
         <div className="mt-12 text-center">
           <Button
             variant="outline"
+            onClick={() => navigate("/use-cases")}
             className="h-11 rounded-full px-5 text-[15px] font-medium text-foreground transition-colors"
             style={{
               borderColor: "hsl(var(--primary))",
