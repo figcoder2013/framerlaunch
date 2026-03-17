@@ -110,11 +110,7 @@ const WeddiSnapPage = () => {
   }, []);
 
   const ctaContainerStyle = isDark
-    ? {
-        background: "#060A12",
-        border: "1px solid rgba(0,122,255,0.18)",
-        boxShadow: "0 34px 110px rgba(0,0,0,0.5)",
-      }
+    ? { background: "#060A12", border: "1px solid rgba(0,122,255,0.18)", boxShadow: "0 34px 110px rgba(0,0,0,0.5)" }
     : {
         background: "#EEF4FF",
         border: "1px solid rgba(0,122,255,0.22)",
@@ -165,6 +161,27 @@ const WeddiSnapPage = () => {
 
   const ctaPColor = isDark ? "rgba(220,232,248,0.82)" : "var(--wiz-muted)";
 
+  const builtWithNode = (
+    <div className="mt-1.5 flex items-center gap-2">
+      <span className="inline-flex items-center gap-1.5" style={{ color: "var(--wiz-text)" }}>
+        <FigmaIcon className="h-[13px] w-[13px]" style={{ color: "var(--wiz-muted)" }} />
+        <span className="text-[14px] font-semibold leading-[20px]">Figma</span>
+      </span>
+      <span className="inline-block w-px h-3 flex-shrink-0" style={{ background: "var(--wiz-divider)" }} />
+      <span className="inline-flex items-center gap-1.5" style={{ color: "var(--wiz-text)" }}>
+        <LovableIcon className="h-[13px] w-[13px]" style={{ color: "var(--wiz-muted)" }} />
+        <span className="text-[14px] font-semibold leading-[20px]">Lovable.dev</span>
+      </span>
+    </div>
+  );
+
+  const metaCells: { label: string; value?: string; node?: React.ReactNode }[] = [
+    { label: "Client", value: "Photography agency, SL" },
+    { label: "Type", value: "UI/UX Design" },
+    { label: "Built with", node: builtWithNode },
+    { label: "AI Custom Tools", value: "AI Lead Generator" },
+  ];
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F9FF] dark:bg-[#050117]">
       {/* ── Hero ── */}
@@ -193,7 +210,6 @@ const WeddiSnapPage = () => {
       {/* ── Featured image + Meta ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-12 md:py-16">
         <div className="mx-auto max-w-[1100px] px-4">
-          {/* Featured image */}
           <div
             className="overflow-hidden rounded-[20px]"
             style={{ border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}
@@ -209,19 +225,14 @@ const WeddiSnapPage = () => {
 
           {/* Meta strip */}
           <div
-            className="mt-6 grid grid-cols-2 md:grid-cols-4 rounded-[16px] overflow-hidden"
+            className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 rounded-[16px] overflow-hidden"
             style={{
               background: "var(--wiz-surface)",
               border: "1px solid var(--wiz-divider)",
               boxShadow: "var(--wiz-shadow)",
             }}
           >
-            {[
-              { label: "Client", value: "Photography agency, SL" },
-              { label: "Type", value: "UI/UX Design" },
-              { label: "Built with", value: "Figma + Lovable.dev" },
-              { label: "AI Custom Tools", value: "AI Lead Generator" },
-            ].map((m, i) => (
+            {metaCells.map((m, i) => (
               <div
                 key={m.label}
                 className="px-5 py-4"
@@ -236,9 +247,13 @@ const WeddiSnapPage = () => {
                 >
                   {m.label}
                 </p>
-                <p className="mt-1.5 text-[14px] font-semibold leading-[20px]" style={{ color: "var(--wiz-text)" }}>
-                  {m.value}
-                </p>
+                {m.node ? (
+                  m.node
+                ) : (
+                  <p className="mt-1.5 text-[14px] font-semibold leading-[20px]" style={{ color: "var(--wiz-text)" }}>
+                    {m.value}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -252,7 +267,6 @@ const WeddiSnapPage = () => {
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             One problem. One clear solution.
           </h2>
-
           <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6">
             {[
               {
@@ -275,7 +289,6 @@ const WeddiSnapPage = () => {
                   boxShadow: "var(--wiz-shadow)",
                 }}
               >
-                {/* Top highlight */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-6 top-0 h-px"
@@ -312,7 +325,6 @@ const WeddiSnapPage = () => {
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             From brief to delivered interface.
           </h2>
-
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {processSteps.map((s) => (
               <div
@@ -362,7 +374,6 @@ const WeddiSnapPage = () => {
           >
             Every screen built around one question: what would a guest do at 11 PM, at a wedding, with one hand free?
           </p>
-
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
             {screens.map((s) => (
               <div
@@ -395,7 +406,6 @@ const WeddiSnapPage = () => {
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             What the project delivered.
           </h2>
-
           <div
             className="relative overflow-hidden mt-12 rounded-[20px] p-6 md:p-10"
             style={{
@@ -438,9 +448,7 @@ const WeddiSnapPage = () => {
             className="relative overflow-hidden rounded-[28px] px-8 py-14 md:px-16 md:py-16"
             style={ctaContainerStyle}
           >
-            {/* Glow */}
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none" style={ctaGlowStyle} />
-
             <div className="relative z-10 text-center">
               <span className="text-[13px] font-medium leading-[20px]" style={ctaKickerStyle}>
                 ✦ Ready to start your project?
@@ -463,8 +471,6 @@ const WeddiSnapPage = () => {
               </button>
             </div>
           </div>
-
-          {/* Back link */}
           <div className="mt-8 flex justify-center">
             <Link
               to="/use-cases"
