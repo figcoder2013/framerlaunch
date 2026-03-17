@@ -19,6 +19,7 @@ import AICustomTools from "./pages/AICustomTools";
 import CreatorPage from "./pages/CreatorPage";
 import AllCaseStudies from "./pages/AllCaseStudies";
 import WeddiSnapPage from "@/pages/WeddiSnapPage";
+import DomTrifuncevicPage from "@/pages/DomTrifuncevicPage";
 
 const queryClient = new QueryClient();
 
