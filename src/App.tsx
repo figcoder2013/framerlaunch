@@ -20,6 +20,7 @@ import CreatorPage from "./pages/CreatorPage";
 import AllCaseStudies from "./pages/AllCaseStudies";
 import WeddiSnapPage from "@/pages/WeddiSnapPage";
 import DomTrifuncevicPage from "@/pages/DomTrifuncevicPage";
+import VienaTourPage from "@/pages/VienaTourPage";
 
 const queryClient = new QueryClient();
 
@@ -46,6 +47,7 @@ const App = () => (
           <Route path="/use-cases" element={<AllCaseStudies />} />
           <Route path="/use-cases/weddisnap" element={<WeddiSnapPage />} />
           <Route path="/use-cases/dom-trifuncevic" element={<DomTrifuncevicPage />} />
+          <Route path="/use-cases/viena-tour" element={<VienaTourPage />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
