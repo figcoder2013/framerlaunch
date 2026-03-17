@@ -43,6 +43,7 @@ const App = () => (
           <Route path="/ai-custom-tools" element={<AICustomTools />} />
           <Route path="/creator" element={<CreatorPage />} />
           <Route path="/use-cases" element={<AllCaseStudies />} />
+          <Route path="/use-cases/weddisnap" element={<WeddiSnapPage />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
