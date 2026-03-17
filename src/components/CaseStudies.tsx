@@ -21,6 +21,7 @@ const caseStudies = [
 ];
 
 const CaseStudies = () => {
+  const navigate = useNavigate();
   return (
     <section className="bg-[#F6F9FF] py-20 dark:bg-[#050117] md:py-32" id="case-studies">
       <div className="container mx-auto max-w-[1100px] px-4">
