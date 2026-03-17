@@ -1,34 +1,25 @@
 
 
-# Diagnosis & Resolution: Stale Content on www.figcoder.com
+## Plan: Create WeddiSnap Case Study Page
 
-## Root Cause
+### Changes (2 files)
 
-The site serves a cached/stale asset bundle from the CDN edge. Your DNS, domain binding, code, and edge functions are all correct. The CDN has not yet invalidated its cache for the new domain.
+**1. New file: `src/pages/WeddiSnapPage.tsx`**
+- Full case study page with 7 sections matching the spec exactly
+- Uses `Navbar`, `HeroBackground`, `Footer` following `AllCaseStudies.tsx` pattern
+- Hero (360px min-height): back link, kicker, H1, subtext, pills+tools row
+- Featured image (16:9 Unsplash) + 4-column meta strip (2-col on mobile)
+- Problem/Solution: two side-by-side cards stacking on mobile
+- Design Process: 4 step cards in a row (2x2 on tablet, 1-col on small mobile)
+- Interface Screens: 2x2 grid of 9:16 phone mockups with labels
+- Outcome: 3 blocks with vertical dividers (horizontal on mobile)
+- CTA: centered card with "Get my plan" button navigating to "/"
+- Alternating section backgrounds, all wiz tokens, fl- CSS classes
+- Reuses Figma and Lovable SVG icons inline (same as AllCaseStudies)
 
-## Recommended Action: Republish Only
+**2. `src/App.tsx`**
+- Add import for `WeddiSnapPage`
+- Add route `<Route path="/use-cases/weddisnap" element={<WeddiSnapPage />} />` before catch-all
 
-Click **Publish** in the Lovable editor (top-right). That is the only action needed.
-
-## Why Republish Is Safe
-
-- Republish rebuilds and redeploys the **exact current codebase** — no code is modified.
-- It does not touch edge functions, secrets, environment variables, or database state.
-- It does not alter domain settings, DNS, or SSL certificates.
-- It does not change email verification flow, Resend configuration, or sender addresses.
-- It does not change routing logic, branding, or hardcoded domain references.
-- It triggers a CDN cache invalidation, which forces edge servers to fetch the fresh build.
-- All existing data, RLS policies, and auth flows remain untouched.
-
-## If Republish Does Not Resolve It
-
-1. Hard-refresh your browser (`Ctrl+Shift+R` / `Cmd+Shift+R`) or open in Incognito.
-2. If still stale, contact Lovable support and request a manual CDN cache purge for `figcoder.com` and `www.figcoder.com`.
-
-## Out of Scope (intentionally deferred)
-
-- Updating hardcoded `framerlaunch.com` references
-- Updating secrets/environment variables
-- Removing old domain from project settings
-- Any code, edge function, or configuration changes
+No other files modified.
 
