@@ -162,7 +162,7 @@ const DomTrifuncevicPage = () => {
       </span>
       <span className="inline-block w-px h-3 flex-shrink-0" style={{ background: "var(--wiz-divider)" }} />
       <span className="inline-flex items-center gap-1.5" style={{ color: "var(--wiz-text)" }}>
-        <BoltIcon className="h-[13px] w-[13px]" style={{ color: "var(--wiz-muted)" }} />
+        <BoltIcon className="h-[13px] w-[13px] text-[var(--wiz-muted)]" />
         <span className="text-[14px] font-semibold leading-[20px]">Bolt.new</span>
       </span>
     </div>
