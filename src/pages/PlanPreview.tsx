@@ -133,6 +133,21 @@ const looksGenericPreview = (text: string): boolean => {
   return hits >= 2;
 };
 
+// ─── Fallback recovery: read wizard_data from localStorage ───────────────────
+// If generate-preview was called from MultiStepForm but the plan was never
+// saved (e.g. OpenAI timeout, network error), PlanPreview can recover by
+// re-sending wizard_data so the Edge Function can create the plan from scratch.
+// In the happy path (plan already in DB), wizard_data is silently ignored.
+const getStoredWizardData = (): object | undefined => {
+  try {
+    const raw = localStorage.getItem("wizard_data");
+    return raw ? JSON.parse(raw) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+// ─────────────────────────────────────────────────────────────────────────────
+
 const PlanPreview = () => {
   const [searchParams] = useSearchParams();
 
@@ -221,6 +236,13 @@ const PlanPreview = () => {
       error: null,
     };
 
+    // ─── Fallback recovery ────────────────────────────────────────────────────
+    // Read wizard_data from localStorage. Sent as fallback so the Edge Function
+    // can create the plan if it was never saved (e.g. prior network error).
+    // Ignored by the function when a cached plan already exists in the DB.
+    const storedWizardData = getStoredWizardData();
+    // ─────────────────────────────────────────────────────────────────────────
+
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -231,7 +253,11 @@ const PlanPreview = () => {
           "Cache-Control": "no-cache",
           Pragma: "no-cache",
         },
-        body: JSON.stringify({ lead_id: leadId, force }),
+        body: JSON.stringify({
+          lead_id: leadId,
+          force,
+          ...(storedWizardData ? { wizard_data: storedWizardData } : {}),
+        }),
       });
 
       const beBuildTag = res.headers.get("x-build-tag") || undefined;
