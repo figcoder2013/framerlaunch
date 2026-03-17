@@ -157,7 +157,7 @@ const DomTrifuncevicPage = () => {
   const builtWithNode = (
     <div className="mt-1.5 flex items-center gap-2">
       <span className="inline-flex items-center gap-1.5" style={{ color: "var(--wiz-text)" }}>
-        <FramerIcon className="h-[13px] w-[13px]" style={{ color: "var(--wiz-muted)" }} />
+        <FramerIcon className="h-[13px] w-[13px] text-[var(--wiz-muted)]" />
         <span className="text-[14px] font-semibold leading-[20px]">Framer</span>
       </span>
       <span className="inline-block w-px h-3 flex-shrink-0" style={{ background: "var(--wiz-divider)" }} />
