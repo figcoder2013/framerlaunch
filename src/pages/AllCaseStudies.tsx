@@ -4,34 +4,61 @@ import Navbar from "@/components/Navbar";
 import HeroBackground from "@/components/HeroBackground";
 import Footer from "@/components/Footer";
 
-/* ── Small tool SVGs (from ToolsSection patterns) ── */
+/* ── Small tool SVGs ── */
 const FigmaIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 346 512.36" fill="none" className="h-4 w-4">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 346 512.36" fill="none" className="h-[14px] w-[14px]">
     <g fillRule="nonzero">
-      <path fill="currentColor" d="M172.53 246.9c0-42.04 34.09-76.11 76.12-76.11h11.01c.3.01.63-.01.94-.01 47.16 0 85.4 38.25 85.4 85.4 0 47.15-38.24 85.39-85.4 85.39-.31 0-.64-.01-.95-.01l-11 .01c-42.03 0-76.12-34.09-76.12-76.12V246.9z" />
-      <path fill="currentColor" d="M0 426.98c0-47.16 38.24-85.41 85.4-85.41l87.13.01v84.52c0 47.65-39.06 86.26-86.71 86.26C38.67 512.36 0 474.13 0 426.98z" />
-      <path fill="currentColor" d="M172.53.01v170.78h87.13c.3-.01.63.01.94.01 47.16 0 85.4-38.25 85.4-85.4C346 38.24 307.76 0 260.6 0c-.31 0-.64.01-.95.01h-87.12z" />
+      <path
+        fill="currentColor"
+        d="M172.53 246.9c0-42.04 34.09-76.11 76.12-76.11h11.01c.3.01.63-.01.94-.01 47.16 0 85.4 38.25 85.4 85.4 0 47.15-38.24 85.39-85.4 85.39-.31 0-.64-.01-.95-.01l-11 .01c-42.03 0-76.12-34.09-76.12-76.12V246.9z"
+      />
+      <path
+        fill="currentColor"
+        d="M0 426.98c0-47.16 38.24-85.41 85.4-85.41l87.13.01v84.52c0 47.65-39.06 86.26-86.71 86.26C38.67 512.36 0 474.13 0 426.98z"
+      />
+      <path
+        fill="currentColor"
+        d="M172.53.01v170.78h87.13c.3-.01.63.01.94.01 47.16 0 85.4-38.25 85.4-85.4C346 38.24 307.76 0 260.6 0c-.31 0-.64.01-.95.01h-87.12z"
+      />
       <path fill="currentColor" d="M0 85.39c0 47.16 38.24 85.4 85.4 85.4h87.13V.01H85.39C38.24.01 0 38.24 0 85.39z" />
-      <path fill="currentColor" d="M0 256.18c0 47.16 38.24 85.4 85.4 85.4h87.13V170.8H85.39C38.24 170.8 0 209.03 0 256.18z" />
+      <path
+        fill="currentColor"
+        d="M0 256.18c0 47.16 38.24 85.4 85.4 85.4h87.13V170.8H85.39C38.24 170.8 0 209.03 0 256.18z"
+      />
     </g>
   </svg>
 );
 
 const FramerIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 341 511.492" fill="none" className="h-4 w-4">
-    <path fill="currentColor" fillRule="nonzero" clipRule="evenodd" d="M170.5 340.995v170.497L0 340.992V170.5h170.5L0 0h341v170.5H170.5L341 340.999z" />
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 341 511.492" fill="none" className="h-[14px] w-[14px]">
+    <path
+      fill="currentColor"
+      fillRule="nonzero"
+      clipRule="evenodd"
+      d="M170.5 340.995v170.497L0 340.992V170.5h170.5L0 0h341v170.5H170.5L341 340.999z"
+    />
   </svg>
 );
 
 const BoltIcon = () => (
-  <svg viewBox="0 0 16 16" fill="none" className="h-[18px] w-[18px]">
-    <path fillRule="evenodd" clipRule="evenodd" d="M8.64368 11.7731C7.91976 11.7731 7.20901 11.5147 6.80099 10.9591L6.65707 11.6143L4 13L4.28684 11.6143L6.22186 3H8.59103L7.9066 6.03634C8.45941 5.44199 8.97273 5.22234 9.63083 5.22234C11.0523 5.22234 12 6.1397 12 7.81938C12 9.55074 10.9076 11.7731 8.64368 11.7731ZM9.55186 8.31036C9.55186 9.11144 8.97273 9.71871 8.22249 9.71871C7.8013 9.71871 7.4196 9.56366 7.16952 9.29233L7.53806 7.70309C7.81447 7.43176 8.13036 7.27671 8.49889 7.27671C9.06486 7.27671 9.55186 7.69017 9.55186 8.31036Z" fill="currentColor" />
+  <svg viewBox="0 0 16 16" fill="none" className="h-[16px] w-[16px]">
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M8.64368 11.7731C7.91976 11.7731 7.20901 11.5147 6.80099 10.9591L6.65707 11.6143L4 13L4.28684 11.6143L6.22186 3H8.59103L7.9066 6.03634C8.45941 5.44199 8.97273 5.22234 9.63083 5.22234C11.0523 5.22234 12 6.1397 12 7.81938C12 9.55074 10.9076 11.7731 8.64368 11.7731ZM9.55186 8.31036C9.55186 9.11144 8.97273 9.71871 8.22249 9.71871C7.8013 9.71871 7.4196 9.56366 7.16952 9.29233L7.53806 7.70309C7.81447 7.43176 8.13036 7.27671 8.49889 7.27671C9.06486 7.27671 9.55186 7.69017 9.55186 8.31036Z"
+      fill="currentColor"
+    />
   </svg>
 );
 
 const LovableIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" className="h-4 w-4">
-    <path fillRule="evenodd" clipRule="evenodd" d="M151.083 0c83.413 0 151.061 67.819 151.061 151.467v57.6h50.283c83.413 0 151.082 67.797 151.082 151.466 0 83.691-67.626 151.467-151.082 151.467H0V151.467C0 67.84 67.627 0 151.083 0z" fill="currentColor" />
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" className="h-[14px] w-[14px]">
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M151.083 0c83.413 0 151.061 67.819 151.061 151.467v57.6h50.283c83.413 0 151.082 67.797 151.082 151.466 0 83.691-67.626 151.467-151.082 151.467H0V151.467C0 67.84 67.627 0 151.083 0z"
+      fill="currentColor"
+    />
   </svg>
 );
 
@@ -84,14 +111,18 @@ const caseStudies: CaseStudy[] = [
   },
 ];
 
-/* ── Description with overflow detection ── */
+/* ── Clamped description ── */
 const ClampedDescription = ({ text, href }: { text: string; href: string }) => {
   const ref = useRef<HTMLParagraphElement>(null);
   const [overflows, setOverflows] = useState(false);
 
   useEffect(() => {
-    const el = ref.current;
-    if (el) setOverflows(el.scrollHeight > el.clientHeight);
+    const check = () => {
+      const el = ref.current;
+      if (el) setOverflows(el.scrollHeight > el.clientHeight + 2);
+    };
+    const timer = setTimeout(check, 120);
+    return () => clearTimeout(timer);
   }, [text]);
 
   return (
@@ -103,7 +134,7 @@ const ClampedDescription = ({ text, href }: { text: string; href: string }) => {
           color: "var(--wiz-muted)",
           display: "-webkit-box",
           WebkitLineClamp: 4,
-          WebkitBoxOrient: "vertical",
+          WebkitBoxOrient: "vertical" as const,
           overflow: "hidden",
         }}
       >
@@ -113,7 +144,7 @@ const ClampedDescription = ({ text, href }: { text: string; href: string }) => {
         <Link
           to={href}
           className="mt-1.5 inline-block text-[13px] font-medium transition-opacity hover:opacity-75"
-          style={{ color: "hsl(var(--primary))" }}
+          style={{ color: "var(--wiz-text)", opacity: 0.55 }}
         >
           Read more →
         </Link>
@@ -126,20 +157,19 @@ const ClampedDescription = ({ text, href }: { text: string; href: string }) => {
 const AllCaseStudies = () => {
   return (
     <div className="min-h-screen bg-background">
-      {/* Hero scene */}
-      <div className="relative min-h-[100dvh] md:h-[100svh]">
+      {/* Hero — compact inner page height */}
+      <div className="relative" style={{ minHeight: "360px" }}>
         <HeroBackground />
-        <div className="relative z-10 flex min-h-[100dvh] flex-col md:h-full">
+        <div className="relative z-10 flex flex-col" style={{ minHeight: "360px" }}>
           <Navbar />
-
-          <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
-            <span className="fl-wiz-kicker">✦ Projects. Built. Delivered.</span>
-            <h1 className="fl-hero-title mt-5">
+          <div className="flex flex-1 flex-col items-center justify-center px-4 py-16 text-center">
+            <span className="fl-wiz-kicker text-[14px] font-medium leading-[20px]">✦ Projects. Built. Delivered.</span>
+            <h1 className="fl-hero-title mt-4 text-[32px] font-semibold tracking-[-0.025em] leading-[1.15] md:text-[44px]">
               Real projects, built around real business needs.
             </h1>
-            <p className="fl-hero-subtext mt-5 max-w-2xl">
-              From custom AI tools and lead systems to websites and interface design, each project
-              here solves one specific problem for one specific client.
+            <p className="fl-hero-subtext mt-4 max-w-[560px] text-[16px] md:text-[17px] leading-[28px]">
+              From custom AI tools and lead systems to websites and interface design, each project here solves one
+              specific problem for one specific client.
             </p>
           </div>
         </div>
@@ -148,7 +178,7 @@ const AllCaseStudies = () => {
       {/* Cards grid */}
       <section className="bg-[#F6F9FF] py-20 dark:bg-[#050117] md:py-32">
         <div className="container mx-auto max-w-[1100px] px-4">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3 lg:gap-8">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
             {caseStudies.map((study) => (
               <article
                 key={study.title}
@@ -170,8 +200,7 @@ const AllCaseStudies = () => {
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-6 top-0 h-px"
                   style={{
-                    background:
-                      "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.45) 50%, transparent 100%)",
+                    background: "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.45) 50%, transparent 100%)",
                   }}
                 />
 
@@ -185,15 +214,15 @@ const AllCaseStudies = () => {
                 </div>
 
                 {/* Body */}
-                <div className="flex flex-1 flex-col p-5">
+                <div className="flex flex-1 flex-col p-5 sm:p-6">
                   {/* Pills */}
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className="inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium tracking-[-0.01em]"
                       style={{
                         background: "var(--wiz-selected-tint)",
-                        color: "var(--wiz-text)",
-                        border: "1px solid var(--wiz-divider)",
+                        color: "hsl(var(--primary))",
+                        border: "1px solid rgba(0,122,255,0.16)",
                       }}
                     >
                       {study.primaryPill}
@@ -202,9 +231,9 @@ const AllCaseStudies = () => {
                       <span
                         className="inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium tracking-[-0.01em]"
                         style={{
-                          background: "rgba(0,122,255,0.08)",
+                          background: "transparent",
                           color: "hsl(var(--primary))",
-                          border: "1px solid rgba(0,122,255,0.18)",
+                          border: "1px solid hsl(var(--primary))",
                         }}
                       >
                         {study.aiPill}
@@ -212,12 +241,12 @@ const AllCaseStudies = () => {
                     )}
                   </div>
 
-                  {/* Divider */}
-                  <div className="my-4 h-px w-full" style={{ background: "var(--wiz-divider)" }} />
+                  {/* Separator */}
+                  <div className="mt-3 mb-3 h-px w-full" style={{ background: "var(--wiz-divider)" }} />
 
                   {/* Title */}
                   <h3
-                    className="text-[18px] font-semibold leading-[26px] tracking-[-0.01em]"
+                    className="text-[18px] font-medium leading-[26px] tracking-[-0.01em]"
                     style={{ color: "var(--wiz-text)" }}
                   >
                     {study.title}
@@ -231,41 +260,37 @@ const AllCaseStudies = () => {
                   {/* Spacer */}
                   <div className="flex-1" />
 
-                  {/* Bottom divider */}
-                  <div className="mt-5 h-px w-full" style={{ background: "var(--wiz-divider)" }} />
+                  {/* Bottom separator */}
+                  <div className="mt-4 h-px w-full" style={{ background: "var(--wiz-divider)" }} />
 
-                  {/* Built with + CTA */}
-                  <div className="mt-4 flex items-center justify-between">
-                    <div className="flex items-center gap-1">
-                      <span
-                        className="mr-1.5 text-[11px] font-medium tracking-wide"
-                        style={{ color: "var(--wiz-muted)" }}
-                      >
-                        built with
-                      </span>
+                  {/* Built with */}
+                  <div className="mt-3">
+                    <span className="text-[11px] font-medium" style={{ color: "var(--wiz-muted)" }}>
+                      built with
+                    </span>
+                    <div className="mt-2 flex items-center gap-3">
                       {study.tools.map((toolKey, i) => {
                         const tool = toolMap[toolKey];
                         if (!tool) return null;
                         return (
-                          <span key={toolKey} className="flex items-center gap-1">
+                          <span key={toolKey} className="flex items-center gap-3">
                             {i > 0 && (
-                              <span
-                                className="mx-1 inline-block h-3 w-px"
-                                style={{ background: "var(--wiz-divider)" }}
-                              />
+                              <span className="inline-block h-3 w-px" style={{ background: "var(--wiz-divider)" }} />
                             )}
-                            <span className="text-foreground/70">{tool.icon}</span>
-                            <span
-                              className="text-[11px] font-medium"
-                              style={{ color: "var(--wiz-muted)" }}
-                            >
-                              {tool.name}
+                            <span className="flex items-center gap-1.5" style={{ color: "var(--wiz-muted)" }}>
+                              {tool.icon}
+                              <span className="text-[12px] font-medium" style={{ color: "var(--wiz-muted)" }}>
+                                {tool.name}
+                              </span>
                             </span>
                           </span>
                         );
                       })}
                     </div>
+                  </div>
 
+                  {/* View case study — right aligned */}
+                  <div className="mt-3 flex justify-end">
                     <Link
                       to={study.href}
                       className="text-[13px] font-medium transition-opacity hover:opacity-75"
