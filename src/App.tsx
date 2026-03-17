@@ -20,6 +20,7 @@ import CreatorPage from "./pages/CreatorPage";
 import AllCaseStudies from "./pages/AllCaseStudies";
 import WeddiSnapPage from "@/pages/WeddiSnapPage";
 import DomTrifuncevicPage from "@/pages/DomTrifuncevicPage";
+import VienaTourPage from "@/pages/VienaTourPage";
 
 const queryClient = new QueryClient();
 
