@@ -78,11 +78,7 @@ const Footer = () => {
         <div className="container mx-auto px-4 max-w-[1100px]">
           <div className="grid md:grid-cols-3 gap-12">
             <div>
-              <a
-                href="/"
-                onClick={handleLogoClick}
-                className="block mb-4"
-              >
+              <a href="/" onClick={handleLogoClick} className="block mb-4">
                 <img
                   src="/logo.svg"
                   alt="FigCoder"
@@ -132,8 +128,12 @@ const Footer = () => {
                       onClick={() => scrollToSection(link.href)}
                       className="text-[14px] transition-colors"
                       style={{ color: "var(--wiz-muted)" }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--wiz-text)"; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--wiz-muted)"; }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-text)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-muted)";
+                      }}
                     >
                       {link.label}
                     </button>
@@ -153,8 +153,12 @@ const Footer = () => {
                       to={link.href}
                       className="text-[14px] transition-colors"
                       style={{ color: "var(--wiz-muted)" }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--wiz-text)"; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--wiz-muted)"; }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-text)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = "var(--wiz-muted)";
+                      }}
                     >
                       {link.label}
                     </Link>
@@ -184,7 +188,7 @@ const Footer = () => {
 
           <div className="mt-10 pt-8" style={{ borderTop: "1px solid var(--wiz-divider)" }}>
             <p className="text-[13px] text-center" style={{ color: "var(--wiz-muted)" }}>
-              © 2026 FigCoder. All rights reserved
+              © 2026 FigCoder. All rights reserved.
             </p>
           </div>
         </div>
