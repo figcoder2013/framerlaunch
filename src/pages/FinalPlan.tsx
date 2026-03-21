@@ -19,6 +19,20 @@ const FinalPlan = () => {
   const planToken = searchParams.get("token");
   const { toast } = useToast();
 
+  // ─── 1. Theme init ────────────────────────────────────────────────────────
+  // FinalPlan se otvara u novom tabu (email link) — Navbar nije pokrenut,
+  // pa niko nije postavio data-theme na DOM. Čitamo fl_theme iz localStorage
+  // (koji Navbar već piše) i primjenjujemo temu prije prvog rendera.
+  useEffect(() => {
+    const stored = localStorage.getItem("fl_theme");
+    if (stored === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+      document.documentElement.classList.add("dark");
+    }
+  }, []);
+  // ─────────────────────────────────────────────────────────────────────────
+
+  // ─── 2. MutationObserver (nepromijenjen) ──────────────────────────────────
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
@@ -29,6 +43,7 @@ const FinalPlan = () => {
     obs.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
     return () => obs.disconnect();
   }, []);
+  // ─────────────────────────────────────────────────────────────────────────
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [userMessage, setUserMessage] = useState("");
