@@ -117,18 +117,6 @@ const Services = () => {
                 {/* Badge row */}
                 <div className="flex min-h-[34px] items-start justify-between gap-3">
                   <div />
-                  {service.recommended && (
-                    <span
-                      className="inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium tracking-[-0.01em]"
-                      style={{
-                        background: "var(--wiz-selected-tint)",
-                        color: "hsl(var(--primary))",
-                        border: "1px solid rgba(0,122,255,0.16)",
-                      }}
-                    >
-                      Recommend
-                    </span>
-                  )}
                   {service.limitedAvailability && (
                     <span
                       className="inline-flex items-center rounded-full px-3 py-1 text-[12px] font-medium tracking-[-0.01em]"
