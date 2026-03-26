@@ -126,7 +126,7 @@ const Services = () => {
                         border: "1px solid rgba(0,122,255,0.16)",
                       }}
                     >
-                      Recommended
+                      Recommend
                     </span>
                   )}
                   {service.limitedAvailability && (
