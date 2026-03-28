@@ -92,7 +92,7 @@ const caseStudies: CaseStudy[] = [
     href: "/use-cases/weddisnap",
   },
   {
-    thumbnail: "https://images.unsplash.com/photo-1586105449897-20b5efeb3233?w=700&auto=format&fit=crop&q=70",
+    thumbnail: "https://i.postimg.cc/bv3s3B4k/Dom-Trifuncevic-p-thumbnail.jpg",
     primaryPill: "Website & Design",
     title: "Dom Trifunčević",
     description:
