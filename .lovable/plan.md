@@ -1,23 +1,13 @@
 
 
-## Update social media links in Footer and CreatorHero
+## Remove service tags and label from AIToolsContact form
 
-### Changes
+### Change: `src/components/ai-tools/AIToolsContact.tsx`
 
-**1. `src/components/Footer.tsx`** (lines 25-29)
-- YouTube: already `https://www.youtube.com/@figcoder` ✓
-- X: already `https://x.com/FigCoder` ✓
-- LinkedIn: `"#"` → `"https://www.linkedin.com/in/zeljko-djurdjevic"`
-- Instagram: `"#"` → `"https://www.instagram.com/figcoder/"`
+1. **Delete lines 192–254** — the entire `<div className="space-y-3">` block containing the "What are you interested in?" label, desktop service buttons row, and mobile 2x2 grid
+2. **Remove `SERVICE_OPTIONS` constant** (line 8) and `services` state + `toggleService` function (lines ~73-76) — no longer needed
+3. **Remove the services prefix from `handleSubmit`** — simplify the message body to just `formData.message` (remove the `[Interested in: ...]` conditional on lines ~87-89)
+4. **Remove `setServices([])` calls** from the success/early-return paths (lines ~101, ~114)
 
-**2. `src/components/creator/CreatorHero.tsx`** (lines 4-56)
-Update all four `href: "#"` values:
-- YouTube → `"https://www.youtube.com/@figcoder"`
-- X → `"https://x.com/FigCoder"`
-- LinkedIn → `"https://www.linkedin.com/in/zeljko-djurdjevic"`
-- Instagram → `"https://www.instagram.com/figcoder/"`
-
-Also ensure all social `<a>` tags have `target="_blank" rel="noopener noreferrer"` in both files (Footer already has this pattern via its link rendering, CreatorHero needs verification).
-
-No other files changed.
+Form functionality (name, email, message, submit) remains fully intact.
 
