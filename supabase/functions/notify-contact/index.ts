@@ -166,7 +166,7 @@ serve(async (req: Request): Promise<Response> => {
 
     const { data: contact, error: fetchError } = await supabase
       .from("contacts")
-      .select("id, lead_id, name, email, message, created_at")
+      .select("id, lead_id, name, email, message, created_at, source")
       .eq("id", contact_id)
       .maybeSingle();
 

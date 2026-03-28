@@ -178,6 +178,7 @@ Deno.serve(async (req) => {
         name,
         email,
         message,
+        source,
       })
       .select("id")
       .single();
