@@ -58,6 +58,7 @@ type SubmitContactBody = {
   name?: string;
   email?: string;
   message?: string;
+  source?: string;
 };
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -90,6 +91,7 @@ Deno.serve(async (req) => {
     const name = (body.name || "").trim();
     const email = (body.email || "").trim().toLowerCase();
     const message = (body.message || "").trim();
+    const source = (body.source || "unknown").trim().slice(0, 50);
 
     if (!name || name.length > 100) {
       return new Response(JSON.stringify({ ok: false, error: "Invalid name", build: BUILD_TAG }), {
@@ -176,6 +178,7 @@ Deno.serve(async (req) => {
         name,
         email,
         message,
+        source,
       })
       .select("id")
       .single();

@@ -67,6 +67,7 @@ export type Database = {
           lead_id: string
           message: string
           name: string
+          source: string | null
         }
         Insert: {
           created_at?: string
@@ -75,6 +76,7 @@ export type Database = {
           lead_id: string
           message: string
           name: string
+          source?: string | null
         }
         Update: {
           created_at?: string
@@ -83,6 +85,7 @@ export type Database = {
           lead_id?: string
           message?: string
           name?: string
+          source?: string | null
         }
         Relationships: [
           {

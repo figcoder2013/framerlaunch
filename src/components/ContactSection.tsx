@@ -82,6 +82,7 @@ const ContactSection = () => {
           ...formData,
           message:
             services.length > 0 ? `[Interested in: ${services.join(", ")}]\n\n${formData.message}` : formData.message,
+          source: "homepage",
         },
       });
 

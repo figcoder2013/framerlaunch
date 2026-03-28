@@ -1,0 +1,1 @@
+ALTER TABLE public.contacts ADD COLUMN source text DEFAULT 'unknown';

@@ -347,6 +347,7 @@ const FinalPlan = () => {
           ...formData,
           message: finalMessage,
           lead_id: leadId || undefined,
+          source: "final-plan",
         },
       });
 
