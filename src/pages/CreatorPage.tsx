@@ -2,9 +2,10 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import HeroBackground from "@/components/HeroBackground";
 import CreatorHero from "@/components/creator/CreatorHero";
+import CreatorAboutMe from "@/components/creator/CreatorAboutMe";
 import CreatorPerspective from "@/components/creator/CreatorPerspective";
-import CreatorFocus from "@/components/creator/CreatorFocus";
 import CreatorBusinessModel from "@/components/creator/CreatorBusinessModel";
+import CreatorFocus from "@/components/creator/CreatorFocus";
 import CreatorNextStep from "@/components/creator/CreatorNextStep";
 
 const CreatorPage = () => {
@@ -19,9 +20,10 @@ const CreatorPage = () => {
         </div>
       </div>
       {/* Rest of the page uses normal background */}
+      <CreatorAboutMe />
       <CreatorPerspective />
-      <CreatorFocus />
       <CreatorBusinessModel />
+      <CreatorFocus />
       <CreatorNextStep />
       <Footer />
     </div>
