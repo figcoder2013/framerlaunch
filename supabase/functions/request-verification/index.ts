@@ -256,7 +256,7 @@ Deno.serve(async (req) => {
               <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
                   <td style="font-size:20px;font-weight:700;color:#111827;letter-spacing:-0.02em;">
-                    <span style="color:#111827;">Fig</span><span style="color:#3b82f6;">Coder</span>
+                    <span style="color:#111827;">Fig</span><span style="color:#111827;">Coder</span>
                   </td>
                 </tr>
               </table>
