@@ -3,34 +3,28 @@ import { Check } from "lucide-react";
 
 const steps = [
   {
-    title: "Choose your goal",
-    subtext: "Select Website, UI/UX, or both. We’ll tailor the plan to your exact scope.",
-    bullets: ["Website only, design only, or both", "A plan matched to your scope", "Clear focus from the start"],
-    image: "https://images.unsplash.com/photo-1552664730-d307ca884978?w=800&auto=format&fit=crop&q=80",
+    title: "Start with what you know",
+    subtext: "Answer guided questions about your project. No technical knowledge required. The wizard walks you through every step.",
+    bullets: ["Choose your service type", "Share your project details", "Let AI do the heavy lifting"],
+    image: "https://i.postimg.cc/YS3mXbJf/How-it-works-Home.jpg",
   },
   {
-    title: "Tell us what matters",
-    subtext: "Short answers are enough. The questions are designed to extract what matters.",
-    bullets: ["Guided questions, no guesswork", "Detail where it counts", "Clarity in, clarity out"],
-    image: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&auto=format&fit=crop&q=80",
+    title: "Verify once, unlock your plan",
+    subtext: "A quick email verification protects your plan and gives you full access. One click, and you're in.",
+    bullets: ["Secure access to your output", "No spam, no gimmicks", "Instant unlock after verification"],
+    image: "https://i.postimg.cc/s2cZnwtJ/How-it-works-Verifications-mail.jpg",
   },
   {
-    title: "Get clarity in under a minute",
-    subtext: "A clear plan, key priorities, and practical guidance on what to avoid when building.",
-    bullets: ["Clear priorities and next steps", "Practical guidance you can use", "Common pitfalls called out"],
-    image: "https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=800&auto=format&fit=crop&q=80",
+    title: "Refine until it clicks",
+    subtext: "Review your plan and share what needs adjusting. AI rebuilds it to better match your vision.",
+    bullets: ["See your complete plan", "Request focused changes", "Get a version that fits"],
+    image: "https://i.postimg.cc/JnzHSjLD/How-It-Works-Chat-Zone.jpg",
   },
   {
-    title: "A website with a clear path",
-    subtext: "We turn your message into a clear flow, so visitors know what to do next.",
-    bullets: ["A structure that guides visitors", "The right message in the right order", "Built to drive action"],
-    image: "https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=800&auto=format&fit=crop&q=80",
-  },
-  {
-    title: "Move from plan to launch",
-    subtext: "If you want it done end-to-end, you can contact me to build it from this plan.",
-    bullets: ["Use the plan as-is", "Or hand it off for implementation", "Built with speed and quality in mind"],
-    image: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&auto=format&fit=crop&q=80",
+    title: "Ready to build? Let's talk",
+    subtext: "Your plan is complete. If you want it built end-to-end, submit the contact form and I'll reach out within 24 hours.",
+    bullets: ["Plan-to-launch support", "Expert implementation", "Fast turnaround guaranteed"],
+    image: "https://i.postimg.cc/fbK0HB6f/How-it-works-Contact.jpg",
   },
 ];
 
@@ -62,10 +56,9 @@ const HowItWorks = () => {
     return () => observer.disconnect();
   }, []);
 
-  // Layer feel (v1 defaults; easy to tweak after you see it live)
-  const STICKY_BASE_TOP = 96; // px
-  const LAYER_OFFSET = 16; // px
-  const CARD_RADIUS = 24; // px
+  const STICKY_BASE_TOP = 96;
+  const LAYER_OFFSET = 16;
+  const CARD_RADIUS = 24;
 
   return (
     <section
@@ -80,9 +73,85 @@ const HowItWorks = () => {
         {/* Header */}
         <div className="text-center mb-16 md:mb-16">
           <h2 className="fl-section-title text-3xl md:text-4xl font-semibold tracking-[-0.02em]">How it works</h2>
-
-          {/* Spacer to preserve the original section height/landing position without adding copy */}
           <div aria-hidden="true" className="h-6 md:h-7" />
+        </div>
+
+        {/* Video Card */}
+        <div className="mb-16 md:mb-20">
+          <div
+            className="w-full overflow-hidden text-center"
+            style={{
+              borderRadius: CARD_RADIUS,
+              background: "linear-gradient(135deg, var(--wiz-surface) 0%, rgba(0,122,255,0.04) 100%)",
+              border: "1px solid rgba(0,122,255,0.28)",
+              padding: "3.5rem 2rem",
+            }}
+          >
+            {/* Kicker */}
+            <div className="fl-wiz-kicker text-[14px] font-medium leading-[20px] mb-6">Video Explainer</div>
+
+            {/* Large Title */}
+            <h3
+              className="fl-hero-title font-semibold tracking-[-0.025em] leading-[1.1] mb-6 mx-auto"
+              style={{
+                fontSize: "clamp(36px, 5vw, 52px)",
+                maxWidth: "900px",
+              }}
+            >
+              From idea to structured plan in under 60 seconds
+            </h3>
+
+            {/* Description */}
+            <p
+              className="fl-hero-subtext leading-[28px] mb-12 mx-auto"
+              style={{
+                fontSize: "clamp(16px, 2vw, 17px)",
+                maxWidth: "620px",
+              }}
+            >
+              Watch the full process. See how FigCoder turns your answers into a clear, actionable website plan ready for
+              implementation.
+            </p>
+
+            {/* CTA (Outline Button) */}
+            <a
+              href="https://www.youtube.com/watch?v=rb61BebRxs4"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="
+                inline-flex items-center gap-2
+                h-11 px-5 rounded-full
+                text-[15px] font-medium
+                transition-colors
+              "
+              style={{
+                color: "var(--wiz-text)",
+                background: "transparent",
+                border: "1px solid hsl(var(--primary))",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "var(--wiz-hover)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "transparent";
+              }}
+            >
+              Watch on YouTube
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ marginTop: "1px" }}
+              >
+                <path d="M7 17L17 7M17 7H7M17 7V17" />
+              </svg>
+            </a>
+          </div>
         </div>
 
         {/* Sticky stage */}
@@ -103,10 +172,7 @@ const HowItWorks = () => {
                   }}
                 >
                   <div
-                    className="
-                      w-full
-                      overflow-hidden
-                    "
+                    className="w-full overflow-hidden"
                     style={{
                       borderRadius: CARD_RADIUS,
                       background: "var(--wiz-surface)",
@@ -160,7 +226,6 @@ const HowItWorks = () => {
                     </div>
                   </div>
 
-                  {/* subtle “layer” hint */}
                   <div
                     aria-hidden="true"
                     className="hidden md:block"
@@ -174,7 +239,7 @@ const HowItWorks = () => {
           })}
         </div>
 
-        {/* CTA (UI only; behavior kept minimal) */}
+        {/* CTA */}
         <div className="mt-6 md:mt-10 flex justify-center">
           <button
             type="button"
@@ -189,7 +254,6 @@ const HowItWorks = () => {
               transition-opacity
             "
             onClick={() => {
-              // Task for later: if you want, we can scroll to a specific wizard anchor.
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           >
