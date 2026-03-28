@@ -32,7 +32,7 @@ const socialLinks = [
   },
   {
     label: "LinkedIn",
-    href: "#",
+    href: "https://www.linkedin.com/in/zeljko-djurdjevic",
     icon: (
       <svg
         width="16"
