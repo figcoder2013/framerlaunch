@@ -23,8 +23,7 @@ const CreatorNextStep = () => {
           >
             Get started with FigCoder to generate your AI plan or contact me directly. Describe your project in your own words — what is important, what you want to achieve, and what you are unsure about. I will come up with concrete suggestions tailored to your specific goals.
           </p>
-
-          
+          <a
             href="https://calendly.com/zeljko-djurdjevic/30min"
             target="_blank"
             rel="noopener noreferrer"
