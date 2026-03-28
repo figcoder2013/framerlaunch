@@ -15,7 +15,7 @@ const legalLinks = [
 ];
 
 const socialLinks = [
-  { label: "YouTube", href: "#", icon: <Youtube className="w-5 h-5" /> },
+  { label: "YouTube", href: "https://www.youtube.com/@figcoder", icon: <Youtube className="w-5 h-5" /> },
   {
     label: "X",
     href: "#",
