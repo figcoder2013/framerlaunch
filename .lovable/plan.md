@@ -1,14 +1,9 @@
 
 
-## Fix: "Coder" color in email template
+## Remove "Starting from $15/hr" pill from FinalPlan.tsx
 
-**File:** `supabase/functions/request-verification/index.ts`
+### Change: `src/pages/FinalPlan.tsx`
+- Delete lines 608–619 (the `<span>` element containing "Starting from $15/hr")
 
-**Line 259** — Change `color:#3b82f6` to `color:#111827` so both "Fig" and "Coder" are black:
-
-```html
-<span style="color:#111827;">Fig</span><span style="color:#111827;">Coder</span>
-```
-
-No other files changed. Function will be redeployed after edit.
+No other files changed.
 
