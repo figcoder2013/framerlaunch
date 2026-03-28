@@ -65,12 +65,7 @@ const AIToolsContact = () => {
     email: "",
     message: "",
   });
-  const [services, setServices] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const toggleService = (service: string) => {
-    setServices((prev) => (prev.includes(service) ? prev.filter((s) => s !== service) : [...prev, service]));
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
