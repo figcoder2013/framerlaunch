@@ -1,17 +1,12 @@
 
 
-## Plan: Add CreatorAboutMe section to Creator page
+## Fix: Replace CreatorHero.tsx content and restore missing `<a` tags
 
-### Changes (2 files)
+The provided code has three places where `<a` tag names are missing (the CTA links and the social icon links show attributes without the element name). I will write the full file with those restored.
 
-**1. New file: `src/components/creator/CreatorAboutMe.tsx`**
-- Create the component with 4 fact cards (7+, 30+, 3, 100%), two bio paragraphs, and centered kicker/H2
-- Uses existing wiz tokens and fl- CSS classes
+### Change: `src/components/creator/CreatorHero.tsx`
+- Full file replacement with the user's code
+- Restore `<a` on line ~76 (Book a call link), line ~89 (Free Resume link), and line ~99 (social links `.map` callback)
 
-**2. Update: `src/pages/CreatorPage.tsx`**
-- Import `CreatorAboutMe`
-- Remove `CreatorFigCoder` import (no longer used)
-- Reorder sections: Hero → AboutMe → Perspective → BusinessModel → Focus → NextStep → Footer
-
-No other files modified.
+No other files changed.
 
