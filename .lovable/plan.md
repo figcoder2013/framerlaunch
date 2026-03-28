@@ -1,17 +1,17 @@
 
 
-## Update HowItWorks.tsx
+## Replace request-verification Edge Function — email template update
 
-Replace the file content with the user's code. Two minor changes from the current version:
-- Card inner padding changed from `p-8` to `p-7` on md, gap from `gap-10` to `gap-8`
-- Image aspect ratio changed from `4 / 3` to `16 / 9`
+### What changes
+**File: `supabase/functions/request-verification/index.ts`** — full file replacement
 
-Restore the missing `<a` tag on the YouTube link (same truncation pattern as previous fixes).
+**Differences from current version:**
+1. **BUILD_TAG** updated: `"FIGCODER-REQUEST-VERIFICATION-2026-03-04-01"` → `"FIGCODER-REQUEST-VERIFICATION-2026-03-28-01"`
+2. **Email subject** changed: `"Your FigCoder access link"` → `"Your FigCoder website plan is complete"`
+3. **HTML email template** completely redesigned — new branded layout with FigCoder logo header, updated copy ("Your AI website plan is ready"), styled CTA button, and security footer
 
-### Change: `src/components/HowItWorks.tsx`
-- Full file replacement
-- Restore `<a` on the "Watch on YouTube" link
-- Updated card padding/gap and image aspect ratio
+**No changes to:** CORS handling, origin validation, Supabase calls, token generation, email validation, lead logic, error handling, or any other Edge Function files.
 
-No other files changed.
+### Technical note
+The HTML template in the provided code contains inline-styled email markup. I will preserve the exact HTML structure as provided. After writing, the function will be auto-deployed.
 
