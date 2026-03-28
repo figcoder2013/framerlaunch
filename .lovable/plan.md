@@ -1,12 +1,12 @@
 
 
-## Fix: Replace CreatorHero.tsx content and restore missing `<a` tags
+## Fix: CreatorNextStep.tsx — restore missing `<a` tag
 
-The provided code has three places where `<a` tag names are missing (the CTA links and the social icon links show attributes without the element name). I will write the full file with those restored.
+The provided code has a missing `<a` tag name on the "Book a call" link (same pattern as previous fixes). I will replace the file content with the user's code, restoring the `<a` element.
 
-### Change: `src/components/creator/CreatorHero.tsx`
+### Change: `src/components/creator/CreatorNextStep.tsx`
 - Full file replacement with the user's code
-- Restore `<a` on line ~76 (Book a call link), line ~89 (Free Resume link), and line ~99 (social links `.map` callback)
+- Restore `<a` on the Calendly "Book a call" link
 
 No other files changed.
 
