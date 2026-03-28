@@ -205,6 +205,14 @@ serve(async (req: Request): Promise<Response> => {
     const safeEmail = escapeHtml(contact.email);
     const safeMessage = escapeHtml(contact.message).replace(/\n/g, "<br>");
 
+    const sourceDisplayNames: Record<string, string> = {
+      homepage: "Home Page",
+      "ai-custom-tools": "AI Custom Tools",
+      "final-plan": "Final Plan",
+    };
+    const rawSource = contact.source || "unknown";
+    const displaySource = sourceDisplayNames[rawSource] || rawSource;
+
     const resend = new Resend(resendApiKey);
     const { error: emailError } = await resend.emails.send({
       from: `FigCoder <${sanitizedFromEmail}>`,
@@ -212,6 +220,7 @@ serve(async (req: Request): Promise<Response> => {
       subject: "New FigCoder inquiry",
       html: `
         <h2>New Contact Form Submission</h2>
+        <p><strong>Source:</strong> ${escapeHtml(displaySource)}</p>
         <p><strong>Name:</strong> ${safeName}</p>
         <p><strong>Email:</strong> ${safeEmail}</p>
         <p><strong>Lead ID:</strong> ${contact.lead_id}</p>
