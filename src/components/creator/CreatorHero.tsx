@@ -67,7 +67,7 @@ const CreatorHero = () => {
 
             {/* CTAs */}
             <div className="mt-10 flex items-center gap-3 flex-wrap">
-              
+              <a
                 href="https://calendly.com/zeljko-djurdjevic/30min"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -77,7 +77,7 @@ const CreatorHero = () => {
                 Book a call
                 <ArrowRight className="w-4 h-4" />
               </a>
-              
+              <a
                 href="/cv-placeholder.pdf"
                 download
                 className="inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-full text-[16px] font-medium transition-opacity hover:opacity-90 active:opacity-80"
@@ -95,7 +95,7 @@ const CreatorHero = () => {
             {/* Social icons */}
             <div className="mt-6 flex items-center gap-3">
               {socialLinks.map((social) => (
-                
+                <a
                   key={social.label}
                   href={social.href}
                   aria-label={social.label}
