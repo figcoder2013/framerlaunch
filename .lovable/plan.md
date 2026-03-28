@@ -1,13 +1,37 @@
 
 
-## Remove service tags and label from AIToolsContact form
+## Implement Source Tracking for Contact Forms
 
-### Change: `src/components/ai-tools/AIToolsContact.tsx`
+This adds a `source` field so you can see in your notification email which form sent the message. No UI changes — completely invisible to visitors.
 
-1. **Delete lines 192–254** — the entire `<div className="space-y-3">` block containing the "What are you interested in?" label, desktop service buttons row, and mobile 2x2 grid
-2. **Remove `SERVICE_OPTIONS` constant** (line 8) and `services` state + `toggleService` function (lines ~73-76) — no longer needed
-3. **Remove the services prefix from `handleSubmit`** — simplify the message body to just `formData.message` (remove the `[Interested in: ...]` conditional on lines ~87-89)
-4. **Remove `setServices([])` calls** from the success/early-return paths (lines ~101, ~114)
+### Step 1: Database Migration
+Add `source` column to `contacts` table:
+```sql
+ALTER TABLE public.contacts ADD COLUMN source text DEFAULT 'unknown';
+```
+Safe — existing rows get `'unknown'`, no constraints broken.
 
-Form functionality (name, email, message, submit) remains fully intact.
+### Step 2: `supabase/functions/submit-contact/index.ts`
+- Add `source` to the `SubmitContactBody` type
+- Extract and sanitize: `const source = (body.source || "unknown").trim().slice(0, 50);`
+- Add `source` to the contacts insert: `{ lead_id, name, email, message, source }`
+
+### Step 3: Frontend — pass `source` from each form
+- **`src/components/ContactSection.tsx`** (line ~81): add `source: "homepage"` to the body
+- **`src/components/ai-tools/AIToolsContact.tsx`** (line ~76): add `source: "ai-custom-tools"` to the body
+- **`src/pages/FinalPlan.tsx`** (line ~347): add `source: "final-plan"` to the body
+
+### Step 4: `supabase/functions/notify-contact/index.ts`
+- Update the select query (line 169) to include `source`: `"id, lead_id, name, email, message, created_at, source"`
+- Add a source display name map and a new line in the email HTML:
+  ```html
+  <p><strong>Source:</strong> Home Page</p>
+  ```
+  Map: `homepage` → "Home Page", `ai-custom-tools` → "AI Custom Tools", `final-plan` → "Final Plan", default → raw value
+
+### Why this is safe
+- New column has a default value — no existing queries break
+- `source` is optional in the body — if somehow missing, defaults to `"unknown"`
+- No UI changes — the field is only in the JSON payload
+- Existing form validation and submission logic is untouched
 
