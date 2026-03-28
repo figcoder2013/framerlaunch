@@ -1,23 +1,4 @@
-import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-
-const trustPoints = [
-  {
-    number: "01",
-    title: "Clarity first",
-    copy: "The work starts by understanding what actually needs to be solved, not by jumping to a solution.",
-  },
-  {
-    number: "02",
-    title: "Built with purpose",
-    copy: "Every decision should support a real role, need, or outcome for the business behind it.",
-  },
-  {
-    number: "03",
-    title: "Value in practice",
-    copy: "The goal is work that holds up beyond the first impression and creates lasting value.",
-  },
-];
 
 const CreatorNextStep = () => {
   return (
@@ -31,50 +12,28 @@ const CreatorNextStep = () => {
           }}
         >
           <span className="block text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
-            ✦ Next Step
+            ✦ Schedule a meeting
           </span>
           <h2 className="mt-3 text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] pb-1 fl-section-title">
-            The right work starts with a clear conversation
+            The right project starts<br />with a clear brief
           </h2>
           <p
-            className="mt-5 text-[16px] md:text-[17px] leading-[28px] max-w-[560px] mx-auto"
+            className="mt-5 text-[16px] md:text-[17px] leading-[28px] max-w-[580px] mx-auto"
             style={{ color: "var(--wiz-muted)" }}
           >
-            If you are looking for work shaped by clarity, structure, and practical value, the best place to start is a
-            simple conversation about what actually needs to be solved.
+            Get started with FigCoder to generate your AI plan or contact me directly. Describe your project in your own words — what is important, what you want to achieve, and what you are unsure about. I will come up with concrete suggestions tailored to your specific goals.
           </p>
 
-          {/* Trust points */}
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-0 text-left max-w-[780px] mx-auto">
-            {trustPoints.map((point, i) => (
-              <div
-                key={point.title}
-                className={`py-5 md:py-0 ${i > 0 ? "border-t md:border-t-0 md:border-l" : ""}`}
-                style={{ borderColor: "var(--wiz-divider)" }}
-              >
-                <div className={`${i > 0 ? "md:pl-8" : ""} ${i === 0 ? "md:pr-8" : ""}`}>
-                  <span className="text-[12px] font-medium tracking-[0.06em]" style={{ color: "var(--wiz-muted)" }}>
-                    {point.number}
-                  </span>
-                  <h3 className="mt-2 text-[15px] font-semibold leading-[22px]" style={{ color: "var(--wiz-text)" }}>
-                    {point.title}
-                  </h3>
-                  <p className="mt-2 text-[14px] leading-[22px]" style={{ color: "var(--wiz-muted)" }}>
-                    {point.copy}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <Link
-            to="/#contact"
-            className="mt-12 inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-full text-[16px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80"
+          
+            href="https://calendly.com/zeljko-djurdjevic/30min"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-10 inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-full text-[16px] font-medium text-white transition-opacity hover:opacity-90 active:opacity-80"
             style={{ background: "hsl(var(--primary))" }}
           >
-            Get in touch
+            Book a call
             <ArrowRight className="w-4 h-4" />
-          </Link>
+          </a>
         </div>
       </div>
     </section>
