@@ -82,7 +82,7 @@ interface CaseStudy {
 
 const caseStudies: CaseStudy[] = [
   {
-    thumbnail: "https://images.unsplash.com/photo-1519741497674-611481863552?w=700&auto=format&fit=crop&q=70",
+    thumbnail: "https://i.postimg.cc/mr8t85KY/Weddi-SNap-Thumbnail.jpg",
     primaryPill: "UI/UX Design",
     aiPill: "AI Lead Generator",
     title: "WeddiSnap",
@@ -101,7 +101,7 @@ const caseStudies: CaseStudy[] = [
     href: "/use-cases/dom-trifuncevic",
   },
   {
-    thumbnail: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=700&auto=format&fit=crop&q=70",
+    thumbnail: "https://i.postimg.cc/LsNnNbGZ/Viena-Tout-Thumbnail.jpg",
     primaryPill: "New Website",
     title: "Viena Tour",
     description:
