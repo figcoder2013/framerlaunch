@@ -6,7 +6,16 @@ const socialLinks = [
     label: "YouTube",
     href: "#",
     icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46A2.78 2.78 0 0 0 1.46 6.42 29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58 2.78 2.78 0 0 0 1.95 1.96C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.95-1.96A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58z" />
         <polygon points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02" fill="currentColor" stroke="none" />
       </svg>
@@ -25,7 +34,16 @@ const socialLinks = [
     label: "LinkedIn",
     href: "#",
     icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
         <rect x="2" y="9" width="4" height="12" />
         <circle cx="4" cy="4" r="2" />
@@ -36,7 +54,16 @@ const socialLinks = [
     label: "Instagram",
     href: "#",
     icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
         <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
         <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
@@ -52,17 +79,18 @@ const CreatorHero = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center">
           {/* Text */}
           <div className="flex flex-col">
-            <span className="text-[14px] leading-[20px] font-medium mb-6 fl-wiz-kicker">
-              ✦ Željko Đurđević
-            </span>
+            <span className="text-[14px] leading-[20px] font-medium mb-6 fl-wiz-kicker">✦ Željko Đurđević</span>
             <h1 className="pb-2 text-4xl md:text-5xl lg:text-[52px] font-semibold tracking-[-0.03em] leading-[1.12] fl-hero-title">
-              Plan it with AI.<br />Build it with me.
+              Plan it with AI.
+              <br />
+              Build it with me.
             </h1>
             <p
               className="mt-6 text-[16px] md:text-[17px] leading-[28px] max-w-[480px]"
               style={{ color: "var(--fl-hero-subtext)" }}
             >
-              FigCoder helps clients think clearly about what they need. I'm the one who takes that plan and turns it into a website, a design, or a custom AI product.
+              FigCoder helps clients think clearly about what they need. I'm the one who takes that plan and turns it
+              into a website, a design, or a custom AI product.
             </p>
 
             {/* CTAs */}
@@ -82,7 +110,7 @@ const CreatorHero = () => {
                 download
                 className="inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-full text-[16px] font-medium transition-opacity hover:opacity-90 active:opacity-80"
                 style={{
-                  background: "transparent",
+                  background: "var(--wiz-surface-2)",
                   color: "var(--wiz-text)",
                   border: "1px solid var(--wiz-divider)",
                 }}
