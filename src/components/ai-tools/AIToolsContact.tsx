@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-const SERVICE_OPTIONS = ["AI Micro SaaS", "AI Chatbot", "AI Internal Tools", "AI Lead Generators"];
+
 
 const focusOutline =
   "outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0";
