@@ -1,0 +1,329 @@
+import { useEffect, useRef } from "react";
+
+const zone1 = [
+  "Agencies",
+  "Beauty Studios",
+  "Real Estate Agents",
+  "Medical Practices",
+  "Consultants",
+  "Car Dealerships",
+  "Home Service Providers",
+];
+
+const zone3 = [
+  "New Bookings",
+  "Direct Contacts",
+  "Subscriptions",
+  "Appointment Requests",
+  "Product Inquiries",
+  "Service Inquiries",
+  "Follow-up Conversations",
+];
+
+const AIToolsOffer = () => {
+  const islandRef = useRef<HTMLDivElement>(null);
+  const cboxRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  useEffect(() => {
+    let offset = 0;
+    let rafId: number;
+
+    const draw = () => {
+      const island = islandRef.current;
+      const cbox = cboxRef.current;
+      const svg = svgRef.current;
+      if (!island || !cbox || !svg) return;
+
+      const iR = island.getBoundingClientRect();
+      const cR = cbox.getBoundingClientRect();
+      const cx = cR.left - iR.left + cR.width / 2;
+      const cyTop = cR.top - iR.top;
+      const cyBot = cR.top - iR.top + cR.height;
+
+      let html = `<defs>
+        <marker id="aio-arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M2 2L8 5L2 8" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+        <marker id="aio-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M2 2L8 5L2 8" fill="none" stroke="rgba(0,122,255,0.65)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>`;
+
+      /* Zone 1 — pills flow toward prompt box */
+      Array.from(island.querySelectorAll(".aio-pill-1")).forEach((el, i) => {
+        const r = (el as HTMLElement).getBoundingClientRect();
+        const px = r.left - iR.left + r.width / 2;
+        const py = r.top - iR.top + r.height + 2;
+        const my = py + (cyTop - py) * 0.55;
+        html += `<path
+          d="M${px.toFixed(1)},${py.toFixed(1)} C${px.toFixed(1)},${my.toFixed(1)} ${cx.toFixed(1)},${my.toFixed(1)} ${cx.toFixed(1)},${(cyTop - 4).toFixed(1)}"
+          fill="none"
+          stroke="rgba(255,255,255,0.13)"
+          stroke-width="1"
+          stroke-dasharray="5 6"
+          stroke-dashoffset="${(offset + i * 18).toFixed(1)}"
+          marker-end="url(#aio-arr1)"
+        />`;
+      });
+
+      /* Zone 3 — lines flow outward from prompt box toward pills */
+      Array.from(island.querySelectorAll(".aio-pill-3")).forEach((el, i) => {
+        const r = (el as HTMLElement).getBoundingClientRect();
+        const px = r.left - iR.left + r.width / 2;
+        const py = r.top - iR.top - 2;
+        const my = cyBot + (py - cyBot) * 0.5;
+        html += `<path
+          d="M${cx.toFixed(1)},${(cyBot + 4).toFixed(1)} C${cx.toFixed(1)},${my.toFixed(1)} ${px.toFixed(1)},${my.toFixed(1)} ${px.toFixed(1)},${py.toFixed(1)}"
+          fill="none"
+          stroke="rgba(0,122,255,0.32)"
+          stroke-width="1"
+          stroke-dasharray="5 6"
+          stroke-dashoffset="${(offset + i * 18).toFixed(1)}"
+          marker-end="url(#aio-arr3)"
+        />`;
+      });
+
+      svg.innerHTML = html;
+    };
+
+    const animate = () => {
+      offset -= 0.35;
+      draw();
+      rafId = requestAnimationFrame(animate);
+    };
+
+    const timer = setTimeout(() => {
+      draw();
+      rafId = requestAnimationFrame(animate);
+    }, 250);
+
+    const onResize = () => draw();
+    window.addEventListener("resize", onResize);
+
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  return (
+    <>
+      <style>{`
+        @keyframes aio-blink {
+          0%, 48% { opacity: 1; }
+          50%, 100% { opacity: 0; }
+        }
+        .aio-cursor { animation: aio-blink 1.1s step-start infinite; }
+      `}</style>
+
+      <section className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
+        <div className="container mx-auto max-w-[1100px] px-4">
+
+          {/* Section header */}
+          <div className="mb-14 text-center md:mb-16">
+            <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
+              What Is an AI Lead Generator?
+            </h2>
+            <div aria-hidden="true" className="h-4 md:h-5" />
+            <p
+              className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px]"
+              style={{ color: "var(--wiz-muted)" }}
+            >
+              A focused digital product that captures your client's audience and
+              turns passive interest into real inquiries. Built once. Working
+              continuously.
+            </p>
+          </div>
+
+          {/* Dark island */}
+          <div
+            ref={islandRef}
+            className="relative mx-auto overflow-hidden rounded-[28px]"
+            style={{
+              maxWidth: 860,
+              background: "#060A12",
+              border: "1px solid rgba(255,255,255,0.07)",
+              padding: "48px 40px 44px",
+            }}
+          >
+            {/* Top highlight */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-11 top-0 h-px"
+              style={{
+                background:
+                  "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.12) 50%, transparent 100%)",
+              }}
+            />
+
+            {/* Ambient glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+              style={{
+                width: 600,
+                height: 300,
+                background:
+                  "radial-gradient(ellipse, rgba(0,122,255,0.10) 0%, transparent 70%)",
+              }}
+            />
+
+            {/* Animated SVG lines */}
+            <svg
+              ref={svgRef}
+              className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+              style={{ zIndex: 1 }}
+            />
+
+            {/* ── Zone 1 ── */}
+            <span
+              className="relative z-[2] mb-1.5 block text-center text-[11px] font-semibold uppercase tracking-[0.08em]"
+              style={{ color: "rgba(255,255,255,0.22)" }}
+            >
+              Your clients
+            </span>
+            <p
+              className="relative z-[2] mx-auto mb-[18px] max-w-[480px] text-center text-[13px] leading-[20px]"
+              style={{ color: "rgba(255,255,255,0.38)" }}
+            >
+              They have a business and an audience that isn't being fully reached.
+            </p>
+            <div className="relative z-[2] flex flex-wrap justify-center gap-[7px]">
+              {zone1.map((label) => (
+                <span
+                  key={label}
+                  className="aio-pill-1 inline-flex items-center rounded-full px-[13px] py-[6px] text-[12px] font-medium"
+                  style={{
+                    background: "rgba(255,255,255,0.04)",
+                    border: "1px solid rgba(255,255,255,0.09)",
+                    color: "rgba(255,255,255,0.52)",
+                  }}
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+
+            {/* Gap */}
+            <div className="relative z-[2] h-12" />
+
+            {/* ── Prompt box ── */}
+            <div className="relative z-[2] flex justify-center">
+              <div
+                ref={cboxRef}
+                className="w-full rounded-[18px] px-5 pb-[14px] pt-[18px]"
+                style={{
+                  maxWidth: 540,
+                  background: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(255,255,255,0.13)",
+                  boxShadow:
+                    "0 0 48px rgba(0,122,255,0.09), inset 0 1px 0 rgba(255,255,255,0.06)",
+                }}
+              >
+                {/* Input area */}
+                <div className="flex min-h-[52px] items-start">
+                  <span
+                    className="aio-cursor mr-1.5 mt-[3px] inline-block h-[16px] w-[2px] flex-shrink-0 rounded-[1px]"
+                    style={{ background: "rgba(0,122,255,1)" }}
+                  />
+                  <span
+                    className="flex-1 text-[15px] leading-relaxed"
+                    style={{ color: "rgba(255,255,255,0.28)" }}
+                  >
+                    How can I help you today?
+                  </span>
+                </div>
+
+                {/* Bottom bar */}
+                <div
+                  className="mt-[14px] flex items-center justify-between"
+                  style={{
+                    borderTop: "1px solid rgba(255,255,255,0.07)",
+                    paddingTop: 12,
+                  }}
+                >
+                  <span
+                    className="inline-flex items-center gap-[6px] rounded-full px-[13px] py-[6px] text-[12px] font-medium"
+                    style={{
+                      background: "rgba(255,255,255,0.05)",
+                      border: "1px solid rgba(255,255,255,0.11)",
+                      color: "rgba(255,255,255,0.45)",
+                    }}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                      <path
+                        d="M1.5 3.5C1.5 2.95 1.95 2.5 2.5 2.5H11.5C12.05 2.5 12.5 2.95 12.5 3.5V9.5C12.5 10.05 12.05 10.5 11.5 10.5H2.5C1.95 10.5 1.5 10.05 1.5 9.5V3.5Z"
+                        stroke="currentColor"
+                        strokeWidth="1.1"
+                      />
+                      <path
+                        d="M1.5 3.5L7 7L12.5 3.5"
+                        stroke="currentColor"
+                        strokeWidth="1.1"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    Contact Us
+                  </span>
+                  <div
+                    className="flex h-[32px] w-[32px] flex-shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      background: "hsl(var(--primary))",
+                      boxShadow: "0 0 16px rgba(0,122,255,0.45)",
+                    }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <path
+                        d="M7 11V3M3.5 6.5L7 3L10.5 6.5"
+                        stroke="white"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Gap */}
+            <div className="relative z-[2] h-12" />
+
+            {/* ── Zone 3 ── */}
+            <div className="relative z-[2] flex flex-wrap justify-center gap-[7px]">
+              {zone3.map((label) => (
+                <span
+                  key={label}
+                  className="aio-pill-3 inline-flex items-center rounded-full px-[13px] py-[6px] text-[12px] font-medium"
+                  style={{
+                    background: "rgba(0,122,255,0.08)",
+                    border: "1px solid rgba(0,122,255,0.24)",
+                    color: "rgba(80,160,255,0.88)",
+                  }}
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+            <p
+              className="relative z-[2] mx-auto mb-[6px] mt-[18px] max-w-[480px] text-center text-[13px] leading-[20px]"
+              style={{ color: "rgba(255,255,255,0.38)" }}
+            >
+              Their potential clients find it, engage, and convert.
+            </p>
+            <span
+              className="relative z-[2] block text-center text-[11px] font-semibold uppercase tracking-[0.08em]"
+              style={{ color: "rgba(255,255,255,0.22)" }}
+            >
+              Their clients
+            </span>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+};
+
+export default AIToolsOffer;
