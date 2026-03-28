@@ -75,8 +75,6 @@ const AIToolsContact = () => {
       const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
         body: {
           ...formData,
-          message:
-            services.length > 0 ? `[Interested in: ${services.join(", ")}]\n\n${formData.message}` : formData.message,
         },
       });
 
