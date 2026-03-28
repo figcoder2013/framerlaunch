@@ -605,18 +605,6 @@ const FinalPlan = () => {
               </span>
             </div>
             <div className="flex items-center flex-shrink-0 ml-3" style={{ gap: "8px" }}>
-              <span
-                className="text-[11px] font-semibold px-[10px] rounded-full flex items-center"
-                style={{
-                  height: "24px",
-                  background: "var(--wiz-selected-tint)",
-                  color: "hsl(var(--primary))",
-                  border: "1px solid rgba(0,122,255,0.2)",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                Starting from $15/hr
-              </span>
               <div
                 className="flex items-center justify-center rounded-full flex-shrink-0"
                 style={{
