@@ -52,7 +52,7 @@ const socialLinks = [
   },
   {
     label: "Instagram",
-    href: "#",
+    href: "https://www.instagram.com/figcoder/",
     icon: (
       <svg
         width="16"
