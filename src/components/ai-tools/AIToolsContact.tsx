@@ -103,7 +103,6 @@ const AIToolsContact = () => {
         description: "We'll get back to you as soon as possible.",
       });
       setFormData({ name: "", email: "", message: "" });
-      setServices([]);
     } catch (error) {
       toast({
         title: "Failed to send message",
