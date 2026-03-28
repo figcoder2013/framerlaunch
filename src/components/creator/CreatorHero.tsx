@@ -4,7 +4,7 @@ import { ArrowRight, Download } from "lucide-react";
 const socialLinks = [
   {
     label: "YouTube",
-    href: "#",
+    href: "https://www.youtube.com/@figcoder",
     icon: (
       <svg
         width="16"
