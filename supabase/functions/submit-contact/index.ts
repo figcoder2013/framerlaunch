@@ -91,6 +91,7 @@ Deno.serve(async (req) => {
     const name = (body.name || "").trim();
     const email = (body.email || "").trim().toLowerCase();
     const message = (body.message || "").trim();
+    const source = (body.source || "unknown").trim().slice(0, 50);
 
     if (!name || name.length > 100) {
       return new Response(JSON.stringify({ ok: false, error: "Invalid name", build: BUILD_TAG }), {
