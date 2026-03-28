@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-const SERVICE_OPTIONS = ["AI Micro SaaS", "AI Chatbot", "AI Internal Tools", "AI Lead Generators"];
+
 
 const focusOutline =
   "outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0";
@@ -65,12 +65,7 @@ const AIToolsContact = () => {
     email: "",
     message: "",
   });
-  const [services, setServices] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const toggleService = (service: string) => {
-    setServices((prev) => (prev.includes(service) ? prev.filter((s) => s !== service) : [...prev, service]));
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,8 +75,6 @@ const AIToolsContact = () => {
       const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
         body: {
           ...formData,
-          message:
-            services.length > 0 ? `[Interested in: ${services.join(", ")}]\n\n${formData.message}` : formData.message,
         },
       });
 
@@ -101,7 +94,6 @@ const AIToolsContact = () => {
             variant: "destructive",
           });
           setFormData({ name: "", email: "", message: "" });
-          setServices([]);
           return;
         }
       }
@@ -111,7 +103,6 @@ const AIToolsContact = () => {
         description: "We'll get back to you as soon as possible.",
       });
       setFormData({ name: "", email: "", message: "" });
-      setServices([]);
     } catch (error) {
       toast({
         title: "Failed to send message",
@@ -188,70 +179,6 @@ const AIToolsContact = () => {
                 maxLength={255}
                 disabled={isSubmitting}
               />
-
-              <div className="space-y-3">
-                <div className="text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-muted)" }}>
-                  What are you interested in?
-                </div>
-
-                {/* Desktop: single row */}
-                <div className="hidden lg:flex flex-row gap-2">
-                  {SERVICE_OPTIONS.map((service) => {
-                    const isSelected = services.includes(service);
-                    return (
-                      <button
-                        key={service}
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={() => toggleService(service)}
-                        className="flex-1 h-9 rounded-full text-[13px] font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none"
-                        style={{
-                          background: isSelected ? "var(--wiz-selected-tint)" : "var(--wiz-surface)",
-                          border: isSelected ? "1px solid #007AFF" : "1px solid var(--wiz-divider)",
-                          color: "var(--wiz-text)",
-                        }}
-                        onMouseEnter={(e) => {
-                          if (!isSelected) e.currentTarget.style.background = "var(--wiz-hover)";
-                        }}
-                        onMouseLeave={(e) => {
-                          if (!isSelected) e.currentTarget.style.background = "var(--wiz-surface)";
-                        }}
-                      >
-                        {service}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Tablet + Mobile: 2x2 grid */}
-                <div className="grid grid-cols-2 gap-2 lg:hidden">
-                  {SERVICE_OPTIONS.map((service) => {
-                    const isSelected = services.includes(service);
-                    return (
-                      <button
-                        key={service}
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={() => toggleService(service)}
-                        className="w-full h-9 rounded-full text-[13px] font-medium text-center transition-colors disabled:opacity-50 disabled:pointer-events-none"
-                        style={{
-                          background: isSelected ? "var(--wiz-selected-tint)" : "var(--wiz-surface)",
-                          border: isSelected ? "1px solid #007AFF" : "1px solid var(--wiz-divider)",
-                          color: "var(--wiz-text)",
-                        }}
-                        onMouseEnter={(e) => {
-                          if (!isSelected) e.currentTarget.style.background = "var(--wiz-hover)";
-                        }}
-                        onMouseLeave={(e) => {
-                          if (!isSelected) e.currentTarget.style.background = "var(--wiz-surface)";
-                        }}
-                      >
-                        {service}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
 
               <WizTextarea
                 value={formData.message}
