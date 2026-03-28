@@ -41,16 +41,6 @@ const AIToolsHero = () => {
           </p>
 
           {/* CTA */}
-          <div className="mt-8">
-            <button
-              type="button"
-              onClick={scrollToContact}
-              className="inline-flex items-center justify-center h-[52px] px-8 rounded-full text-white text-[16px] font-medium transition-opacity hover:opacity-90 active:opacity-80"
-              style={{ background: "hsl(var(--primary))" }}
-            >
-              Tell me your idea
-            </button>
-          </div>
         </div>
       </div>
     </section>
