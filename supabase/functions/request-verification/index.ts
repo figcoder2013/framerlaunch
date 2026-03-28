@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const BUILD_TAG = "FIGCODER-REQUEST-VERIFICATION-2026-03-04-01";
+const BUILD_TAG = "FIGCODER-REQUEST-VERIFICATION-2026-03-28-01";
 
 const ALLOWED_ORIGINS = [
   // Legacy
@@ -235,21 +235,75 @@ Deno.serve(async (req) => {
     // ✅ Send user to verify-email (which mints plan token + redirects to /plan)
     const verifyLink = `${supabaseUrl}/functions/v1/verify-email?token=${encodeURIComponent(rawToken)}`;
 
-    const subject = "Your FigCoder access link";
-    const html = `
-      <div style="font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; line-height: 1.5;">
-        <h2 style="margin:0 0 12px;">Unlock your full website plan</h2>
-        <p style="margin:0 0 16px;">Click the button below to open your plan. This link can be used once and expires in 24 hours.</p>
-        <p style="margin:0 0 20px;">
-          <a href="${verifyLink}" style="display:inline-block;padding:12px 16px;background:#111827;color:#ffffff;text-decoration:none;border-radius:10px;">
-            Open my plan
-          </a>
-        </p>
-        <p style="margin:0 0 6px;color:#6b7280;font-size:12px;">If the button doesn’t work, copy and paste this link:</p>
-        <p style="margin:0;color:#111827;font-size:12px;word-break:break-all;">${verifyLink}</p>
-        <p style="margin:18px 0 0;color:#6b7280;font-size:12px;">Request ID: ${requestId}</p>
-      </div>
-    `;
+    const subject = "Your FigCoder website plan is complete";
+    
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your FigCoder Plan</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f4f5;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f5;">
+    <tr>
+      <td align="center" style="padding:40px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background-color:#ffffff;border-radius:16px;overflow:hidden;">
+
+          <!-- Logo -->
+          <tr>
+            <td align="center" style="padding:36px 32px 0 32px;">
+              <table role="presentation" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td style="font-size:20px;font-weight:700;color:#111827;letter-spacing:-0.02em;">
+                    <span style="color:#111827;">Fig</span><span style="color:#3b82f6;">Coder</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Main Content -->
+          <tr>
+            <td style="padding:32px 32px 36px 32px;text-align:center;">
+              <h1 style="margin:0 0 12px 0;font-size:22px;font-weight:700;color:#111827;line-height:1.3;letter-spacing:-0.01em;">
+                Your AI website plan is ready
+              </h1>
+              <p style="margin:0 0 28px 0;font-size:15px;color:#6b7280;line-height:1.6;">
+                Based on your project details, we've created a complete implementation roadmap. Everything is structured and ready for you to review.
+              </p>
+
+              <!-- CTA Button -->
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+                <tr>
+                  <td align="center" style="background-color:#111827;border-radius:10px;">
+                    <a href="${verifyLink}" target="_blank" style="display:inline-block;padding:14px 32px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;letter-spacing:-0.01em;">
+                      Open my plan
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:0 32px 32px 32px;text-align:center;">
+              <p style="margin:0 0 4px 0;font-size:12px;color:#9ca3af;line-height:1.5;">
+                For security, this link is valid for 24 hours.
+              </p>
+              <p style="margin:0;font-size:12px;color:#9ca3af;line-height:1.5;">
+                If you didn't request this plan, you can safely ignore this email.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 
     const from = `FigCoder <${fromEmail}>`;
 
