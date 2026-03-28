@@ -1,14 +1,17 @@
 
 
-## Update HowItWorks.tsx with Video Card section
+## Update HowItWorks.tsx
 
-Replace the entire file content with the user's code. The code adds a new static "Video Explainer" card above the existing sticky step cards, updates step content/images to 4 steps, and keeps the sticky card system intact.
+Replace the file content with the user's code. Two minor changes from the current version:
+- Card inner padding changed from `p-8` to `p-7` on md, gap from `gap-10` to `gap-8`
+- Image aspect ratio changed from `4 / 3` to `16 / 9`
+
+Restore the missing `<a` tag on the YouTube link (same truncation pattern as previous fixes).
 
 ### Change: `src/components/HowItWorks.tsx`
-- Full file replacement with user's provided code
-- Restore missing `<a` tag on the YouTube "Watch on YouTube" link (same truncation pattern as previous fixes)
-- Steps reduced from 5 to 4 with updated titles, subtexts, bullets, and postimg.cc images
-- New static video card with gradient background, large title, description, and outline CTA button
+- Full file replacement
+- Restore `<a` on the "Watch on YouTube" link
+- Updated card padding/gap and image aspect ratio
 
 No other files changed.
 
