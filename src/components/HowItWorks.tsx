@@ -197,7 +197,7 @@ const HowItWorks = () => {
                               src={step.image}
                               alt={step.title}
                               className="w-full object-cover"
-                              style={{ aspectRatio: "4 / 3" }}
+                              style={{ aspectRatio: "16 / 9" }}
                               loading="lazy"
                             />
                           </div>
