@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 
-const logicBlocks = [
+const blocks = [
   {
-    title: "Virtual Tours",
-    copy: "360-degree spherical panoramas gave guests a complete view of each space before booking. The decision was made before arrival, without any need for a walkthrough or contact.",
+    title: "Guided discovery",
+    copy: "The wizard form asks predefined questions designed to extract exactly what you need from a website. Each answer shapes the AI Website Plan — so the output reflects what your business actually needs to communicate, not a generic template.",
   },
   {
-    title: "Anonymous Booking",
-    copy: "The booking system was scaled to support guests who preferred complete discretion. From selection to checkout, the experience required no interaction with staff at any point.",
+    title: "Refine the plan together",
+    copy: "Once your AI Website Plan is generated, you can add a comment, a direction, or a specific priority. The platform regenerates a refined plan based on your input — so what you arrive with already reflects your thinking, not just a first draft.",
   },
   {
-    title: "Time-Based Model",
-    copy: "A minimum stay structure turned unused hours between standard bookings into a separate, intentional offer. The space served two distinct audiences without conflict.",
+    title: "Every project is built individually",
+    copy: "The AI Website Plan is a working foundation, not a locked deliverable. Specific requirements, priorities, and individual goals are defined together in direct communication before any build begins.",
   },
 ];
 
@@ -82,13 +82,14 @@ const CreatorBusinessModel = () => {
       };
 
   const pColor = isDark ? "rgba(220,232,248,0.82)" : "var(--wiz-muted)";
-  const mutedColor = isDark ? "rgba(180,196,220,0.62)" : "var(--wiz-muted)";
   const blockTitleColor = isDark ? "rgba(245,247,251,0.92)" : "var(--wiz-text)";
   const blockCopyColor = isDark ? "rgba(220,232,248,0.72)" : "var(--wiz-muted)";
-  const dividerColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,20,60,0.1)";
+  const dividerColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,122,255,0.12)";
   const badgeBg = isDark ? "rgba(255,255,255,0.06)" : "rgba(0,122,255,0.08)";
   const badgeBorder = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,122,255,0.18)";
   const badgeColor = isDark ? "rgba(220,232,248,0.72)" : "var(--wiz-muted)";
+  const screenshotBg = isDark ? "#111b26" : "#dbe6f7";
+  const screenshotBorder = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,20,60,0.1)";
 
   return (
     <section className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
@@ -102,20 +103,16 @@ const CreatorBusinessModel = () => {
             <div className="flex justify-center mb-6">
               <span
                 className="inline-flex items-center px-4 py-1.5 rounded-full text-[12px] font-medium tracking-[0.04em]"
-                style={{
-                  background: badgeBg,
-                  border: `1px solid ${badgeBorder}`,
-                  color: badgeColor,
-                }}
+                style={{ background: badgeBg, border: `1px solid ${badgeBorder}`, color: badgeColor }}
               >
-                Part of a team · Virtual Tours &amp; Booking System
+                AI-powered planning · Real-time delivery
               </span>
             </div>
 
             {/* Kicker */}
             <div className="text-center">
               <span className="text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em]" style={kickerStyle}>
-                ✦ Nirvana Spa, Belgrade
+                ✦ FigCoder
               </span>
             </div>
 
@@ -124,7 +121,7 @@ const CreatorBusinessModel = () => {
               className="mt-3 text-center text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] pb-1"
               style={h2Style}
             >
-              A model built around privacy
+              From a structured plan to a finished product
             </h2>
 
             {/* Intro */}
@@ -132,88 +129,46 @@ const CreatorBusinessModel = () => {
               className="mt-4 mx-auto text-center text-[16px] md:text-[17px] leading-[28px] max-w-[620px]"
               style={{ color: pColor }}
             >
-              The space already existed. The opportunity was in how it could be used more intentionally. My role was to
-              build the system that made anonymous, self-directed bookings possible without any staff contact.
+              The AI-generated plan gives you a structured starting point. Direction, scope, and a clear sense of what
+              your project needs to achieve. What comes next is a direct conversation where your specific requirements
+              shape what actually gets built.
             </p>
 
-            {/* Collage */}
-            <div className="mt-12 w-full max-w-[720px] mx-auto">
-              <div className="grid grid-cols-3 grid-rows-2 gap-2 h-[480px] md:h-[560px]">
-                {/* foto 1 — main, left, full height */}
-                <div
-                  className="col-span-2 row-span-2 rounded-[16px] overflow-hidden"
-                  style={{ border: `1px solid ${dividerColor}` }}
-                >
-                  <img
-                    src="https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=800&q=80"
-                    alt="Nirvana Spa main space"
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = "/placeholder.svg";
-                    }}
-                  />
-                </div>
-
-                {/* foto 2 — top right */}
-                <div
-                  className="col-span-1 row-span-1 rounded-[16px] overflow-hidden"
-                  style={{ border: `1px solid ${dividerColor}` }}
-                >
-                  <img
-                    src="https://images.unsplash.com/photo-1519823551278-64ac92734fb1?w=400&q=80"
-                    alt="Nirvana Spa sauna"
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = "/placeholder.svg";
-                    }}
-                  />
-                </div>
-
-                {/* foto 3 + foto 4 — bottom right, split */}
-                <div className="col-span-1 row-span-1 grid grid-cols-2 gap-2">
-                  {/* foto 3 */}
-                  <div className="rounded-[16px] overflow-hidden" style={{ border: `1px solid ${dividerColor}` }}>
-                    <img
-                      src="https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=300&q=80"
-                      alt="Nirvana Spa detail"
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = "/placeholder.svg";
-                      }}
-                    />
-                  </div>
-
-                  {/* foto 4 — najmanja, ginekološka stolica */}
-                  <div className="rounded-[16px] overflow-hidden" style={{ border: `1px solid ${dividerColor}` }}>
-                    <img
-                      src="https://images.unsplash.com/photo-1631217868264-e5b90bb7e133?w=200&q=80"
-                      alt="Nirvana Spa distinctive feature"
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = "/placeholder.svg";
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
+            {/* Screenshot 16:9 */}
+            <div
+              className="mt-10 w-full overflow-hidden rounded-[16px]"
+              style={{
+                aspectRatio: "16/9",
+                background: screenshotBg,
+                border: `1px solid ${screenshotBorder}`,
+              }}
+            >
+              <img
+                src="/placeholder.svg"
+                alt="FigCoder platform — Lovable.dev dashboard"
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = "/placeholder.svg";
+                }}
+              />
             </div>
 
-            {/* Logic blocks */}
+            {/* 3 blocks */}
             <div
               className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-0"
               style={{ borderTop: `1px solid ${dividerColor}` }}
             >
-              {logicBlocks.map((block, i) => (
+              {blocks.map((block, i) => (
                 <div
                   key={block.title}
                   className={`py-6 md:py-0 ${i > 0 ? "border-t md:border-t-0 md:border-l" : ""}`}
                   style={{ borderColor: dividerColor }}
                 >
                   <div className={`${i > 0 ? "md:pl-8" : ""} ${i === 0 ? "md:pr-8" : ""} pt-6`}>
-                    <h3 className="text-[17px] font-semibold leading-[24px]" style={{ color: blockTitleColor }}>
+                    <h3 className="text-[16px] font-semibold leading-[24px]" style={{ color: blockTitleColor }}>
                       {block.title}
                     </h3>
-                    <p className="mt-3 text-[15px] leading-[26px]" style={{ color: blockCopyColor }}>
+                    <p className="mt-3 text-[14px] leading-[26px]" style={{ color: blockCopyColor }}>
                       {block.copy}
                     </p>
                   </div>
