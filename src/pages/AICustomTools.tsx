@@ -1,7 +1,7 @@
 import Navbar from "@/components/Navbar";
 import HeroBackground from "@/components/HeroBackground";
 import AIToolsHero from "@/components/ai-tools/AIToolsHero";
-import AIToolsCategories from "@/components/ai-tools/AIToolsCategories";
+import AIToolsOffer from "@/components/ai-tools/AIToolsOffer";
 import AIToolsAudience from "@/components/ai-tools/AIToolsAudience";
 import AIToolsProcess from "@/components/ai-tools/AIToolsProcess";
 import AIToolsUseCases from "@/components/ai-tools/AIToolsUseCases";
@@ -12,17 +12,17 @@ import Footer from "@/components/Footer";
 const AICustomTools = () => {
   return (
     <div className="min-h-screen bg-background">
-      {/* Global hero scene (covers Navbar + Hero only) */}
-      <div className="relative min-h-[100dvh] md:h-[100svh]">
+      {/* Compact inner-page hero */}
+      <div className="relative" style={{ minHeight: 360 }}>
         <HeroBackground />
-        <div className="relative z-10 min-h-[100dvh] md:h-full flex flex-col">
+        <div className="relative z-10 flex flex-col" style={{ minHeight: 360 }}>
           <Navbar />
           <AIToolsHero />
         </div>
       </div>
 
-      {/* Rest of the page */}
-      <AIToolsCategories />
+      {/* Page sections */}
+      <AIToolsOffer />
       <AIToolsAudience />
       <AIToolsProcess />
       <AIToolsUseCases />
