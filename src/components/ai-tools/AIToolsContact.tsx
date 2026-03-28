@@ -75,6 +75,7 @@ const AIToolsContact = () => {
       const { data: submitData, error: submitError } = await supabase.functions.invoke("submit-contact", {
         body: {
           ...formData,
+          source: "ai-custom-tools",
         },
       });
 
