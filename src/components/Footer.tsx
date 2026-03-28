@@ -25,8 +25,8 @@ const socialLinks = [
       </svg>
     ),
   },
-  { label: "LinkedIn", href: "#", icon: <Linkedin className="w-5 h-5" /> },
-  { label: "Instagram", href: "#", icon: <Instagram className="w-5 h-5" /> },
+  { label: "LinkedIn", href: "https://www.linkedin.com/in/zeljko-djurdjevic", icon: <Linkedin className="w-5 h-5" /> },
+  { label: "Instagram", href: "https://www.instagram.com/figcoder/", icon: <Instagram className="w-5 h-5" /> },
 ];
 
 const Footer = () => {
@@ -95,6 +95,8 @@ const Footer = () => {
                   <a
                     key={social.label}
                     href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     aria-label={social.label}
                     className="w-10 h-10 rounded-full flex items-center justify-center transition-colors"
                     style={{
