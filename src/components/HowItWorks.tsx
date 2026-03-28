@@ -181,8 +181,8 @@ const HowItWorks = () => {
                       transform: isActive ? "translate3d(0,0,0)" : "translate3d(0,0,0)",
                     }}
                   >
-                    <div className="p-5 sm:p-6 md:p-8">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 items-start">
+                    <div className="p-5 sm:p-6 md:p-7">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-start">
                         {/* Image */}
                         <div className="md:order-2">
                           <div
@@ -197,7 +197,7 @@ const HowItWorks = () => {
                               src={step.image}
                               alt={step.title}
                               className="w-full object-cover"
-                              style={{ aspectRatio: "4 / 3" }}
+                              style={{ aspectRatio: "16 / 9" }}
                               loading="lazy"
                             />
                           </div>
