@@ -74,7 +74,7 @@ const CreatorFocus = () => {
         {/* AI Custom Tools — full width, centred */}
         <div className="py-10 text-center">
           <div
-            className="text-[11px] font-semibold tracking-[0.06em] uppercase mb-3"
+            className="text-[11px] font-semibold tracking-[0.06em] uppercase mb-3 text-left"
             style={{ color: "hsl(var(--primary))" }}
           >
             AI Custom Tools
