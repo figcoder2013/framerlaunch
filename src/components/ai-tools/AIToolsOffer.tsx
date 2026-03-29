@@ -252,8 +252,8 @@ const AIToolsOffer = () => {
           {/* Island */}
           <div
             ref={islandRef}
-            className="relative mx-auto overflow-hidden rounded-[28px]"
-            style={{ maxWidth: 860, padding: "48px 40px 44px", ...containerStyle }}
+            className="relative mx-auto overflow-hidden rounded-[28px] px-4 md:px-[40px] pt-[48px] pb-[44px]"
+            style={{ maxWidth: 860, ...containerStyle }}
           >
             {/* Top highlight */}
             <div
