@@ -94,7 +94,7 @@ const CreatorHero = () => {
             </p>
 
             {/* CTAs */}
-            <div className="mt-10 flex items-center gap-3 flex-wrap">
+            <div className="mt-10 gap-3 flex-wrap flex items-center justify-center">
               <a
                 href="https://calendly.com/zeljko-djurdjevic/30min"
                 target="_blank"
