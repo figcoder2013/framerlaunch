@@ -311,7 +311,7 @@ const AIToolsOffer = () => {
                 style={{ maxWidth: 540, ...cboxStyle }}
               >
                 {/* Input row */}
-                <div className="flex min-h-[52px] items-center">
+                <div className="min-h-[52px] flex items-start justify-start">
                   <span
                     className="aio-cursor mr-[1px] inline-block h-[18px] w-[2px] flex-shrink-0 rounded-[1px]"
                     style={{ background: "rgba(0,122,255,1)" }}
