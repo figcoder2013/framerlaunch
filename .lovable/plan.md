@@ -1,21 +1,19 @@
 
 
-## Reduce island card padding on mobile
+## Replace placeholder image in CreatorBusinessModel
 
-### Change: `src/components/ai-tools/AIToolsOffer.tsx` (line 256)
+### Change: `src/components/creator/CreatorBusinessModel.tsx`
 
-Replace the inline `padding` with a responsive Tailwind class so it's `16px` horizontal on mobile and `40px` on `md+`:
+Update the `<img>` tag's `src` from `"/placeholder.svg"` to `"https://i.postimg.cc/5NXqMs07/Fig-Coder-Creator-page.jpg"` and update the fallback in `onError` accordingly.
 
-**Before:**
+**Line ~153:**
 ```tsx
-style={{ maxWidth: 860, padding: "48px 40px 44px", ...containerStyle }}
+// Before:
+<img src="/placeholder.svg" alt="..." ... onError={(e) => { (e.target as HTMLImageElement).src = "/placeholder.svg"; }} />
+
+// After:
+<img src="https://i.postimg.cc/5NXqMs07/Fig-Coder-Creator-page.jpg" alt="..." ... onError={(e) => { (e.target as HTMLImageElement).src = "/placeholder.svg"; }} />
 ```
 
-**After:**
-```tsx
-className="relative mx-auto overflow-hidden rounded-[28px] px-4 md:px-[40px] pt-[48px] pb-[44px]"
-style={{ maxWidth: 860, ...containerStyle }}
-```
-
-This moves padding from inline style to Tailwind classes: `px-4` (16px) on mobile, `md:px-[40px]` on desktop. Vertical padding stays the same.
+Single line change — no other files affected.
 
