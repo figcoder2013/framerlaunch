@@ -36,56 +36,46 @@ const processSteps = [
   {
     num: "01",
     subtitle: "Understanding the audience",
-    body: "Mapped the decision-making process families go through and what information removes hesitation.",
+    body: "Mapped the emotional journey families go through and identified the specific information that removes hesitation at each stage.",
   },
   {
     num: "02",
     subtitle: "Content structure",
-    body: "Organised rooms, services and trust signals into a clear hierarchy that answers questions before they are asked.",
+    body: "Organised rooms, care standards and trust signals into a clear hierarchy that answers the right questions before they need to be asked.",
   },
   {
     num: "03",
-    subtitle: "Design in Figma",
-    body: "Built a calm, warm interface that reflects the home's values: safety, dignity and family.",
+    subtitle: "Design in Framer",
+    body: "Designed the full interface directly in Framer — a calm, warm layout that reflects the home's core values of safety, dignity and family.",
   },
   {
     num: "04",
     subtitle: "Build in Bolt.new",
-    body: "Delivered a production-ready website with Framer for motion and Bolt.new for the full build.",
+    body: "Delivered a production-ready codebase in Bolt.new — fast to deploy, easy to maintain and built without ongoing developer dependency.",
   },
 ];
 
 const screens = [
   {
-    label: "Homepage hero",
-    img: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&auto=format&fit=crop&q=70",
+    img: "https://i.postimg.cc/kghx6psN/Dom-Trifuncevic-Trust.jpg",
   },
   {
-    label: "Room types",
-    img: "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800&auto=format&fit=crop&q=70",
-  },
-  {
-    label: "About the home",
-    img: "https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?w=800&auto=format&fit=crop&q=70",
-  },
-  {
-    label: "Schedule a visit",
-    img: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&auto=format&fit=crop&q=70",
+    img: "https://i.postimg.cc/zGPnbc7S/Dom-Trifuncevic-Benefits.jpg",
   },
 ];
 
 const outcomes = [
   {
     title: "A trust-first structure",
-    body: "Rooms, care details and staff information are presented in the order families actually need them, not the order that is easiest to write.",
+    body: "Information presented in the order families actually need it — rooms, care standards and the people responsible for both, front and centre before anything else.",
   },
   {
     title: "One clear next step",
-    body: "Every page leads toward a single action: scheduling a visit. No dead ends, no confusion about what to do next.",
+    body: "Every page resolves to a single action: booking a visit. No dead ends, no ambiguity about what to do next, no reason to leave and look elsewhere.",
   },
   {
     title: "Built for the family, not the operator",
-    body: "The copy and layout speak directly to the person making the decision, not to industry insiders or procurement teams.",
+    body: "The language speaks directly to the person carrying the weight of this decision — not to procurement teams, industry insiders or search engines.",
   },
 ];
 
@@ -172,6 +162,7 @@ const DomTrifuncevicPage = () => {
     { label: "Client", value: "Dom Trifunčević" },
     { label: "Type", value: "Website & Design" },
     { label: "Built with", node: builtWithNode },
+    { label: "Domain", value: "www.domtrifuncevic.com" },
   ];
 
   return (
@@ -197,25 +188,40 @@ const DomTrifuncevicPage = () => {
         </div>
       </div>
 
-      {/* ── Featured image + Meta ── */}
+      {/* ── Featured images + Meta ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-12 md:py-16">
         <div className="mx-auto max-w-[1100px] px-4">
+          {/* Top image — Framer dashboard */}
           <div
             className="overflow-hidden rounded-[20px]"
             style={{ border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}
           >
             <div className="relative w-full" style={{ aspectRatio: "16/9" }}>
               <img
-                src="https://images.unsplash.com/photo-1586105251261-72a756497a31?w=1200&auto=format&fit=crop&q=80"
-                alt="Dom Trifunčević project"
+                src="https://i.postimg.cc/Z5DrBMHx/Dom-Trifuncevic-Framer.jpg"
+                alt="Dom Trifunčević website built in Framer"
                 className="absolute inset-0 h-full w-full object-cover"
               />
             </div>
           </div>
 
-          {/* Meta strip */}
+          {/* Bottom image — Bolt.new dashboard */}
           <div
-            className="mt-6 grid grid-cols-1 sm:grid-cols-3 rounded-[16px] overflow-hidden"
+            className="mt-4 overflow-hidden rounded-[20px]"
+            style={{ border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}
+          >
+            <div className="relative w-full" style={{ aspectRatio: "16/9" }}>
+              <img
+                src="https://i.postimg.cc/P5FmpRy4/Dom-Trifuncevic-Bolt.jpg"
+                alt="Dom Trifunčević website built in Bolt.new"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            </div>
+          </div>
+
+          {/* Meta strip — 4 cells */}
+          <div
+            className="mt-6 grid grid-cols-1 sm:grid-cols-4 rounded-[16px] overflow-hidden"
             style={{
               background: "var(--wiz-surface)",
               border: "1px solid var(--wiz-divider)",
@@ -227,7 +233,7 @@ const DomTrifuncevicPage = () => {
                 key={m.label}
                 className="px-5 py-4"
                 style={{
-                  borderRight: i < 2 ? "1px solid var(--wiz-divider)" : undefined,
+                  borderRight: i < 3 ? "1px solid var(--wiz-divider)" : undefined,
                   borderBottom: "1px solid var(--wiz-divider)",
                 }}
               >
@@ -261,13 +267,13 @@ const DomTrifuncevicPage = () => {
             {[
               {
                 label: "Problem",
-                title: "Families need trust before they can make this decision.",
-                body: "Choosing a care home for a loved one is not a quick decision. The existing presence gave families no clear picture of the space, the care, or the people behind it.",
+                title: "Families need to trust before they can decide.",
+                body: "Choosing a care home is one of the most personal decisions a family will make. The existing web presence gave them no clear picture of the space, the care standards, or the people responsible for both.",
               },
               {
                 label: "Solution",
-                title: "A website built around confidence, not just information.",
-                body: "Clear room categories, 24/7 medical care presented upfront, and a structure that guides first-time visitors toward booking a tour rather than leaving with questions.",
+                title: "A website built around confidence, not just content.",
+                body: "Clear room categories, 24/7 medical care presented upfront, and a page structure designed to guide first-time visitors toward booking a tour — rather than leaving with unanswered questions.",
               },
             ].map((card) => (
               <div
@@ -308,10 +314,10 @@ const DomTrifuncevicPage = () => {
         </div>
       </section>
 
-      {/* ── Design Process ── */}
+      {/* ── Process ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Design process</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Process</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             From brief to delivered website.
           </h2>
@@ -362,12 +368,12 @@ const DomTrifuncevicPage = () => {
             className="mx-auto mt-4 max-w-[560px] text-center text-[16px] md:text-[17px] leading-[28px]"
             style={{ color: "var(--wiz-muted)" }}
           >
-            Every section designed to answer one question: can I trust this place with someone I love?
+            Every section is designed to reduce doubt and give families a clear, confident reason to take the next step.
           </p>
-          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-            {screens.map((s) => (
+          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
+            {screens.map((s, i) => (
               <div
-                key={s.label}
+                key={i}
                 className="overflow-hidden rounded-[20px]"
                 style={{
                   background: "var(--wiz-surface)",
@@ -376,12 +382,7 @@ const DomTrifuncevicPage = () => {
                 }}
               >
                 <div className="relative w-full overflow-hidden" style={{ aspectRatio: "16/9" }}>
-                  <img src={s.img} alt={s.label} className="absolute inset-0 h-full w-full object-cover" />
-                </div>
-                <div className="px-4 py-3" style={{ borderTop: "1px solid var(--wiz-divider)" }}>
-                  <p className="text-[13px] font-medium text-center" style={{ color: "var(--wiz-text)" }}>
-                    {s.label}
-                  </p>
+                  <img src={s.img} alt="" className="absolute inset-0 h-full w-full object-cover" />
                 </div>
               </div>
             ))}
