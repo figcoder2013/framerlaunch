@@ -187,7 +187,7 @@ const ContactSection = () => {
 
               <div className="space-y-3">
                 <div className="text-[14px] leading-[20px] font-medium" style={{ color: "var(--wiz-muted)" }}>
-                  What are you interested in?
+                  What are you interested in? (optional)
                 </div>
 
                 <div className="hidden lg:flex flex-row gap-2">
