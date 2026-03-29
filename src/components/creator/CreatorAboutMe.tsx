@@ -21,7 +21,7 @@ const CreatorAboutMe = () => {
 
         {/* 2 paragraphs — left aligned, max-width for readability */}
         <div className="mt-8 mx-auto max-w-[720px] text-center">
-          <p className="text-[16px] md:text-[17px] leading-[28px] mb-5" style={{ color: "var(--wiz-muted)" }}>
+          <p className="text-[16px] md:text-[17px] leading-[28px] mb-5 text-left" style={{ color: "var(--wiz-muted)" }}>
             I'm a designer and builder with 7+ years of experience working across websites, interfaces, and digital
             products. My work spans UI/UX design, frontend development, and product thinking — and it is all done
             remotely, for clients in the Balkan region and international markets.
