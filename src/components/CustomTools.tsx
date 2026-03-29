@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const CREATOR_URL = "/creator";
-const features = ["Designer and AI developer", "Product thinking", "Individual execution"];
+const features = ["UI/UX Designer and AI developer", "Product thinking", "Individual execution"];
 
 const CustomTools = () => {
   const [isDark, setIsDark] = useState(false);
