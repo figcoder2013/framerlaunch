@@ -2,7 +2,7 @@ const CreatorAboutMe = () => {
   const facts = [
     { value: "7+", label: "Years of experience" },
     { value: "30+", label: "Projects delivered" },
-    { value: "3", label: "Custom tools built" },
+    { value: "3", label: "Lead generators" },
     { value: "100%", label: "Remote work" },
   ];
 
