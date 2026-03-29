@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 const blocks = [
   {
     title: "Guided discovery",
-    copy: "The wizard form asks predefined questions designed to extract exactly what you need from a website. Each answer shapes the AI Website Plan — so the output reflects what your business actually needs to communicate, not a generic template.",
+    copy: "The wizard form asks predefined questions designed to extract exactly what you need from a website. Each answer shapes the AI Website Plan so the output reflects what your business actually needs to communicate.",
   },
   {
     title: "Refine the plan together",
