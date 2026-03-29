@@ -129,9 +129,10 @@ const CreatorBusinessModel = () => {
               className="mt-4 mx-auto text-center text-[16px] md:text-[17px] leading-[28px] max-w-[620px]"
               style={{ color: pColor }}
             >
-              The AI-generated plan gives you a structured starting point. Direction, scope, and a clear sense of what
-              your project needs to achieve. What comes next is a direct conversation where your specific requirements
-              shape what actually gets built.
+              The AI generated plan gives you a structured starting point with clear direction and scope. From there,
+              the process continues through direct collaboration where your specific requirements shape the final
+              product. Interface preferences such as dark or light mode can also be defined, allowing the experience to
+              match the way your users prefer to interact.
             </p>
 
             {/* Screenshot 16:9 */}
@@ -144,7 +145,7 @@ const CreatorBusinessModel = () => {
               }}
             >
               <img
-                src="https://i.postimg.cc/5NXqMs07/Fig-Coder-Creator-page.jpg"
+                src="/placeholder.svg"
                 alt="FigCoder platform — Lovable.dev dashboard"
                 className="w-full h-full object-cover"
                 onError={(e) => {
