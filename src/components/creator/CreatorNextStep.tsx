@@ -12,7 +12,7 @@ const CreatorNextStep = () => {
           }}
         >
           <span className="block text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
-            ✦ Schedule a meeting
+            Schedule a meeting
           </span>
           <h2 className="mt-3 text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] pb-1 fl-section-title">
             The right project starts<br />with a clear brief
