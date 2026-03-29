@@ -31,7 +31,7 @@ const CreatorFocus = () => {
             What I build
           </h2>
           <p
-            className="mt-4 mx-auto text-[16px] md:text-[17px] leading-[28px] max-w-[580px]"
+            className="mt-4 mx-auto text-[16px] md:text-[17px] leading-[28px] max-w-[580px] text-left"
             style={{ color: "var(--wiz-muted)" }}
           >
             Every project starts with a clear plan and is built around the structure, systems, and components that make
