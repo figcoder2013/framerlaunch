@@ -2,38 +2,39 @@ import { useState } from "react";
 
 const faqs = [
   {
-    question: "What can I request?",
+    question: "Do I need to pay for my AI Website Plan?",
     answer:
-      "You can request a new website, a UI/UX design, or both. Each path produces a result tailored to your exact scope.",
+      "No. Your AI Website Plan is created free of charge and without any obligation to pay. You will only be charged if you decide to work on a project together, whether it's a new website, UI UX design, or a complete project.",
   },
   {
     question: "What if I already have a website?",
     answer:
-      "That works too. If you have an existing website and want it redesigned, you can still choose a new website direction, updated design, or both. Just describe what exists and what should change.",
-  },
-  {
-    question: "What do I actually get?",
-    answer:
-      "A clear, structured plan built around what you described. It covers what your website should communicate, how it should be organised, and what it should lead visitors to do next.",
+      "If you already have a website, simply describe what exists now and what you would like to change. The AI will analyze the current structure, identify what should stay, what needs improvement, and suggest a clear direction for the redesign.",
   },
   {
     question: "Can I give feedback after I see the result?",
     answer:
-      "Yes. Once you review what AI prepared, you can leave a comment or a direction. AI will take that into account and give you a refined version before we move to the next step together.",
-  },
-  {
-    question: "Is there any commitment before I see results?",
-    answer:
-      "None. AI prepares your plan for free, with no payment or commitment required. If you'd like to move forward, that's when we discuss next steps together.",
-  },
-  {
-    question: "Can I choose the language for my content?",
-    answer:
-      "Yes. In the notes field at the end of the form, you can specify which language you'd like AI to use when preparing your plan and content.",
+      "Yes. After you review the result, you can leave a comment or provide additional direction. The AI will take your feedback into account and generate a refined version before we move to the next step.",
   },
   {
     question: "What happens to the information I share?",
-    answer: "Your input is used only to prepare your plan. It is not shared, sold, or used for anything else.",
+    answer:
+      "The information you submit is used only to generate your plan and validate the submission. Your email is used only to confirm that a real person submitted the request and that the email address belongs to you.",
+  },
+  {
+    question: "Can you build an AI custom tool for my business?",
+    answer:
+      "Yes. If your business has a specific workflow, we can build an AI custom tool tailored to your operations. This can include tools for content generation, sales support, scheduling, client communication, or other processes that help your business operate more efficiently.",
+  },
+  {
+    question: "Who builds the final website?",
+    answer:
+      "The AI generates the initial plan and direction, which allows me to quickly understand your project before direct collaboration begins. The plan provides the core structure and project insight, while the final details and implementation are defined together to achieve the best possible result.",
+  },
+  {
+    question: "Can I request changes after the first version?",
+    answer:
+      "Yes. The first version is a starting point, not a final limitation. If you want adjustments, we can refine the structure, direction, and content so the final result better fits your brand, goals, and audience.",
   },
 ];
 
