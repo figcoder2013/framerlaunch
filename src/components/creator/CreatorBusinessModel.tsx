@@ -145,7 +145,7 @@ const CreatorBusinessModel = () => {
               }}
             >
               <img
-                src="/placeholder.svg"
+                src="https://i.postimg.cc/5NXqMs07/Fig-Coder-Creator-page.jpg"
                 alt="FigCoder platform — Lovable.dev dashboard"
                 className="w-full h-full object-cover"
                 onError={(e) => {
