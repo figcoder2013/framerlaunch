@@ -82,7 +82,7 @@ const outcomes = [
   },
   {
     title: "Built for any celebration",
-    body: "WeddiSnap is not a wedding product. Birthdays, corporate events, graduations. Any gathering becomes a lead source.",
+    body: "WeddiSnap is not just a wedding product. Birthdays, corporate events, graduations. Any gathering becomes a lead source.",
   },
 ];
 
