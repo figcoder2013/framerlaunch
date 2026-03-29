@@ -42,57 +42,47 @@ const LovableIcon = ({ className = "h-4 w-4" }: { className?: string }) => (
 const processSteps = [
   {
     num: "01",
-    subtitle: "Understanding the funnel",
-    body: "Mapped how guests interact with the event and where the agency loses contact.",
+    subtitle: "Mapping the funnel",
+    body: "Identified where guest content gets lost after every event and defined what a frictionless sharing experience would actually need to include.",
   },
   {
     num: "02",
     subtitle: "Information architecture",
-    body: "Defined the gallery flow, upload experience and how leads are captured passively.",
+    body: "Structured the gallery flow, QR entry experience, and the passive lead capture mechanism that works without interrupting a single guest.",
   },
   {
     num: "03",
     subtitle: "UI/UX in Figma",
-    body: "Built a calm, mobile-first interface that works in a noisy event environment.",
+    body: "Designed a calm, mobile-first interface built for a loud, dark, one-hand environment where every tap needs to work on the first try.",
   },
   {
     num: "04",
-    subtitle: "Handoff to Lovable",
-    body: "Delivered a production-ready design spec and assisted in the build phase.",
+    subtitle: "Build PWA in Lovable",
+    body: "Took the Figma design directly into Lovable.dev and shipped the full PWA, from QR entry to live gallery, without a separate developer.",
   },
 ];
 
 const screens = [
   {
-    label: "QR code entry",
-    img: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&auto=format&fit=crop&q=70",
+    img: "https://i.postimg.cc/Y9F9nGM5/Weddisnap-Home-opt.jpg",
   },
   {
-    label: "Video gallery",
-    img: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=400&auto=format&fit=crop&q=70",
-  },
-  {
-    label: "Upload experience",
-    img: "https://images.unsplash.com/photo-1529543544282-ea99407407c1?w=400&auto=format&fit=crop&q=70",
-  },
-  {
-    label: "Live wall",
-    img: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400&auto=format&fit=crop&q=70",
+    img: "https://i.postimg.cc/zXhT4vXk/Weddinsap-Audio.jpg",
   },
 ];
 
 const outcomes = [
   {
-    title: "A working lead system",
-    body: "Every event now generates a list of engaged guests who have already interacted with the agency's product.",
+    title: "A live lead pipeline",
+    body: "Every event automatically builds a list of warm contacts who have already engaged with the agency's work, without any manual follow-up.",
   },
   {
-    title: "Zero friction upload",
-    body: "The QR entry and upload flow works without an account, app install, or any technical knowledge.",
+    title: "No account. No install.",
+    body: "Guests upload directly through a QR link. No app download, no registration, no friction at any point in the flow.",
   },
   {
-    title: "Reusable for any event",
-    body: "WeddiSnap is not a wedding product. It works for any celebration: birthdays, corporate events, graduations.",
+    title: "Built for any celebration",
+    body: "WeddiSnap is not a wedding product. Birthdays, corporate events, graduations. Any gathering becomes a lead source.",
   },
 ];
 
@@ -175,11 +165,23 @@ const WeddiSnapPage = () => {
     </div>
   );
 
+  const typeNode = (
+    <div className="mt-1.5 flex items-center gap-2">
+      <span className="text-[14px] font-semibold leading-[20px]" style={{ color: "var(--wiz-text)" }}>
+        UI/UX Design
+      </span>
+      <span className="inline-block w-px h-3 flex-shrink-0" style={{ background: "var(--wiz-divider)" }} />
+      <span className="text-[14px] font-semibold leading-[20px]" style={{ color: "var(--wiz-text)" }}>
+        Lead Generator
+      </span>
+    </div>
+  );
+
   const metaCells: { label: string; value?: string; node?: React.ReactNode }[] = [
-    { label: "Client", value: "Photography agency, SL" },
-    { label: "Type", value: "UI/UX Design" },
+    { label: "Client", value: "Best Media" },
+    { label: "Type", node: typeNode },
     { label: "Built with", node: builtWithNode },
-    { label: "AI Custom Tools", value: "AI Lead Generator" },
+    { label: "Domain", value: "www.weddisnap.com" },
   ];
 
   return (
@@ -216,7 +218,7 @@ const WeddiSnapPage = () => {
           >
             <div className="relative w-full" style={{ aspectRatio: "16/9" }}>
               <img
-                src="https://images.unsplash.com/photo-1519741497674-611481863552?w=1200&auto=format&fit=crop&q=80"
+                src="https://i.postimg.cc/G2D278dZ/Weddi-Snap-opt.jpg"
                 alt="WeddiSnap project"
                 className="absolute inset-0 h-full w-full object-cover"
               />
@@ -271,13 +273,13 @@ const WeddiSnapPage = () => {
             {[
               {
                 label: "Problem",
-                title: "Guests leave with memories. The agency leaves with nothing.",
-                body: "After every event, guests shot hundreds of videos. Those videos never reached the agency and the agency had no system to turn happy guests into future leads.",
+                title: "Memories stay on guests' phones. The celebrants never see them.",
+                body: "After every event, guests capture hundreds of photos and videos from their own perspective. That content stays on their phones forever. The photography agency had no way to collect it, share it with celebrants, or turn every attendee into a potential new client.",
               },
               {
                 label: "Solution",
                 title: "A private gallery that works as a lead funnel.",
-                body: "WeddiSnap gives guests a QR-accessible space to upload and share their videos. In return, the agency builds a direct connection with every person who attended the event.",
+                body: "WeddiSnap gives every guest a QR-accessible space to upload and share what they captured directly from their phone. No app, no account. Just a direct channel between the celebrants, their guests, and the agency behind the camera.",
               },
             ].map((card) => (
               <div
@@ -318,12 +320,12 @@ const WeddiSnapPage = () => {
         </div>
       </section>
 
-      {/* ── Design Process ── */}
+      {/* ── Process ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Design process</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Process</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
-            From brief to delivered interface.
+            From brief to shipped product.
           </h2>
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {processSteps.map((s) => (
@@ -374,10 +376,10 @@ const WeddiSnapPage = () => {
           >
             Every screen built around one question: what would a guest do at 11 PM, at a wedding, with one hand free?
           </p>
-          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-            {screens.map((s) => (
+          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
+            {screens.map((s, i) => (
               <div
-                key={s.label}
+                key={i}
                 className="overflow-hidden rounded-[20px]"
                 style={{
                   background: "var(--wiz-surface)",
@@ -385,13 +387,8 @@ const WeddiSnapPage = () => {
                   boxShadow: "var(--wiz-shadow)",
                 }}
               >
-                <div className="relative w-full overflow-hidden" style={{ aspectRatio: "9/16" }}>
-                  <img src={s.img} alt={s.label} className="absolute inset-0 h-full w-full object-cover" />
-                </div>
-                <div className="px-4 py-3" style={{ borderTop: "1px solid var(--wiz-divider)" }}>
-                  <p className="text-[13px] font-medium text-center" style={{ color: "var(--wiz-text)" }}>
-                    {s.label}
-                  </p>
+                <div className="relative w-full overflow-hidden" style={{ aspectRatio: "16/9" }}>
+                  <img src={s.img} alt="" className="absolute inset-0 h-full w-full object-cover" />
                 </div>
               </div>
             ))}
