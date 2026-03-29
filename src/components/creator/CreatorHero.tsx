@@ -121,7 +121,7 @@ const CreatorHero = () => {
             </div>
 
             {/* Social icons */}
-            <div className="mt-6 flex items-center gap-3">
+            <div className="mt-6 gap-3 flex items-center justify-center">
               {socialLinks.map((social) => (
                 <a
                   key={social.label}

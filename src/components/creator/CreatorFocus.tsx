@@ -85,7 +85,7 @@ const CreatorFocus = () => {
           >
             Custom products built around a specific problem
           </h3>
-          <p className="text-[14px] leading-[26px] mx-auto max-w-[620px]" style={{ color: "var(--wiz-muted)" }}>
+          <p className="text-[14px] leading-[26px] mx-auto max-w-[620px] text-left" style={{ color: "var(--wiz-muted)" }}>
             For businesses with a specific product idea or workflow problem that needs a custom AI tool or SaaS-style
             solution. Scoped, functional, and shaped around the audience that will actually use it — not a prototype,
             but a working product.

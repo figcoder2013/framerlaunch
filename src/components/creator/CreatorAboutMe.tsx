@@ -45,12 +45,12 @@ const CreatorAboutMe = () => {
               }}
             >
               <div
-                className="text-[32px] font-semibold leading-none tracking-[-0.02em]"
+                className="text-[32px] font-semibold leading-none tracking-[-0.02em] text-center"
                 style={{ color: "var(--wiz-text)" }}
               >
                 {fact.value}
               </div>
-              <div className="mt-2 text-[13px] leading-[20px]" style={{ color: "var(--wiz-muted)" }}>
+              <div className="mt-2 text-[13px] leading-[20px] text-center" style={{ color: "var(--wiz-muted)" }}>
                 {fact.label}
               </div>
             </div>

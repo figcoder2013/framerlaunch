@@ -18,7 +18,7 @@ const CreatorNextStep = () => {
             The right project starts<br />with a clear brief
           </h2>
           <p
-            className="mt-5 text-[16px] md:text-[17px] leading-[28px] max-w-[580px] mx-auto"
+            className="mt-5 text-[16px] md:text-[17px] leading-[28px] max-w-[580px] mx-auto text-left"
             style={{ color: "var(--wiz-muted)" }}
           >
             Get started with FigCoder to generate your AI plan or contact me directly. Describe your project in your own words — what is important, what you want to achieve, and what you are unsure about. I will come up with concrete suggestions tailored to your specific goals.
