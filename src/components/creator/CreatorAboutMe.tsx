@@ -26,7 +26,7 @@ const CreatorAboutMe = () => {
             products. My work spans UI/UX design, frontend development, and product thinking — and it is all done
             remotely, for clients in the Balkan region and international markets.
           </p>
-          <p className="text-[16px] md:text-[17px] leading-[28px]" style={{ color: "var(--wiz-muted)" }}>
+          <p className="text-[16px] md:text-[17px] leading-[28px] text-left" style={{ color: "var(--wiz-muted)" }}>
             FigCoder started as a personal tool for structuring client discovery. It grew into a platform because the
             problem it solved was real — most projects fail not in the build, but in the planning. I built FigCoder to
             fix that, and I use it on every project I take on.
