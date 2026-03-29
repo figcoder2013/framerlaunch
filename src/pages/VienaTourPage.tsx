@@ -15,25 +15,58 @@ const BoltIcon = ({ className = "h-4 w-4" }: { className?: string }) => (
   </svg>
 );
 
+// ── Data ───────────────────────────────────────────────────────────────────
+
 const processSteps = [
-  { num: "01", subtitle: "Understanding the traveller", body: "Mapped how potential passengers search for routes and what stops them from booking with an unknown company." },
-  { num: "02", subtitle: "Content structure", body: "Organised routes, fleet and services into a hierarchy that answers the three questions every visitor has: where, when, and how much." },
-  { num: "03", subtitle: "Visual direction", body: "Built a clean, confident interface that reflects 39 years of reliability without looking outdated." },
-  { num: "04", subtitle: "Build in Bolt.new", body: "Delivered a fast, production-ready website optimised for both desktop and mobile travellers." },
+  {
+    num: "01",
+    subtitle: "Mapping the service",
+    body: "Defined the full rent-a-bus offer, the 10-minibus fleet, the destinations served and the traveller making the booking decision, establishing what information needed to lead on every page.",
+  },
+  {
+    num: "02",
+    subtitle: "Structure and schedule",
+    body: "Organised route information into a responsive table showing departure and arrival times for every destination. Built the full content hierarchy around the fleet, the schedule and the contact form.",
+  },
+  {
+    num: "03",
+    subtitle: "AI-optimised copy",
+    body: "Wrote and structured every page to surface the rent-a-bus service in AI-powered searches on ChatGPT, Claude and Gemini, alongside traditional search engines. Copy produced in Serbian, English and German.",
+  },
+  {
+    num: "04",
+    subtitle: "Build in Bolt.new",
+    body: "Delivered the complete multilingual website in Bolt.new, fast to deploy and built for easy updates. A responsive layout across all screen sizes with three languages running from a single codebase.",
+  },
 ];
 
 const screens = [
-  { label: "Homepage", img: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=800&auto=format&fit=crop&q=70" },
-  { label: "Routes", img: "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=800&auto=format&fit=crop&q=70" },
-  { label: "Fleet", img: "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?w=800&auto=format&fit=crop&q=70" },
-  { label: "Rent a Car", img: "https://images.unsplash.com/photo-1549317661-bd32c8ce0afe?w=800&auto=format&fit=crop&q=70" },
+  {
+    img: "https://i.postimg.cc/KvXKVgvK/Viena-tour-Rent-a-bus.jpg",
+    alt: "Viena Tour rent-a-bus page",
+  },
+  {
+    img: "https://i.postimg.cc/L6zqM6nm/Viena-Tour-Destinations.jpg",
+    alt: "Viena Tour destinations and schedule page",
+  },
 ];
 
 const outcomes = [
-  { title: "Credibility made visible", body: "Decades of experience and a modern fleet are now the first thing a visitor sees, not something they have to search for." },
-  { title: "Routes that convert", body: "Destination listings are structured around the traveller's decision, not the company's internal organisation." },
-  { title: "A second revenue stream", body: "The rent-a-car section positions the new minivan fleet as a standalone offer, separate from scheduled routes." },
+  {
+    title: "A fleet with a website to match",
+    body: "The rent-a-bus service takes the lead across every page. The 10-minibus fleet, the destinations and the contact form are front and centre, giving visitors a clear picture of the service and a direct way to reach the team.",
+  },
+  {
+    title: "Visible where search decisions happen",
+    body: "AI-optimised copy built to surface the service in ChatGPT, Claude and Gemini searches, alongside traditional engines. Three languages, one consistent offer, accessible to every market the fleet serves.",
+  },
+  {
+    title: "A schedule that sells the service",
+    body: "A responsive table showing departure and arrival times for every route, readable on any device and available in Serbian, English and German. Clear timetable information that gives travellers everything they need before they reach out.",
+  },
 ];
+
+// ── Component ──────────────────────────────────────────────────────────────
 
 const VienaTourPage = () => {
   const navigate = useNavigate();
@@ -50,19 +83,53 @@ const VienaTourPage = () => {
 
   const ctaContainerStyle = isDark
     ? { background: "#060A12", border: "1px solid rgba(0,122,255,0.18)", boxShadow: "0 34px 110px rgba(0,0,0,0.5)" }
-    : { background: "#EEF4FF", border: "1px solid rgba(0,122,255,0.22)", boxShadow: "0 20px 60px rgba(0,122,255,0.14)" };
+    : {
+        background: "#EEF4FF",
+        border: "1px solid rgba(0,122,255,0.22)",
+        boxShadow: "0 20px 60px rgba(0,122,255,0.14)",
+      };
 
   const ctaGlowStyle = isDark
-    ? { backgroundImage: "radial-gradient(900px 600px at 50% 0%, rgba(0,122,255,0.18) 0%, rgba(0,122,255,0.08) 40%, rgba(0,122,255,0.00) 78%), radial-gradient(700px 500px at 50% 100%, rgba(0,122,255,0.14) 0%, rgba(0,122,255,0.06) 46%, rgba(0,122,255,0.00) 84%)" }
-    : { backgroundImage: "radial-gradient(900px 600px at 50% 0%, rgba(0,122,255,0.08) 0%, rgba(0,122,255,0.04) 40%, rgba(0,122,255,0.00) 78%), radial-gradient(700px 500px at 50% 100%, rgba(0,122,255,0.06) 0%, rgba(0,122,255,0.02) 46%, rgba(0,122,255,0.00) 84%)" };
+    ? {
+        backgroundImage:
+          "radial-gradient(900px 600px at 50% 0%, rgba(0,122,255,0.18) 0%, rgba(0,122,255,0.08) 40%, rgba(0,122,255,0.00) 78%), radial-gradient(700px 500px at 50% 100%, rgba(0,122,255,0.14) 0%, rgba(0,122,255,0.06) 46%, rgba(0,122,255,0.00) 84%)",
+      }
+    : {
+        backgroundImage:
+          "radial-gradient(900px 600px at 50% 0%, rgba(0,122,255,0.08) 0%, rgba(0,122,255,0.04) 40%, rgba(0,122,255,0.00) 78%), radial-gradient(700px 500px at 50% 100%, rgba(0,122,255,0.06) 0%, rgba(0,122,255,0.02) 46%, rgba(0,122,255,0.00) 84%)",
+      };
 
   const ctaKickerStyle = isDark
-    ? { backgroundImage: "linear-gradient(90deg, rgba(210,222,240,0.72) 0%, rgba(245,247,251,0.92) 50%, rgba(210,222,240,0.72) 100%)", WebkitBackgroundClip: "text" as const, backgroundClip: "text" as const, color: "transparent" }
-    : { backgroundImage: "linear-gradient(90deg, var(--fl-wiz-kicker-edge) 0%, var(--fl-wiz-kicker-center) 50%, var(--fl-wiz-kicker-edge) 100%)", WebkitBackgroundClip: "text" as const, backgroundClip: "text" as const, color: "transparent" };
+    ? {
+        backgroundImage:
+          "linear-gradient(90deg, rgba(210,222,240,0.72) 0%, rgba(245,247,251,0.92) 50%, rgba(210,222,240,0.72) 100%)",
+        WebkitBackgroundClip: "text" as const,
+        backgroundClip: "text" as const,
+        color: "transparent",
+      }
+    : {
+        backgroundImage:
+          "linear-gradient(90deg, var(--fl-wiz-kicker-edge) 0%, var(--fl-wiz-kicker-center) 50%, var(--fl-wiz-kicker-edge) 100%)",
+        WebkitBackgroundClip: "text" as const,
+        backgroundClip: "text" as const,
+        color: "transparent",
+      };
 
   const ctaH2Style = isDark
-    ? { backgroundImage: "linear-gradient(90deg, rgba(245,247,251,0.64) 0%, rgba(255,255,255,0.995) 50%, rgba(245,247,251,0.64) 100%)", WebkitBackgroundClip: "text" as const, backgroundClip: "text" as const, color: "transparent" }
-    : { backgroundImage: "linear-gradient(90deg, var(--fl-section-title-edge) 0%, var(--fl-section-title-center) 50%, var(--fl-section-title-edge) 100%)", WebkitBackgroundClip: "text" as const, backgroundClip: "text" as const, color: "transparent" };
+    ? {
+        backgroundImage:
+          "linear-gradient(90deg, rgba(245,247,251,0.64) 0%, rgba(255,255,255,0.995) 50%, rgba(245,247,251,0.64) 100%)",
+        WebkitBackgroundClip: "text" as const,
+        backgroundClip: "text" as const,
+        color: "transparent",
+      }
+    : {
+        backgroundImage:
+          "linear-gradient(90deg, var(--fl-section-title-edge) 0%, var(--fl-section-title-center) 50%, var(--fl-section-title-edge) 100%)",
+        WebkitBackgroundClip: "text" as const,
+        backgroundClip: "text" as const,
+        color: "transparent",
+      };
 
   const ctaPColor = isDark ? "rgba(220,232,248,0.82)" : "var(--wiz-muted)";
 
@@ -76,14 +143,15 @@ const VienaTourPage = () => {
   );
 
   const metaCells: { label: string; value?: string; node?: React.ReactNode }[] = [
-    { label: "Client", value: "Viena Tour, BA" },
-    { label: "Type", value: "New Website" },
+    { label: "Client", value: "Viena Tour" },
+    { label: "Type", value: "Website Redesign" },
     { label: "Built with", node: builtWithNode },
+    { label: "Domain", value: "www.vienatour.net" },
   ];
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F9FF] dark:bg-[#050117]">
-      {/* Hero */}
+      {/* ── Hero ── */}
       <div className="relative">
         <HeroBackground />
         <div className="relative z-10">
@@ -92,36 +160,40 @@ const VienaTourPage = () => {
             className="flex flex-col items-center justify-center text-center px-4 pt-12 pb-16"
             style={{ minHeight: 360 }}
           >
-            <p className="fl-wiz-kicker mb-4 text-[14px] font-medium leading-[20px]">✦ New Website</p>
+            <p className="fl-wiz-kicker mb-4 text-[14px] font-medium leading-[20px]">✦ Website Redesign</p>
             <h1 className="fl-hero-title pb-[2px] font-semibold tracking-[-0.025em] text-[32px] leading-[1.15] md:text-[44px]">
               Viena Tour
             </h1>
-            <p className="fl-hero-subtext mt-4 mx-auto max-w-[560px] text-[16px] md:text-[17px] leading-[28px]">
-              A new website for a passenger transport company with 39 years of experience. Built around clear route information, fleet presentation, and a structure that converts first-time visitors into ticket buyers or rental inquiries.
+            <p className="fl-hero-subtext mt-4 mx-auto max-w-[580px] text-[16px] md:text-[17px] leading-[28px]">
+              Viena Tour expanded their fleet to 10 brand-new minibuses and needed a website that matched the scale of
+              the service. A full redesign built around the rent-a-bus offer, multilingual across Serbian, English and
+              German, with a responsive schedule table covering every route and a contact form as the single path to an
+              enquiry.
             </p>
           </section>
         </div>
       </div>
 
-      {/* Featured image + Meta */}
+      {/* ── Featured image + Meta ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-12 md:py-16">
         <div className="mx-auto max-w-[1100px] px-4">
+          {/* Bolt.new dashboard screenshot */}
           <div
             className="overflow-hidden rounded-[20px]"
             style={{ border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}
           >
             <div className="relative w-full" style={{ aspectRatio: "16/9" }}>
               <img
-                src="https://images.unsplash.com/photo-1570125909232-eb263c188f7e?w=1200&auto=format&fit=crop&q=80"
-                alt="Viena Tour project"
+                src="https://i.postimg.cc/TYcjGcsy/Viena-Tour-Bolt.jpg"
+                alt="Viena Tour website built in Bolt.new"
                 className="absolute inset-0 h-full w-full object-cover"
               />
             </div>
           </div>
 
-          {/* Meta strip */}
+          {/* Meta strip — 4 cells */}
           <div
-            className="mt-6 grid grid-cols-1 sm:grid-cols-3 rounded-[16px] overflow-hidden"
+            className="mt-6 grid grid-cols-1 sm:grid-cols-4 rounded-[16px] overflow-hidden"
             style={{
               background: "var(--wiz-surface)",
               border: "1px solid var(--wiz-divider)",
@@ -133,7 +205,7 @@ const VienaTourPage = () => {
                 key={m.label}
                 className="px-5 py-4"
                 style={{
-                  borderRight: i < 2 ? "1px solid var(--wiz-divider)" : undefined,
+                  borderRight: i < 3 ? "1px solid var(--wiz-divider)" : undefined,
                   borderBottom: "1px solid var(--wiz-divider)",
                 }}
               >
@@ -156,24 +228,24 @@ const VienaTourPage = () => {
         </div>
       </section>
 
-      {/* Problem / Solution */}
+      {/* ── Problem / Solution ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
           <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ The brief</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
-            39 years of experience. Zero online presence to show for it.
+            A growing fleet needed a website to match it.
           </h2>
           <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6">
             {[
               {
                 label: "Problem",
-                title: "A company built on trust, invisible to anyone searching online.",
-                body: "Viena Tour had decades of routes, a modern fleet, and thousands of satisfied passengers. None of that was visible to someone searching for a bus ticket or a transfer online.",
+                title: "A website the service had already outgrown.",
+                body: "The existing website lacked the content structure and copy depth to represent a 10-minibus rent-a-bus operation. Thin, unstructured content meant the service was difficult to surface in traditional search and invisible to AI-powered platforms like ChatGPT, Claude and Gemini.",
               },
               {
                 label: "Solution",
-                title: "A website that puts routes, fleet and credibility front and centre.",
-                body: "Clear destination listings, fleet presentation, and a rent-a-car section built for smaller groups. Every page structured to move a visitor from interest to a booking or inquiry.",
+                title: "A redesign built for visibility, reach and direct enquiry.",
+                body: "Full website redesign with AI-optimised copy structured to appear across ChatGPT, Claude and Gemini alongside traditional search engines. Delivered in Serbian, English and German, with a responsive schedule table covering departure and arrival times for every route and a contact form as the single path to an enquiry.",
               },
             ].map((card) => (
               <div
@@ -214,12 +286,12 @@ const VienaTourPage = () => {
         </div>
       </section>
 
-      {/* Design Process */}
+      {/* ── Process ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Design process</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Process</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
-            From brief to delivered website.
+            From brief to a website that works for the fleet.
           </h2>
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {processSteps.map((s) => (
@@ -257,23 +329,23 @@ const VienaTourPage = () => {
         </div>
       </section>
 
-      {/* Interface Screens */}
+      {/* ── Interface Screens ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
           <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Interface</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
-            Built for the traveller, not the operator.
+            Built around the fleet and every destination it serves.
           </h2>
           <p
             className="mx-auto mt-4 max-w-[560px] text-center text-[16px] md:text-[17px] leading-[28px]"
             style={{ color: "var(--wiz-muted)" }}
           >
-            Every section designed to answer one question: is this company reliable enough to trust with my journey?
+            Two core views that carry the rent-a-bus service, the schedule and the path to an enquiry.
           </p>
-          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-            {screens.map((s) => (
+          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
+            {screens.map((s, i) => (
               <div
-                key={s.label}
+                key={i}
                 className="overflow-hidden rounded-[20px]"
                 style={{
                   background: "var(--wiz-surface)",
@@ -282,12 +354,7 @@ const VienaTourPage = () => {
                 }}
               >
                 <div className="relative w-full overflow-hidden" style={{ aspectRatio: "16/9" }}>
-                  <img src={s.img} alt={s.label} className="absolute inset-0 h-full w-full object-cover" />
-                </div>
-                <div className="px-4 py-3" style={{ borderTop: "1px solid var(--wiz-divider)" }}>
-                  <p className="text-[13px] font-medium text-center" style={{ color: "var(--wiz-text)" }}>
-                    {s.label}
-                  </p>
+                  <img src={s.img} alt={s.alt} className="absolute inset-0 h-full w-full object-cover" />
                 </div>
               </div>
             ))}
@@ -295,7 +362,7 @@ const VienaTourPage = () => {
         </div>
       </section>
 
-      {/* Outcome */}
+      {/* ── Outcome ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
           <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Outcome</p>
@@ -337,7 +404,7 @@ const VienaTourPage = () => {
         </div>
       </section>
 
-      {/* CTA */}
+      {/* ── CTA ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[760px] px-4">
           <div
