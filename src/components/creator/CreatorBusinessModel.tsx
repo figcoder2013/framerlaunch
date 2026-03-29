@@ -7,7 +7,7 @@ const blocks = [
   },
   {
     title: "Refine the plan together",
-    copy: "Once your AI Website Plan is generated, you can add a comment, a direction, or a specific priority. The platform regenerates a refined plan based on your input — so what you arrive with already reflects your thinking, not just a first draft.",
+    copy: "Once your AI Website Plan is generated, you can add a comment, a direction, or a specific priority. The platform regenerates a refined plan based on your input so what you arrive with already reflects your thinking.",
   },
   {
     title: "Every project is built individually",
