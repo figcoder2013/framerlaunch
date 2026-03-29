@@ -80,7 +80,7 @@ const CreatorFocus = () => {
             AI Custom Tools
           </div>
           <h3
-            className="text-[17px] font-semibold leading-[1.3] mb-4 mx-auto max-w-[560px]"
+            className="text-[17px] font-semibold leading-[1.3] mb-4 mx-auto max-w-[560px] text-left"
             style={{ color: "var(--wiz-text)" }}
           >
             Custom products built around a specific problem
