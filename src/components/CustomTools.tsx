@@ -80,7 +80,7 @@ const CustomTools = () => {
           <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none" style={glowStyle} />
           <div className="relative z-10 flex flex-col items-center">
             <div className="text-[14px] leading-[20px] font-medium mb-6" style={kickerStyle}>
-              ✦ The person behind FigCoder ✦
+              ✦ Creator of FigCoder ✦
             </div>
             <h2
               className="text-4xl md:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.1]"
