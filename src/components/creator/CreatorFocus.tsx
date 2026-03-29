@@ -25,13 +25,13 @@ const CreatorFocus = () => {
         {/* Header */}
         <div className="text-center">
           <span className="block text-center text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
-            Services
+            ✦ Services
           </span>
           <h2 className="mt-3 text-center text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] pb-1 fl-section-title">
             What I build
           </h2>
           <p
-            className="mt-4 mx-auto text-[16px] md:text-[17px] leading-[28px] max-w-[580px] text-left"
+            className="mt-4 mx-auto text-[16px] md:text-[17px] leading-[28px] max-w-[580px]"
             style={{ color: "var(--wiz-muted)" }}
           >
             Every project starts with a clear plan and is built around the structure, systems, and components that make
@@ -74,18 +74,18 @@ const CreatorFocus = () => {
         {/* AI Custom Tools — full width, centred */}
         <div className="py-10 text-center">
           <div
-            className="text-[11px] font-semibold tracking-[0.06em] uppercase mb-3 text-left"
+            className="text-[11px] font-semibold tracking-[0.06em] uppercase mb-3"
             style={{ color: "hsl(var(--primary))" }}
           >
             AI Custom Tools
           </div>
           <h3
-            className="text-[17px] font-semibold leading-[1.3] mb-4 mx-auto max-w-[560px] text-left"
+            className="text-[17px] font-semibold leading-[1.3] mb-4 mx-auto max-w-[560px]"
             style={{ color: "var(--wiz-text)" }}
           >
             Custom products built around a specific problem
           </h3>
-          <p className="text-[14px] leading-[26px] mx-auto max-w-[620px] text-left" style={{ color: "var(--wiz-muted)" }}>
+          <p className="text-[14px] leading-[26px] mx-auto max-w-[620px]" style={{ color: "var(--wiz-muted)" }}>
             For businesses with a specific product idea or workflow problem that needs a custom AI tool or SaaS-style
             solution. Scoped, functional, and shaped around the audience that will actually use it — not a prototype,
             but a working product.

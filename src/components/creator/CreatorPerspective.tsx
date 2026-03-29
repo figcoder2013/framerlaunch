@@ -4,7 +4,7 @@ const CreatorPerspective = () => {
       <div className="container mx-auto px-4 max-w-[1100px]">
         <div className="text-center">
           <span className="block text-center text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
-            Two roles, one process
+            ✦ Two roles, one process
           </span>
           <h2 className="mt-3 text-center text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] pb-1 fl-section-title">
             Where the platform ends,
