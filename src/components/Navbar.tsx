@@ -10,7 +10,7 @@ const navLinks = [
 ];
 
 const THEME_STORAGE_KEY = "fl_theme";
-const CTA_SECTION = "#custom-tools";
+
 
 const Navbar = () => {
   const [theme, setTheme] = useState<"light" | "dark">(() => {
