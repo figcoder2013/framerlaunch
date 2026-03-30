@@ -1,39 +1,27 @@
 
 
-## Analiza sigurnosnog nalaza: "Lead email addresses are publicly readable"
+## Restrict leads SELECT to admin-only for authenticated users
 
 ### Problem
+Politika `app_leads_select_auth` koristi `USING (true)` — svaki autentifikovani korisnik može čitati sve leadove.
 
-Tabela `leads` ima RLS politiku `app_leads_select_anon` koja dozvoljava anonimnim korisnicima da čitaju **sve** redove (`USING (true)`). To znači da bilo ko može direktno preko PostgREST API-ja pročitati email adrese i verification token hasheve svih leadova.
+### Zašto je sigurno
+- Frontend ne čita `leads` tabelu direktno
+- Edge funkcije koriste `SERVICE_ROLE_KEY` (zaobilazi RLS)
+- Admin dashboard koristi `admin-leads` Edge funkciju (service role), ne direktan query
+- Funkcija `public.is_admin()` već postoji u bazi
 
-### Rizik od promjene — NULA
-
-Nakon detaljne analize, **ova promjena je potpuno sigurna**:
-
-1. **Frontend nikada ne čita `leads` tabelu direktno** — nema nijednog `supabase.from("leads")` poziva u `src/` kodu
-2. **Sve Edge funkcije koriste `SERVICE_ROLE_KEY`** — service role key zaobilazi RLS u potpunosti, tako da promjena RLS politika ne utiče na njihov rad
-3. Jedini razlog zašto anon SELECT politika postoji je vjerovatno greška iz početnog setup-a
-
-### Plan
-
-Jedna SQL migracija koja zamjenjuje otvorenu SELECT politiku restriktivnom:
+### SQL migracija
 
 ```sql
--- Ukloni trenutnu otvorenu politiku
-DROP POLICY IF EXISTS "app_leads_select_anon" ON public.leads;
+DROP POLICY IF EXISTS "app_leads_select_auth" ON public.leads;
 
--- Kreiraj restriktivnu politiku koja blokira direktan pristup
-CREATE POLICY "app_leads_deny_anon_select"
+CREATE POLICY "app_leads_select_auth"
   ON public.leads
   FOR SELECT
-  TO anon
-  USING (false);
+  TO authenticated
+  USING (public.is_admin(auth.uid()));
 ```
 
-Ovo blokira direktan pristup preko PostgREST-a za anonimne korisnike, dok sve Edge funkcije (koje koriste service_role) nastavljaju raditi normalno.
-
-### Šta se NE mijenja
-- Nijedan Edge function
-- Nijedan frontend fajl
-- `authenticated` SELECT politika ostaje (koristi se za admin panel)
+Jedna migracija, nula promjena u kodu.
 
