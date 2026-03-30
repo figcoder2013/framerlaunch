@@ -1,14 +1,17 @@
 
 
-## Update "AI Custom Tools" CTA navigation in Navbar
+## Add PDF download to "Free Resume" CTA
 
-### Change: `src/components/Navbar.tsx`
+### Overview
+Copy the uploaded PDF into the project's `public/` folder and update the "Free Resume" button's `href` to point to it.
 
-The CTA button currently calls `scrollToSection("#custom-tools")` which scrolls to a section on the homepage. Instead, it should navigate directly to `/ai-custom-tools`.
+### Steps
 
-**Two locations to update** (desktop button ~line 133, mobile button ~line 163):
+1. **Copy PDF to project**: Copy `user-uploads://Menadzerski_Ugovor.pdf` → `public/Menadzerski_Ugovor.pdf`
 
-Replace `onClick={() => scrollToSection(CTA_SECTION)}` with `onClick={() => { setMenuOpen(false); navigate("/ai-custom-tools"); }}` on both CTA buttons.
+2. **Update `src/components/creator/CreatorHero.tsx` (line ~120)**:
+   - Change `href="/cv-placeholder.pdf"` to `href="/Menadzerski_Ugovor.pdf"`
+   - The `download` attribute is already present, so clicking will trigger a download automatically
 
-The `CTA_SECTION` constant can be removed as it's no longer needed.
+One file copy + one line change.
 
