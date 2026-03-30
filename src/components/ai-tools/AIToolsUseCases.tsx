@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-/* Icons (isti kao u AllCaseStudies) */
+/* Icons */
 
 const FigmaIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 346 512.36" fill="none" className="h-[14px] w-[14px]">
@@ -55,7 +55,7 @@ const AIToolsUseCases = () => {
           </p>
         </div>
 
-        {/* Centered card wrapper */}
+        {/* Centered card */}
         <div className="mx-auto max-w-[760px]">
           <article
             className="group relative flex flex-col overflow-hidden rounded-[20px] transition-[border-color] duration-200"
@@ -137,29 +137,30 @@ const AIToolsUseCases = () => {
               {/* Bottom separator */}
               <div className="mt-4 h-px w-full" style={{ background: "var(--wiz-divider)" }} />
 
-              {/* Built with */}
-              <div className="mt-3">
-                <span className="text-[11px] font-medium" style={{ color: "var(--wiz-muted)" }}>
-                  built with
-                </span>
-
-                <div className="mt-2 flex items-center gap-3">
-                  <span className="flex items-center gap-1.5" style={{ color: "var(--wiz-muted)" }}>
-                    <FigmaIcon />
-                    <span className="text-[12px] font-medium">Figma</span>
+              {/* BUILT WITH + CTA (same row) */}
+              <div className="mt-3 flex items-center justify-between">
+                {/* Left side */}
+                <div>
+                  <span className="text-[11px] font-medium" style={{ color: "var(--wiz-muted)" }}>
+                    built with
                   </span>
 
-                  <span className="inline-block h-3 w-px" style={{ background: "var(--wiz-divider)" }} />
+                  <div className="mt-2 flex items-center gap-3">
+                    <span className="flex items-center gap-1.5" style={{ color: "var(--wiz-muted)" }}>
+                      <FigmaIcon />
+                      <span className="text-[12px] font-medium">Figma</span>
+                    </span>
 
-                  <span className="flex items-center gap-1.5" style={{ color: "var(--wiz-muted)" }}>
-                    <LovableIcon />
-                    <span className="text-[12px] font-medium">Lovable.dev</span>
-                  </span>
+                    <span className="inline-block h-3 w-px" style={{ background: "var(--wiz-divider)" }} />
+
+                    <span className="flex items-center gap-1.5" style={{ color: "var(--wiz-muted)" }}>
+                      <LovableIcon />
+                      <span className="text-[12px] font-medium">Lovable.dev</span>
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              {/* CTA */}
-              <div className="mt-3 flex justify-end">
+                {/* Right side CTA */}
                 <Link
                   to="/use-cases/weddisnap"
                   className="text-[13px] font-medium transition-opacity hover:opacity-75"
