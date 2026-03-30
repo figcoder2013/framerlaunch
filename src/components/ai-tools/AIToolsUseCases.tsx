@@ -138,7 +138,7 @@ const AIToolsUseCases = () => {
               <div className="mt-4 h-px w-full" style={{ background: "var(--wiz-divider)" }} />
 
               {/* BUILT WITH + CTA (same row) */}
-              <div className="mt-3 flex items-center justify-between">
+              <div className="mt-3 flex items-end justify-between">
                 {/* Left side */}
                 <div>
                   <span className="text-[11px] font-medium" style={{ color: "var(--wiz-muted)" }}>
