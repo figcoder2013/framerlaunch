@@ -1,19 +1,14 @@
 
 
-## Replace placeholder image in CreatorBusinessModel
+## Update "AI Custom Tools" CTA navigation in Navbar
 
-### Change: `src/components/creator/CreatorBusinessModel.tsx`
+### Change: `src/components/Navbar.tsx`
 
-Update the `<img>` tag's `src` from `"/placeholder.svg"` to `"https://i.postimg.cc/5NXqMs07/Fig-Coder-Creator-page.jpg"` and update the fallback in `onError` accordingly.
+The CTA button currently calls `scrollToSection("#custom-tools")` which scrolls to a section on the homepage. Instead, it should navigate directly to `/ai-custom-tools`.
 
-**Line ~153:**
-```tsx
-// Before:
-<img src="/placeholder.svg" alt="..." ... onError={(e) => { (e.target as HTMLImageElement).src = "/placeholder.svg"; }} />
+**Two locations to update** (desktop button ~line 133, mobile button ~line 163):
 
-// After:
-<img src="https://i.postimg.cc/5NXqMs07/Fig-Coder-Creator-page.jpg" alt="..." ... onError={(e) => { (e.target as HTMLImageElement).src = "/placeholder.svg"; }} />
-```
+Replace `onClick={() => scrollToSection(CTA_SECTION)}` with `onClick={() => { setMenuOpen(false); navigate("/ai-custom-tools"); }}` on both CTA buttons.
 
-Single line change — no other files affected.
+The `CTA_SECTION` constant can be removed as it's no longer needed.
 
