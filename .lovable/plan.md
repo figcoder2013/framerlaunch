@@ -1,32 +1,18 @@
 
 
-## Fix: refinements table publicly readable
+## Brisanje favicon.ico i korištenje favicon.svg
 
 ### Problem
-Tabela `refinements` ima RLS politike `app_refinements_select_anon` i `app_refinements_select_auth` sa `USING (true)` — bilo ko može čitati AI razgovore i korisničke inpute.
+U `public/` folderu postoje oba fajla — `favicon.ico` i `favicon.svg`. Browseri automatski traže `/favicon.ico`, što znači da će `.ico` uvijek imati prioritet nad `.svg`.
 
-### Zašto je sigurno
-- Frontend (`src/`) ne koristi `supabase.from("refinements")` nigdje
-- Edge funkcije (`get-plan`, `submit-refinement`) koriste `SERVICE_ROLE_KEY` — zaobilaze RLS
-- Nula rizika za postojeću funkcionalnost
+### Promjene
 
-### SQL migracija
+1. **Obrisati** `public/favicon.ico`
 
-```sql
--- Deny anon SELECT
-DROP POLICY IF EXISTS "app_refinements_select_anon" ON public.refinements;
-CREATE POLICY "app_refinements_deny_anon_select"
-  ON public.refinements
-  FOR SELECT TO anon
-  USING (false);
+2. **Ažurirati `index.html`** — zamijeniti postojeći `<link rel="icon">` koji referencira `.ico`:
+   ```html
+   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+   ```
 
--- Restrict authenticated SELECT to admin only
-DROP POLICY IF EXISTS "app_refinements_select_auth" ON public.refinements;
-CREATE POLICY "app_refinements_select_auth"
-  ON public.refinements
-  FOR SELECT TO authenticated
-  USING (public.is_admin(auth.uid()));
-```
-
-Jedna migracija, nula promjena u kodu.
+Nula rizika — `favicon.svg` već postoji u projektu.
 
