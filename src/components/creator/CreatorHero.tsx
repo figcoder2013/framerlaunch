@@ -157,7 +157,7 @@ const CreatorHero = () => {
               style={{ border: "1px solid var(--wiz-divider)" }}
             >
               <img
-                src="https://i.postimg.cc/cCzDSHnL/Creator-image.jpg"
+                src="https://i.postimg.cc/wThWP6Bs/Creator-profile-image.png"
                 alt="Željko Đurđević, creator of FigCoder"
                 className="w-full h-full object-cover"
                 onError={(e) => {
