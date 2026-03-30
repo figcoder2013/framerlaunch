@@ -188,7 +188,7 @@ const Navbar = () => {
                   ))}
                   <div className="mt-4 w-full flex justify-center">
                     <button
-                      onClick={() => scrollToSection(CTA_SECTION)}
+                      onClick={() => { setMenuOpen(false); navigate("/ai-custom-tools"); }}
                       className="inline-flex items-center justify-center h-10 px-4 rounded-full bg-[hsl(var(--primary))] text-white text-[15px] font-medium hover:opacity-90 active:opacity-80 transition-opacity whitespace-nowrap"
                     >
                       AI Custom Tools
