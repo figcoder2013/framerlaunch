@@ -1,48 +1,42 @@
 
 
-## Fix 3 security findings in one migration
+## Fix 2 security errors: admin_audit_logs + plans table exposure
 
 ### Problem
-Three tables have overly permissive RLS SELECT policies:
-1. `admin_users` — readable by all authenticated users (exposes admin IDs)
-2. `leads` — finding persists because `admin_users` is open (linked issue)
-3. `submissions` — readable by anon AND authenticated (exposes wizard data)
+1. **admin_audit_logs** — `app_admin_audit_logs_select_auth` koristi `USING (true)`, svaki autentifikovani korisnik može čitati admin akcije
+2. **plans** — `app_plans_select_anon` i `app_plans_select_auth` koriste `USING (true)`, svi mogu čitati planove i `plan_access_token_hash`
 
-### Safety analysis
-- Frontend (`src/`) does NOT query `admin_users` or `submissions` directly
-- All Edge Functions use `SERVICE_ROLE_KEY` (bypasses RLS)
-- Zero risk to existing functionality
+### Zašto je sigurno
+- Frontend (`src/`) ne koristi `supabase.from("plans")` niti `supabase.from("admin_audit_logs")` nigdje
+- Sve Edge funkcije (`get-plan`, `admin-plan`, itd.) koriste `SERVICE_ROLE_KEY` koji zaobilazi RLS
+- Nula rizika za postojeću funkcionalnost
 
-### SQL migration
+### SQL migracija (jedna)
 
 ```sql
--- 1. Restrict admin_users SELECT to admins only
-DROP POLICY IF EXISTS "app_admin_users_select_auth" ON public.admin_users;
-CREATE POLICY "app_admin_users_select_auth"
-  ON public.admin_users
-  FOR SELECT
-  TO authenticated
+-- 1. admin_audit_logs: restrict to admin only
+DROP POLICY IF EXISTS "app_admin_audit_logs_select_auth" ON public.admin_audit_logs;
+CREATE POLICY "app_admin_audit_logs_select_auth"
+  ON public.admin_audit_logs
+  FOR SELECT TO authenticated
   USING (public.is_admin(auth.uid()));
 
--- 2. Restrict submissions SELECT (anon → deny, auth → admin only)
-DROP POLICY IF EXISTS "app_submissions_select_anon" ON public.submissions;
-CREATE POLICY "app_submissions_deny_anon_select"
-  ON public.submissions
-  FOR SELECT
-  TO anon
+-- 2. plans: deny anon, restrict auth to admin
+DROP POLICY IF EXISTS "app_plans_select_anon" ON public.plans;
+CREATE POLICY "app_plans_deny_anon_select"
+  ON public.plans
+  FOR SELECT TO anon
   USING (false);
 
-DROP POLICY IF EXISTS "app_submissions_select_auth" ON public.submissions;
-CREATE POLICY "app_submissions_select_auth"
-  ON public.submissions
-  FOR SELECT
-  TO authenticated
+DROP POLICY IF EXISTS "app_plans_select_auth" ON public.plans;
+CREATE POLICY "app_plans_select_auth"
+  ON public.plans
+  FOR SELECT TO authenticated
   USING (public.is_admin(auth.uid()));
 ```
 
-This resolves all 3 findings. The `leads` finding (#1) will also clear because `admin_users` is no longer publicly enumerable.
-
-### Files changed
-- One new SQL migration file only
-- Zero frontend/edge function changes
+### Šta se NE mijenja
+- Nijedan Edge function
+- Nijedan frontend fajl
+- Samo jedna SQL migracija
 
