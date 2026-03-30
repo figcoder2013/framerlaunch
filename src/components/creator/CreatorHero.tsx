@@ -106,7 +106,7 @@ const CreatorHero = () => {
                 <ArrowRight className="w-4 h-4" />
               </a>
               <a
-                href="/Menadzerski_Ugovor.pdf"
+                href="/cv-placeholder.pdf"
                 download
                 className="inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-full text-[16px] font-medium transition-opacity hover:opacity-90 active:opacity-80"
                 style={{
@@ -157,7 +157,7 @@ const CreatorHero = () => {
               style={{ border: "1px solid var(--wiz-divider)" }}
             >
               <img
-                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=880&q=80"
+                src="https://i.postimg.cc/cCzDSHnL/Creator-image.jpg"
                 alt="Željko Đurđević, creator of FigCoder"
                 className="w-full h-full object-cover"
                 onError={(e) => {
