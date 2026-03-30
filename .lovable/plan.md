@@ -1,17 +1,12 @@
 
 
-## Add PDF download to "Free Resume" CTA
-
-### Overview
-Copy the uploaded PDF into the project's `public/` folder and update the "Free Resume" button's `href` to point to it.
+## Replace favicon.ico
 
 ### Steps
 
-1. **Copy PDF to project**: Copy `user-uploads://Menadzerski_Ugovor.pdf` → `public/Menadzerski_Ugovor.pdf`
+1. **Delete** existing `public/favicon.ico` (current Lovable logo)
+2. **Copy** uploaded `user-uploads://favicon.ico` → `public/favicon.ico`
+3. **Update `index.html`** — add a `<link rel="icon" href="/favicon.ico" type="image/x-icon">` line (keep the existing SVG favicon line as fallback, or replace it depending on preference)
 
-2. **Update `src/components/creator/CreatorHero.tsx` (line ~120)**:
-   - Change `href="/cv-placeholder.pdf"` to `href="/Menadzerski_Ugovor.pdf"`
-   - The `download` attribute is already present, so clicking will trigger a download automatically
-
-One file copy + one line change.
+No other files affected. The browser will automatically pick up the new `.ico` favicon.
 
