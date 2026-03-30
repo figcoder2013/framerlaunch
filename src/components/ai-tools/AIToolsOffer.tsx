@@ -280,7 +280,7 @@ const AIToolsOffer = () => {
               className="relative z-[2] mb-1.5 block text-center text-[11px] font-semibold uppercase tracking-[0.09em]"
               style={kickerStyle}
             >
-              Your clients
+              Your target audience
             </span>
             <p
               className="relative z-[2] mx-auto mb-[18px] max-w-[480px] text-center text-[13px] leading-[20px]"
@@ -390,7 +390,7 @@ const AIToolsOffer = () => {
               className="relative z-[2] block text-center text-[11px] font-semibold uppercase tracking-[0.09em]"
               style={kickerStyle}
             >
-              Their clients
+              Converted into customers
             </span>
           </div>
         </div>
