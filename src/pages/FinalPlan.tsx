@@ -20,9 +20,6 @@ const FinalPlan = () => {
   const { toast } = useToast();
 
   // ─── 1. Theme init ────────────────────────────────────────────────────────
-  // FinalPlan se otvara u novom tabu (email link) — Navbar nije pokrenut,
-  // pa niko nije postavio data-theme na DOM. Čitamo fl_theme iz localStorage
-  // (koji Navbar već piše) i primjenjujemo temu prije prvog rendera.
   useEffect(() => {
     const stored = localStorage.getItem("fl_theme");
     if (stored === "dark") {
@@ -32,7 +29,7 @@ const FinalPlan = () => {
   }, []);
   // ─────────────────────────────────────────────────────────────────────────
 
-  // ─── 2. MutationObserver (nepromijenjen) ──────────────────────────────────
+  // ─── 2. MutationObserver ──────────────────────────────────────────────────
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
@@ -68,6 +65,9 @@ const FinalPlan = () => {
   const didLoadRef = useRef(false);
   const isInitialRenderScrollRef = useRef(true);
   const shouldAutoScrollToBottomRef = useRef(false);
+  // ─── Scroll fix: snima scrollHeight prije nego AI Output 2 uđe u DOM ─────
+  const preAiScrollHeightRef = useRef<number | null>(null);
+  // ─────────────────────────────────────────────────────────────────────────
 
   useEffect(() => {
     if (hasReplied) {
@@ -251,6 +251,15 @@ const FinalPlan = () => {
       return;
     }
 
+    // ─── Scroll fix: AI Output 2 počinje na vrhu viewporta ───────────────
+    if (preAiScrollHeightRef.current !== null) {
+      el.scrollTop = preAiScrollHeightRef.current;
+      preAiScrollHeightRef.current = null;
+      shouldAutoScrollToBottomRef.current = false;
+      return;
+    }
+    // ─────────────────────────────────────────────────────────────────────
+
     if (shouldAutoScrollToBottomRef.current) {
       el.scrollTop = el.scrollHeight;
       shouldAutoScrollToBottomRef.current = false;
@@ -264,6 +273,7 @@ const FinalPlan = () => {
 
     const trimmedMessage = userMessage.trim();
 
+    // Scroll na dno da se pokaže user bubble
     shouldAutoScrollToBottomRef.current = true;
     setMessages((prev) => [...prev, { role: "user", content: trimmedMessage }]);
     setUserMessage("");
@@ -317,7 +327,12 @@ const FinalPlan = () => {
         throw new Error(data?.error || "Failed to submit refinement");
       }
 
-      shouldAutoScrollToBottomRef.current = true;
+      // ─── Scroll fix: snimi scrollHeight prije AI Output 2 ───────────────
+      // useEffect će koristiti ovu vrijednost umjesto scrollHeight nakon rendera
+      if (chatContainerRef.current) {
+        preAiScrollHeightRef.current = chatContainerRef.current.scrollHeight;
+      }
+      // ────────────────────────────────────────────────────────────────────
       setMessages((prev) => [...prev, { role: "assistant", content: safeText(data?.ai_output) }]);
       setHasReplied(true);
     } catch (error) {
