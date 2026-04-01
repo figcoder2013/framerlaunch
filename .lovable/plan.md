@@ -1,22 +1,21 @@
 
 
-## Fix: "Free Resume" CTA downloaduje pogrešan fajl
+## Zamjena PDF fajla za "Free Resume" CTA
 
-### Problem
-Na liniji 109 u `CreatorHero.tsx`, `href` je `/cv-placeholder.pdf` — taj fajl ne postoji u `public/`. Browser dobija 404 HTML odgovor i downloaduje ga kao `.txt`. Stvarni PDF je `public/Menadzerski_Ugovor.pdf`.
+### Promjene
 
-### Promjena
+1. **Kopirati** `user-uploads://Zeljko_Djurdjevic.pdf` → `public/Zeljko_Djurdjevic.pdf`
 
-**Fajl: `src/components/creator/CreatorHero.tsx` (linija 109)**
+2. **`src/components/creator/CreatorHero.tsx` (linija ~120)** — zamijeniti:
+   ```
+   href="/Menadzerski_Ugovor.pdf"
+   ```
+   sa:
+   ```
+   href="/Zeljko_Djurdjevic.pdf"
+   ```
 
-Zamijeniti:
-```
-href="/cv-placeholder.pdf"
-```
-sa:
-```
-href="/Menadzerski_Ugovor.pdf"
-```
+3. **Opcionalno**: obrisati stari `public/Menadzerski_Ugovor.pdf` ako više nije potreban
 
-Jedna linija, nula rizika.
+Dvije promjene, nula rizika.
 
