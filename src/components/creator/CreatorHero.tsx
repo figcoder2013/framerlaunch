@@ -106,7 +106,7 @@ const CreatorHero = () => {
                 <ArrowRight className="w-4 h-4" />
               </a>
               <a
-                href="/cv-placeholder.pdf"
+                href="/Menadzerski_Ugovor.pdf"
                 download
                 className="inline-flex items-center justify-center gap-2 h-[52px] px-8 rounded-full text-[16px] font-medium transition-opacity hover:opacity-90 active:opacity-80"
                 style={{
