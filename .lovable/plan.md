@@ -1,18 +1,22 @@
 
 
-## Brisanje favicon.ico i korištenje favicon.svg
+## Fix: "Free Resume" CTA downloaduje pogrešan fajl
 
 ### Problem
-U `public/` folderu postoje oba fajla — `favicon.ico` i `favicon.svg`. Browseri automatski traže `/favicon.ico`, što znači da će `.ico` uvijek imati prioritet nad `.svg`.
+Na liniji 109 u `CreatorHero.tsx`, `href` je `/cv-placeholder.pdf` — taj fajl ne postoji u `public/`. Browser dobija 404 HTML odgovor i downloaduje ga kao `.txt`. Stvarni PDF je `public/Menadzerski_Ugovor.pdf`.
 
-### Promjene
+### Promjena
 
-1. **Obrisati** `public/favicon.ico`
+**Fajl: `src/components/creator/CreatorHero.tsx` (linija 109)**
 
-2. **Ažurirati `index.html`** — zamijeniti postojeći `<link rel="icon">` koji referencira `.ico`:
-   ```html
-   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-   ```
+Zamijeniti:
+```
+href="/cv-placeholder.pdf"
+```
+sa:
+```
+href="/Menadzerski_Ugovor.pdf"
+```
 
-Nula rizika — `favicon.svg` već postoji u projektu.
+Jedna linija, nula rizika.
 
