@@ -72,7 +72,7 @@ const CreatorFocus = () => {
         <div style={{ borderTop: "1px solid var(--wiz-divider)" }} />
 
         {/* AI Custom Tools — full width, centred */}
-        <div className="py-10 text-center">
+        <div className="py-10 text-left">
           <div
             className="text-[11px] font-semibold tracking-[0.06em] uppercase mb-3"
             style={{ color: "hsl(var(--primary))" }}
