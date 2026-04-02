@@ -38,7 +38,7 @@ const CreatorAboutMe = () => {
           {facts.map((fact) => (
             <div
               key={fact.label}
-              className="rounded-[16px] px-5 py-6"
+              className="rounded-[16px] px-5 py-6 text-center"
               style={{
                 background: "var(--wiz-surface)",
                 border: "1px solid var(--wiz-divider)",
