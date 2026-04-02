@@ -112,7 +112,7 @@ const CreatorBusinessModel = () => {
             {/* Kicker */}
             <div className="text-center">
               <span className="text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em]" style={kickerStyle}>
-                ✦ FigCoder
+                FigCoder
               </span>
             </div>
 
