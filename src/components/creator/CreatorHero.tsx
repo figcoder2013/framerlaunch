@@ -79,7 +79,7 @@ const CreatorHero = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-center">
           {/* Text */}
           <div className="flex flex-col">
-            <span className="text-[14px] leading-[20px] font-medium mb-6 fl-wiz-kicker">✦ Željko Đurđević</span>
+            <span className="text-[14px] leading-[20px] font-medium mb-6 fl-wiz-kicker">Željko Đurđević</span>
             <h1 className="pb-2 text-4xl md:text-5xl lg:text-[52px] font-semibold tracking-[-0.03em] leading-[1.12] fl-hero-title">
               Plan it with AI.
               <br />
