@@ -1,15 +1,14 @@
 
 
-## Dodavanje OG slike i ažuriranje meta tagova
+## Dodavanje Apple Touch Icon
 
 ### Promjene
 
-1. **Kopirati** `user-uploads://og-image.jpg` → `public/og-image.jpg`
+1. **Kopirati** `user-uploads://apple-touch-icon.png` → `public/apple-touch-icon.png`
 
-2. **Ažurirati `index.html`** — zamijeniti OG i Twitter image meta tagove:
+2. **Ažurirati `index.html`** — dodati u `<head>`:
    ```html
-   <meta property="og:image" content="/og-image.jpg" />
-   <meta name="twitter:image" content="/og-image.jpg" />
+   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
    ```
 
 Dvije promjene, nula rizika.
