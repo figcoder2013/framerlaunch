@@ -617,7 +617,7 @@ const FinalPlan = () => {
           >
             <div className="flex-1 min-w-0">
               <span className="fl-wiz-kicker text-[12px] font-medium leading-[1.5]">
-                ✦ You've used your one refinement — get in touch to continue.
+                You've used your one refinement — get in touch to continue.
               </span>
             </div>
             <div className="flex items-center flex-shrink-0 ml-3" style={{ gap: "8px" }}>
