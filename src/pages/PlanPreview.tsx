@@ -614,7 +614,7 @@ const PlanPreview = () => {
 
         {/* Kicker — above shared container */}
         <div className="fl-wiz-kicker text-[12px] font-medium leading-[1.5]" style={{ marginBottom: "10px" }}>
-          ✦ Your AI-generated plan is ready — enter your email to unlock the full version
+          Your AI-generated plan is ready — enter your email to unlock the full version
         </div>
 
         {/* Shared container — loading state */}
