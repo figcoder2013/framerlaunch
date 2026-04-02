@@ -103,7 +103,7 @@ Dark via data-theme="dark" (and compatible with .dark)
     /* UPDATED: calmer light subtext (slightly softer) */
     --fl-hero-subtext: rgba(45, 60, 90, 0.74);
 
-    /* Wizard header kicker (✦ AI-generated...) */
+    /* Wizard header kicker (AI-generated...) */
     --fl-wiz-kicker-edge: rgba(45, 60, 90, 0.72);
     --fl-wiz-kicker-center: rgba(20, 35, 60, 0.92);
 
