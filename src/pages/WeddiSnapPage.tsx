@@ -225,15 +225,15 @@ const WeddiSnapPage = () => {
             </div>
           </div>
 
-          {/* Bottom image — Bolt.new dashboard */}
+          {/* Bottom image — Lovable.dev dashboard */}
           <div
             className="mt-4 overflow-hidden rounded-[20px]"
             style={{ border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}
           >
             <div className="relative w-full" style={{ aspectRatio: "16/9" }}>
               <img
-                src="https://i.postimg.cc/P5FmpRy4/Dom-Trifuncevic-Bolt.jpg"
-                alt="Dom Trifunčević website built in Bolt.new"
+                src="https://i.postimg.cc/DzWhh3GC/Weddi-Snap-Lovable.jpg"
+                alt="WeddiSnap created to Lovable.dev"
                 className="absolute inset-0 h-full w-full object-cover"
               />
             </div>
