@@ -160,7 +160,7 @@ const VienaTourPage = () => {
             className="flex flex-col items-center justify-center text-center px-4 pt-12 pb-16"
             style={{ minHeight: 360 }}
           >
-            <p className="fl-wiz-kicker mb-4 text-[14px] font-medium leading-[20px]">✦ Website Redesign</p>
+            <p className="fl-wiz-kicker mb-4 text-[14px] font-medium leading-[20px]">Website Redesign</p>
             <h1 className="fl-hero-title pb-[2px] font-semibold tracking-[-0.025em] text-[32px] leading-[1.15] md:text-[44px]">
               Viena Tour
             </h1>
@@ -231,7 +231,7 @@ const VienaTourPage = () => {
       {/* ── Problem / Solution ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ The brief</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">The brief</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             A growing fleet needed a website to match it.
           </h2>
@@ -289,7 +289,7 @@ const VienaTourPage = () => {
       {/* ── Process ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Process</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">Process</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             From brief to a website that works for the fleet.
           </h2>
@@ -332,7 +332,7 @@ const VienaTourPage = () => {
       {/* ── Interface Screens ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Interface</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">Interface</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             Built around the fleet and every destination it serves.
           </h2>
@@ -365,7 +365,7 @@ const VienaTourPage = () => {
       {/* ── Outcome ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Outcome</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">Outcome</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             What the project delivered.
           </h2>
@@ -414,7 +414,7 @@ const VienaTourPage = () => {
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none" style={ctaGlowStyle} />
             <div className="relative z-10 text-center">
               <span className="text-[13px] font-medium leading-[20px]" style={ctaKickerStyle}>
-                ✦ Ready to start your project?
+                Ready to start your project?
               </span>
               <h2
                 className="mt-3 text-[24px] md:text-[30px] font-semibold tracking-[-0.025em] leading-[1.15] pb-[2px]"
