@@ -235,7 +235,7 @@ const AIToolsOffer = () => {
         <div className="container mx-auto max-w-[1100px] px-4">
           {/* Section header */}
           <div className="mb-14 text-center md:mb-16">
-            <span className="fl-wiz-kicker mb-3 block text-[14px] font-medium leading-[20px]">✦ The Offer</span>
+            <span className="fl-wiz-kicker mb-3 block text-[14px] font-medium leading-[20px]">The Offer</span>
             <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
               What Is an AI Lead Generator?
             </h2>
