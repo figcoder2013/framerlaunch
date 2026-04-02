@@ -175,7 +175,7 @@ const MultiStepForm = () => {
           <div className="flex-shrink-0" style={{ background: "var(--wiz-surface)" }}>
             <div className="px-5 md:px-10 pt-5 md:pt-8">
               <div className="fl-wiz-kicker text-center text-[14px] leading-[20px] font-medium">
-                ✦ AI-generated • Free • No commitment
+                AI-generated • Free • No commitment
               </div>
 
               <div className="mt-3 md:mt-4 flex items-center justify-between">
