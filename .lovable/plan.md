@@ -1,21 +1,16 @@
 
 
-## Zamjena PDF fajla za "Free Resume" CTA
+## Dodavanje OG slike i ažuriranje meta tagova
 
 ### Promjene
 
-1. **Kopirati** `user-uploads://Zeljko_Djurdjevic.pdf` → `public/Zeljko_Djurdjevic.pdf`
+1. **Kopirati** `user-uploads://og-image.jpg` → `public/og-image.jpg`
 
-2. **`src/components/creator/CreatorHero.tsx` (linija ~120)** — zamijeniti:
+2. **Ažurirati `index.html`** — zamijeniti OG i Twitter image meta tagove:
+   ```html
+   <meta property="og:image" content="/og-image.jpg" />
+   <meta name="twitter:image" content="/og-image.jpg" />
    ```
-   href="/Menadzerski_Ugovor.pdf"
-   ```
-   sa:
-   ```
-   href="/Zeljko_Djurdjevic.pdf"
-   ```
-
-3. **Opcionalno**: obrisati stari `public/Menadzerski_Ugovor.pdf` ako više nije potreban
 
 Dvije promjene, nula rizika.
 
