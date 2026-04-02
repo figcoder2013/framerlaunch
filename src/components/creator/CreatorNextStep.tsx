@@ -12,16 +12,20 @@ const CreatorNextStep = () => {
           }}
         >
           <span className="block text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
-            ✦ Schedule a meeting
+            Schedule a meeting
           </span>
           <h2 className="mt-3 text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] pb-1 fl-section-title">
-            The right project starts<br />with a clear brief
+            The right project starts
+            <br />
+            with a clear brief
           </h2>
           <p
             className="mt-5 text-[16px] md:text-[17px] leading-[28px] max-w-[580px] mx-auto"
             style={{ color: "var(--wiz-muted)" }}
           >
-            Get started with FigCoder to generate your AI plan or contact me directly. Describe your project in your own words — what is important, what you want to achieve, and what you are unsure about. I will come up with concrete suggestions tailored to your specific goals.
+            Get started with FigCoder to generate your AI plan or contact me directly. Describe your project in your own
+            words — what is important, what you want to achieve, and what you are unsure about. I will come up with
+            concrete suggestions tailored to your specific goals.
           </p>
           <a
             href="https://calendly.com/zeljko-djurdjevic/30min"
