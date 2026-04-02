@@ -12,7 +12,7 @@ const CreatorAboutMe = () => {
         {/* Kicker + H2 — centred */}
         <div className="text-center">
           <span className="text-[13px] leading-[20px] font-medium uppercase tracking-[0.08em] fl-wiz-kicker">
-            ✦ About me
+            About me
           </span>
           <h2 className="mt-3 text-3xl md:text-4xl font-semibold tracking-[-0.025em] leading-[1.15] pb-1 fl-section-title">
             Željko Đurđević
