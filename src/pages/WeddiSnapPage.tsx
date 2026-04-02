@@ -152,12 +152,12 @@ const WeddiSnapPage = () => {
   const ctaPColor = isDark ? "rgba(220,232,248,0.82)" : "var(--wiz-muted)";
 
   const builtWithNode = (
-    <div className="mt-1.5 flex items-center gap-2">
+    <div className="mt-1.5 flex items-center gap-2 md:flex-col md:items-start md:gap-1.5 lg:flex-row lg:items-center lg:gap-2">
       <span className="inline-flex items-center gap-1.5" style={{ color: "var(--wiz-text)" }}>
         <FigmaIcon className="h-[13px] w-[13px] text-[var(--wiz-muted)]" />
         <span className="text-[14px] font-semibold leading-[20px]">Figma</span>
       </span>
-      <span className="inline-block w-px h-3 flex-shrink-0" style={{ background: "var(--wiz-divider)" }} />
+      <span className="inline-block w-px h-3 flex-shrink-0 md:hidden lg:inline-block" style={{ background: "var(--wiz-divider)" }} />
       <span className="inline-flex items-center gap-1.5" style={{ color: "var(--wiz-text)" }}>
         <LovableIcon className="h-[13px] w-[13px] text-[var(--wiz-muted)]" />
         <span className="text-[14px] font-semibold leading-[20px]">Lovable.dev</span>
