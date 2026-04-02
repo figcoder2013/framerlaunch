@@ -176,7 +176,7 @@ const DomTrifuncevicPage = () => {
             className="flex flex-col items-center justify-center text-center px-4 pt-12 pb-16"
             style={{ minHeight: 360 }}
           >
-            <p className="fl-wiz-kicker mb-4 text-[14px] font-medium leading-[20px]">✦ Website &amp; Design</p>
+            <p className="fl-wiz-kicker mb-4 text-[14px] font-medium leading-[20px]">Website &amp; Design</p>
             <h1 className="fl-hero-title pb-[2px] font-semibold tracking-[-0.025em] text-[32px] leading-[1.15] md:text-[44px]">
               Dom Trifunčević
             </h1>
@@ -259,7 +259,7 @@ const DomTrifuncevicPage = () => {
       {/* ── Problem / Solution ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ The brief</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">The brief</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             One decision. One website to support it.
           </h2>
@@ -317,7 +317,7 @@ const DomTrifuncevicPage = () => {
       {/* ── Process ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Process</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">Process</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             From brief to delivered website.
           </h2>
@@ -360,7 +360,7 @@ const DomTrifuncevicPage = () => {
       {/* ── Interface Screens ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Interface</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">Interface</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             Built around the moment of decision.
           </h2>
@@ -393,7 +393,7 @@ const DomTrifuncevicPage = () => {
       {/* ── Outcome ── */}
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
-          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">✦ Outcome</p>
+          <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">Outcome</p>
           <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             What the project delivered.
           </h2>
@@ -442,7 +442,7 @@ const DomTrifuncevicPage = () => {
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none" style={ctaGlowStyle} />
             <div className="relative z-10 text-center">
               <span className="text-[13px] font-medium leading-[20px]" style={ctaKickerStyle}>
-                ✦ Ready to start your project?
+                Ready to start your project?
               </span>
               <h2
                 className="mt-3 text-[24px] md:text-[30px] font-semibold tracking-[-0.025em] leading-[1.15] pb-[2px]"
