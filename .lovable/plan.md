@@ -1,15 +1,11 @@
 
 
-## Dodavanje Apple Touch Icon
+## Zamjena OG slike
 
 ### Promjene
 
-1. **Kopirati** `user-uploads://apple-touch-icon.png` → `public/apple-touch-icon.png`
+1. **Obrisati** `public/og-image.jpg`
+2. **Kopirati** `user-uploads://og-image-2.jpg` → `public/og-image.jpg`
 
-2. **Ažurirati `index.html`** — dodati u `<head>`:
-   ```html
-   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-   ```
-
-Dvije promjene, nula rizika.
+`index.html` meta tagovi već referenciraju `/og-image.jpg` — nema potrebe za izmjenom koda.
 
