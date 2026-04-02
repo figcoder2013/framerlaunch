@@ -66,8 +66,8 @@ const customAiTools = {
 const Services = () => {
   const navigate = useNavigate();
 
-  const scrollToForm = () => {
-    const element = document.getElementById("hero-form");
+  const scrollToContact = () => {
+    const element = document.getElementById("contact");
     element?.scrollIntoView({ behavior: "smooth" });
   };
 
@@ -160,7 +160,7 @@ const Services = () => {
                 {/* CTA — centered, natural width */}
                 <div className="mt-auto pt-7 flex justify-center">
                   <Button
-                    onClick={scrollToForm}
+                    onClick={scrollToContact}
                     className="h-11 rounded-full px-5 text-[15px] font-medium"
                     style={{
                       background: service.recommended ? "hsl(var(--primary))" : "var(--wiz-surface-2)",
