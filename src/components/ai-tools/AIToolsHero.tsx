@@ -9,7 +9,7 @@ const AIToolsHero = () => {
       <div className="container mx-auto max-w-[1100px] px-4 py-12 md:py-0">
         <div className="mx-auto max-w-[720px] text-center">
           {/* Kicker */}
-          <div className="fl-wiz-kicker text-[14px] leading-[20px] font-medium mb-4">✦ AI Custom Tools</div>
+          <div className="fl-wiz-kicker text-[14px] leading-[20px] font-medium mb-4">AI Custom Tools</div>
 
           {/* H1 */}
           <h1
