@@ -163,7 +163,7 @@ const AllCaseStudies = () => {
         <div className="relative z-10 flex flex-col" style={{ minHeight: "360px" }}>
           <Navbar />
           <div className="flex flex-1 flex-col items-center justify-center px-4 py-16 text-center">
-            <span className="fl-wiz-kicker text-[14px] font-medium leading-[20px]">✦ Projects. Built. Delivered.</span>
+            <span className="fl-wiz-kicker text-[14px] font-medium leading-[20px]">Projects. Built. Delivered.</span>
             <h1 className="fl-hero-title mt-4 text-[32px] font-semibold tracking-[-0.025em] leading-[1.15] md:text-[44px]">
               Real projects, built around real business needs.
             </h1>
