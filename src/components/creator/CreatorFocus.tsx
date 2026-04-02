@@ -79,10 +79,7 @@ const CreatorFocus = () => {
           >
             AI Custom Tools
           </div>
-          <h3
-            className="text-[17px] font-semibold leading-[1.3] mb-4 mx-auto max-w-[560px]"
-            style={{ color: "var(--wiz-text)" }}
-          >
+          <h3 className="text-[17px] font-semibold leading-[1.3] mb-4 mx-auto" style={{ color: "var(--wiz-text)" }}>
             Custom products built around a specific problem
           </h3>
           <p className="text-[14px] leading-[26px] mx-auto max-w-[620px]" style={{ color: "var(--wiz-muted)" }}>
