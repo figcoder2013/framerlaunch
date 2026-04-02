@@ -225,6 +225,20 @@ const WeddiSnapPage = () => {
             </div>
           </div>
 
+          {/* Bottom image — Bolt.new dashboard */}
+          <div
+            className="mt-4 overflow-hidden rounded-[20px]"
+            style={{ border: "1px solid var(--wiz-divider)", boxShadow: "var(--wiz-shadow)" }}
+          >
+            <div className="relative w-full" style={{ aspectRatio: "16/9" }}>
+              <img
+                src="https://i.postimg.cc/P5FmpRy4/Dom-Trifuncevic-Bolt.jpg"
+                alt="Dom Trifunčević website built in Bolt.new"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            </div>
+          </div>
+
           {/* Meta strip */}
           <div
             className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 rounded-[16px] overflow-hidden"
