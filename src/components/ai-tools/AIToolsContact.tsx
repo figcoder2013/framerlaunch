@@ -5,8 +5,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-
-
 const focusOutline =
   "outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#007AFF] focus-visible:outline-offset-0 focus-visible:ring-0 focus-visible:ring-offset-0";
 
@@ -125,7 +123,7 @@ const AIToolsContact = () => {
           </h2>
           <div aria-hidden="true" className="h-4 md:h-5" />
           <p
-            className="text-[16px] md:text-[17px] leading-[28px] max-w-xl mx-auto"
+            className="text-[16px] md:text-[17px] leading-[28px] max-w-xl mx-auto text-left md:text-center"
             style={{ color: "var(--wiz-muted)" }}
           >
             Share the problem, process, or product you have in mind. I'll review whether it fits a custom AI solution.
