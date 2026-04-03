@@ -74,7 +74,7 @@ const AIToolsProcess = () => {
           <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">How It Works</h2>
           <div aria-hidden="true" className="h-4 md:h-5" />
           <p
-            className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px]"
+            className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px] text-left md:text-center"
             style={{ color: "var(--wiz-muted)" }}
           >
             A four-step path from understanding the problem to a working solution.
