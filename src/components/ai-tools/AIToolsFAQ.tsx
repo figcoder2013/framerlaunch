@@ -28,7 +28,7 @@ const faqs = [
   {
     question: "How do I know if I need a custom AI tool or a website instead?",
     answer:
-      "If your main need is a stronger online presence, clearer messaging, or a better public-facing site, that usually points toward a website. If the problem is tied to workflow logic, interaction, qualification, internal operations, or a more specific digital utility, a custom AI tool may be the better fit.",
+      "If your main need is a stronger online presence or clearer public-facing messaging, that points toward a website. If the problem is tied to workflow logic, user qualification, internal operations, or a specific digital utility — a custom AI tool is likely the better fit.",
   },
 ];
 
