@@ -29,7 +29,7 @@ const faqs = [
   {
     question: "Who builds the final website?",
     answer:
-      "The AI generates the initial plan and direction, which allows me to quickly understand your project before direct collaboration begins. The plan provides the core structure and project insight, while the final details and implementation are defined together to achieve the best possible result.",
+      "The AI generates the plan. I take it from there. The plan gives me a clear picture of your project before collaboration begins — from that point, the final details and implementation are defined together.",
   },
   {
     question: "Can I request changes after the first version?",
