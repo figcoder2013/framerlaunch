@@ -129,7 +129,7 @@ const AIToolsUseCases = () => {
 
               {/* Description */}
               <p
-                className="mt-2.5 text-[14px] leading-[22px] text-left md:text-center"
+                className="mt-2.5 text-[14px] leading-[22px] text-left md:text-left"
                 style={{ color: "var(--wiz-muted)" }}
               >
                 A private video gallery app for celebrations. Guests scan a QR code and upload their own videos
