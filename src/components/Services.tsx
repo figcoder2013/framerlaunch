@@ -9,11 +9,11 @@ const primaryServices = [
     description:
       "For businesses without a strong web presence, or with a site that no longer reflects what they actually offer. Built from the ground up around your goals, your audience, and one clear outcome for every visitor.",
     bullets: [
-      "Website strategy shaped around your actual business goals",
-      "Clear page structure and user flow designed for conversion",
-      "Visual direction and content shaped with real intent",
+      "Strategy and structure shaped around your goals",
+      "Page layout and flow designed for a clear outcome",
+      "Visual direction and content with real intent",
       "A stronger foundation for trust, credibility, and leads",
-      "A polished, launch-ready result that represents you properly",
+      "A launch-ready result that represents your business properly",
     ],
     cta: "Contact Us",
     recommended: false,
