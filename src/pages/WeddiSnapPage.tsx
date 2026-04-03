@@ -388,7 +388,7 @@ const WeddiSnapPage = () => {
             Designed for events. Built for phones.
           </h2>
           <p
-            className="mx-auto mt-4 max-w-[560px] text-center text-[16px] md:text-[17px] leading-[28px]"
+            className="mx-auto mt-4 max-w-[560px] text-center text-[16px] md:text-[17px] leading-[28px] text-left md:text-center"
             style={{ color: "var(--wiz-muted)" }}
           >
             Every screen built around one question: what would a guest do at 11 PM, at a wedding, with one hand free?
