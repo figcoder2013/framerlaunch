@@ -37,7 +37,7 @@ const primaryServices = [
   {
     title: "Website & Design",
     description:
-      "For projects where design thinking and website execution need to move as one system. No handoff friction and no misalignment between what was planned and what gets built.",
+      "For projects where design thinking and website execution need to move as one system. No handoff friction and no misalignment between what was planned, designed, and what ultimately gets built.",
     bullets: [
       "Design and development shaped as one connected system",
       "A more consistent result from first concept to final launch",
