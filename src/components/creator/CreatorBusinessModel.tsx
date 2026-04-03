@@ -126,7 +126,7 @@ const CreatorBusinessModel = () => {
 
             {/* Intro */}
             <p
-              className="mt-4 mx-auto text-center text-[16px] md:text-[17px] leading-[28px] max-w-[620px]"
+              className="mt-4 mx-auto text-left md:text-center text-[16px] md:text-[17px] leading-[28px] max-w-[620px]"
               style={{ color: pColor }}
             >
               The AI generated plan gives you a structured starting point with clear direction and scope. From there,
