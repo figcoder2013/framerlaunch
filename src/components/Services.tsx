@@ -24,9 +24,9 @@ const primaryServices = [
       "For teams that need a stronger interface before development starts. Clearer structure, sharper visual hierarchy, and a more deliberate user experience designed before a single line of code is written.",
     bullets: [
       "Interface architecture built for clarity and usability",
-      "Stronger layout, spacing, and visual hierarchy throughout",
-      "Smarter decisions made before development begins",
-      "A design direction that feels premium, and built to last",
+      "Layout, spacing, and visual hierarchy that work together",
+      "Decisions made before development, not during it",
+      "A design direction that holds up at every screen size",
     ],
     cta: "Contact Us",
     recommended: true,
@@ -37,10 +37,10 @@ const primaryServices = [
     description:
       "For projects where design thinking and website execution need to move as one system. No handoff friction and no misalignment between what was planned, designed, and what ultimately gets built.",
     bullets: [
-      "Design and development shaped as one connected system",
-      "A more consistent result from first concept to final launch",
-      "Stronger alignment between visual intent and built output",
-      "A complete solution for businesses needing both",
+      "Design and development as one connected system",
+      "Consistent result from first concept to final launch",
+      "No gap between visual intent and built output",
+      "A complete path for businesses that need both",
     ],
     cta: "Contact Us",
     recommended: false,
