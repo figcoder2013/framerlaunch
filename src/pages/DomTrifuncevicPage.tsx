@@ -365,7 +365,7 @@ const DomTrifuncevicPage = () => {
             Built around the moment of decision.
           </h2>
           <p
-            className="mx-auto mt-4 max-w-[560px] text-center text-[16px] md:text-[17px] leading-[28px]"
+            className="mx-auto mt-4 max-w-[560px] text-left md:text-center text-[16px] md:text-[17px] leading-[28px]"
             style={{ color: "var(--wiz-muted)" }}
           >
             Every section is designed to reduce doubt and give families a clear, confident reason to take the next step.
