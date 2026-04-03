@@ -88,23 +88,23 @@ const CustomTools = () => {
             >
               From clear direction to a finished product
             </h2>
-            <p className="mt-6 text-[16px] md:text-[17px] leading-[28px] max-w-[580px]" style={{ color: pColor }}>
+            <p className="mt-6 text-left md:text-center text-[16px] md:text-[17px] leading-[28px] max-w-[580px]" style={{ color: pColor }}>
               FigCoder was created to remove confusion at the beginning of a project. The platform uses AI to structure
               ideas and generate a clear direction before any work begins. Once that direction is defined, I personally
               take over the process and turn the plan into a polished website, UI UX design, or custom product. Every
               project moves forward through direct collaboration, careful execution, and a focus on results that are
               ready to launch.
             </p>
-            <div className="mt-8 flex flex-nowrap items-center justify-center gap-x-2 md:gap-x-4">
+            <div className="mt-8 flex flex-col items-start gap-y-1 md:flex-row md:flex-nowrap md:items-center md:justify-center md:gap-x-4 w-full md:w-auto">
               {features.map((feature, index) => (
                 <div key={feature} className="flex items-center gap-2 md:gap-4">
                   <span
                     className="text-[13px] md:text-[15px] leading-[24px] font-medium whitespace-nowrap"
-                    style={{ color: featureColor }}
+                    style={kickerStyle}
                   >
                     {feature}
                   </span>
-                  {index < features.length - 1 && <span style={{ color: "hsl(var(--primary))", opacity: 0.7 }}>·</span>}
+                  {index < features.length - 1 && <span className="hidden md:inline" style={{ color: "hsl(var(--primary))", opacity: 0.7 }}>·</span>}
                 </div>
               ))}
             </div>
