@@ -35,7 +35,7 @@ const CreatorFocus = () => {
             style={{ color: "var(--wiz-muted)" }}
           >
             Every project starts with a clear plan and is built around the structure, systems, and components that make
-            it work from day one and stay manageable long-term.
+            it work from day one.
           </p>
         </div>
 
