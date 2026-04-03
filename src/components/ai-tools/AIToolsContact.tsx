@@ -126,7 +126,8 @@ const AIToolsContact = () => {
             className="text-[16px] md:text-[17px] leading-[28px] max-w-xl mx-auto text-left md:text-center"
             style={{ color: "var(--wiz-muted)" }}
           >
-            Share the problem, process, or product you have in mind. I'll review whether it fits a custom AI solution.
+            Share the problem, process, or product idea you have in mind. I will review whether it fits a custom AI
+            solution and get back to you with a concrete direction.
           </p>
         </div>
 
