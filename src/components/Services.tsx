@@ -12,7 +12,7 @@ const primaryServices = [
       "Strategy and structure shaped around your goals",
       "Page layout and flow designed for a clear outcome",
       "Visual direction and content with real intent",
-      "A launch-ready result that represents your business properly",
+      "A ready-to-launch result that represents your business",
     ],
     cta: "Contact Us",
     recommended: false,
