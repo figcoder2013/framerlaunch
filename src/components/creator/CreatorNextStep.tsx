@@ -20,7 +20,7 @@ const CreatorNextStep = () => {
             with a clear brief
           </h2>
           <p
-            className="mt-5 text-[16px] md:text-[17px] leading-[28px] max-w-[580px] mx-auto"
+            className="mt-5 text-[16px] md:text-[17px] leading-[28px] max-w-[580px] mx-auto text-left md:text-center"
             style={{ color: "var(--wiz-muted)" }}
           >
             Get started with FigCoder to generate your AI plan or contact me directly. Describe your project in your own
