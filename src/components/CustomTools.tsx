@@ -88,7 +88,7 @@ const CustomTools = () => {
             >
               From clear direction to a finished product
             </h2>
-            <p className="mt-6 text-[16px] md:text-[17px] leading-[28px] max-w-[580px]" style={{ color: pColor }}>
+            <p className="mt-6 text-left md:text-center text-[16px] md:text-[17px] leading-[28px] max-w-[580px]" style={{ color: pColor }}>
               FigCoder was created to remove confusion at the beginning of a project. The platform uses AI to structure
               ideas and generate a clear direction before any work begins. Once that direction is defined, I personally
               take over the process and turn the plan into a polished website, UI UX design, or custom product. Every
