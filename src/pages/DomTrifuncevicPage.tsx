@@ -260,7 +260,7 @@ const DomTrifuncevicPage = () => {
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
           <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">The brief</p>
-          <h2 className="fl-section-title pb-[2px] text-left md:text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
+          <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             One decision. One website to support it.
           </h2>
           <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -318,7 +318,7 @@ const DomTrifuncevicPage = () => {
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
           <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">Process</p>
-          <h2 className="fl-section-title pb-[2px] text-left md:text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
+          <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             From brief to delivered website.
           </h2>
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -361,7 +361,7 @@ const DomTrifuncevicPage = () => {
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
           <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">Interface</p>
-          <h2 className="fl-section-title pb-[2px] text-left md:text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
+          <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             Built around the moment of decision.
           </h2>
           <p
@@ -394,7 +394,7 @@ const DomTrifuncevicPage = () => {
       <section className="bg-[#F6F9FF] dark:bg-[#050117] py-16 md:py-24">
         <div className="mx-auto max-w-[1100px] px-4">
           <p className="fl-wiz-kicker mb-4 text-center text-[14px] font-medium leading-[20px]">Outcome</p>
-          <h2 className="fl-section-title pb-[2px] text-left md:text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
+          <h2 className="fl-section-title pb-[2px] text-center text-[28px] md:text-[36px] font-semibold tracking-[-0.02em] leading-[1.15]">
             What the project delivered.
           </h2>
           <div
@@ -445,7 +445,7 @@ const DomTrifuncevicPage = () => {
                 Ready to start your project?
               </span>
               <h2
-                className="mt-3 text-[24px] md:text-[30px] font-semibold tracking-[-0.025em] leading-[1.15] pb-[2px] text-left md:text-center"
+                className="mt-3 text-[24px] md:text-[30px] font-semibold tracking-[-0.025em] leading-[1.15] pb-[2px]"
                 style={ctaH2Style}
               >
                 Let's build something that works for your business.
