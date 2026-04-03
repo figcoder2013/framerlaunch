@@ -1,3 +1,4 @@
+// Services.tsx — FigCoder
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
@@ -6,13 +7,13 @@ const primaryServices = [
   {
     title: "New Website",
     description:
-      "For businesses that need a clear website built from the ground up, structured around your goals and what your visitors need to do next.",
+      "For businesses without a strong web presence, or with a site that no longer reflects what they actually offer. Built from the ground up around your goals, your audience, and one clear outcome for every visitor.",
     bullets: [
-      "A new website planned around your business goals",
-      "Clear page structure and user flow",
-      "Content and visual direction shaped with intent",
-      "A stronger foundation for trust and conversion",
-      "A polished final result built for launch",
+      "Website strategy shaped around your actual business goals",
+      "Clear page structure and user flow designed for conversion",
+      "Visual direction and content shaped with real intent",
+      "A stronger foundation for trust, credibility, and leads",
+      "A polished, launch-ready result that represents you properly",
     ],
     cta: "Contact Us",
     recommended: false,
@@ -21,13 +22,13 @@ const primaryServices = [
   {
     title: "UI/UX Design",
     description:
-      "For teams that need a stronger interface before development begins clearer structure, better hierarchy, and a more deliberate user experience.",
+      "For teams that need a stronger interface before development starts. Clearer structure, sharper visual hierarchy, and a more deliberate user experience designed before a single line of code is written.",
     bullets: [
-      "Interface structure designed with clarity first",
-      "Stronger layout, spacing, and visual hierarchy",
-      "Better decision-making before development starts",
-      "A cleaner experience shaped around real use",
-      "A design direction that feels more premium and intentional",
+      "Interface architecture built for clarity and usability",
+      "Stronger layout, spacing, and visual hierarchy throughout",
+      "Smarter decisions made before development begins",
+      "A cleaner experience shaped around how real users think",
+      "A design direction that feels premium, deliberate, and built to last",
     ],
     cta: "Contact Us",
     recommended: true,
@@ -36,13 +37,13 @@ const primaryServices = [
   {
     title: "Website & Design",
     description:
-      "For projects that need design thinking and website execution aligned from the start — one direction, from concept to launch.",
+      "For projects where design thinking and website execution need to move as one system. No handoff friction and no misalignment between what was planned and what gets built.",
     bullets: [
-      "Design and website work shaped as one system",
-      "A more consistent result from concept to launch",
-      "Stronger alignment between visuals and structure",
-      "Less friction between planning, design, and build",
-      "A complete path for businesses that want both done properly",
+      "Design and development shaped as one connected system",
+      "A more consistent result from first concept to final launch",
+      "Stronger alignment between visual intent and built output",
+      "Less friction across planning, design, and implementation",
+      "A complete solution for businesses that want both done properly",
     ],
     cta: "Contact Us",
     recommended: false,
@@ -53,13 +54,13 @@ const primaryServices = [
 const customAiTools = {
   title: "AI Custom Tools",
   description:
-    "For businesses with a specific product idea or workflow problem that needs a custom app, AI tool, or SaaS-style solution — built and launched on Lovable.",
+    "For businesses with a specific idea, niche workflow, or lead generation problem that needs more than a website. A custom AI tool, micro-SaaS product, or AI-powered experience scoped around your real use case and built to generate results.",
   bullets: [
-    "Custom product direction based on your idea or use case",
-    "AI tool, SaaS, or workflow concept shaped around real business needs",
-    "A working product, not just a concept or prototype",
+    "Custom product direction shaped around your specific idea or workflow",
+    "AI lead generator, micro-SaaS, or internal tool built for real business needs",
+    "A working, launched product built to generate leads and grow with your business",
   ],
-  kicker: "For product builders",
+  kicker: "For product builders and founders",
   cta: "Get Started",
 };
 
@@ -74,7 +75,7 @@ const Services = () => {
   return (
     <section id="services" className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
       <div className="container mx-auto max-w-[1100px] px-4">
-        {/* Header */}
+        {/* ── Header ───────────────────────────────────────────────────── */}
         <div className="mb-16 text-center md:mb-18">
           <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">Services</h2>
           <p className="mx-auto mt-5 max-w-2xl text-[16px] leading-[26px] text-muted-foreground">
@@ -83,7 +84,7 @@ const Services = () => {
           </p>
         </div>
 
-        {/* Primary 3-card grid */}
+        {/* ── Primary 3-card grid ──────────────────────────────────────── */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3 lg:gap-8">
           {primaryServices.map((service) => (
             <div
@@ -177,7 +178,7 @@ const Services = () => {
           ))}
         </div>
 
-        {/* Custom AI Tools — wide card */}
+        {/* ── AI Custom Tools — wide card ──────────────────────────────── */}
         <div className="mt-6 lg:mt-8">
           <div
             className="group relative overflow-hidden rounded-[24px]"
