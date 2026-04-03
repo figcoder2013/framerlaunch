@@ -157,7 +157,10 @@ const WeddiSnapPage = () => {
         <FigmaIcon className="h-[13px] w-[13px] text-[var(--wiz-muted)]" />
         <span className="text-[14px] font-semibold leading-[20px]">Figma</span>
       </span>
-      <span className="inline-block w-px h-3 flex-shrink-0 md:hidden lg:inline-block" style={{ background: "var(--wiz-divider)" }} />
+      <span
+        className="inline-block w-px h-3 flex-shrink-0 md:hidden lg:inline-block"
+        style={{ background: "var(--wiz-divider)" }}
+      />
       <span className="inline-flex items-center gap-1.5" style={{ color: "var(--wiz-text)" }}>
         <LovableIcon className="h-[13px] w-[13px] text-[var(--wiz-muted)]" />
         <span className="text-[14px] font-semibold leading-[20px]">Lovable.dev</span>
@@ -201,7 +204,7 @@ const WeddiSnapPage = () => {
             <h1 className="fl-hero-title pb-[2px] font-semibold tracking-[-0.025em] text-[32px] leading-[1.15] md:text-[44px]">
               WeddiSnap
             </h1>
-            <p className="fl-hero-subtext mt-4 mx-auto max-w-[560px] text-[16px] md:text-[17px] leading-[28px]">
+            <p className="fl-hero-subtext mt-4 mx-auto max-w-[560px] text-[16px] md:text-[17px] leading-[28px] text-left md:text-center">
               A private video gallery app for celebrations. Built for a photography agency in Slovenia as a tool that
               brings in new clients through every event it powers.
             </p>
