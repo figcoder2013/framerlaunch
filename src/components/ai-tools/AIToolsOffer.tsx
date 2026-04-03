@@ -237,15 +237,17 @@ const AIToolsOffer = () => {
           <div className="mb-14 text-center md:mb-16">
             <span className="fl-wiz-kicker mb-3 block text-[14px] font-medium leading-[20px]">The Offer</span>
             <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
-              What Is an AI Lead Generator?
+              Your business deserves more than a contact form
             </h2>
             <div aria-hidden="true" className="h-4 md:h-5" />
             <p
               className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px] text-left md:text-center"
               style={{ color: "var(--wiz-muted)" }}
             >
-              A focused digital product that captures your client's audience and turns passive interest into real
-              inquiries. Built once. Working continuously.
+              An AI Lead Generator is a custom-built interactive tool that works inside your website. It qualifies
+              visitors, starts conversations, and captures real inquiries. Not a chatbot. Not a form. A focused AI
+              experience built around your specific audience and what they actually need before they decide to reach
+              out.
             </p>
           </div>
 
@@ -280,7 +282,7 @@ const AIToolsOffer = () => {
               className="relative z-[2] mb-1.5 block text-center text-[11px] font-semibold uppercase tracking-[0.09em]"
               style={kickerStyle}
             >
-              Your target audience
+              Your target audience lands on it
             </span>
             <p
               className="relative z-[2] mx-auto mb-[18px] max-w-[480px] text-center text-[13px] leading-[20px]"
@@ -390,7 +392,7 @@ const AIToolsOffer = () => {
               className="relative z-[2] block text-center text-[11px] font-semibold uppercase tracking-[0.09em]"
               style={kickerStyle}
             >
-              Converted into customers
+              You receive qualified leads
             </span>
           </div>
         </div>
