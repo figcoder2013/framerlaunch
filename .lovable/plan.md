@@ -1,26 +1,22 @@
 
-## CustomTools feature lista — mobile promjene
 
-### Promjene (samo mobile, desktop/tablet ostaju isti)
+## Poravnanje teksta lijevo samo na mobileu
 
-**Fajl: `src/components/CustomTools.tsx`**
+### Problem
+Linija 391 ima konfliktirajuće klase: `text-center` i `text-left` obje na base nivou. Treba očistiti i pravilno postaviti responsive klase.
 
-**1. Poravnanje div-a sa tekstom iznad (linija 98)**
+### Promjena
 
-Dodati `self-start md:self-auto` na container div — na mobileu se poravnava lijevo sa tekstom, na md+ ostaje kao sad.
+**Fajl: `src/pages/WeddiSnapPage.tsx` (linija 391)**
 
-**2. Sakriti tačke-separatore na mobileu (linija 107)**
-
-Dodati `hidden md:inline` na separator span sa `·` — tačke se vide samo na tabletu i desktopu.
-
-### Kod
-
-Linija 98:
-```tsx
-<div className="mt-8 flex-nowrap gap-x-2 md:gap-x-4 text-left flex-col flex items-start justify-center self-start md:self-auto">
+Zamijeniti:
+```
+text-center text-[16px] md:text-[17px] leading-[28px] text-left md:text-center
+```
+sa:
+```
+text-left md:text-center text-[16px] md:text-[17px] leading-[28px]
 ```
 
-Linija 107:
-```tsx
-{index < features.length - 1 && <span className="hidden md:inline" style={{ color: "hsl(var(--primary))", opacity: 0.7 }}>·</span>}
-```
+Uklanja dupli `text-center` na base nivou. Rezultat: `text-left` na mobileu, `md:text-center` na tabletu i desktopu.
+
