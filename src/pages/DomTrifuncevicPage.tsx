@@ -180,7 +180,7 @@ const DomTrifuncevicPage = () => {
             <h1 className="fl-hero-title pb-[2px] font-semibold tracking-[-0.025em] text-[32px] leading-[1.15] md:text-[44px]">
               Dom Trifunčević
             </h1>
-            <p className="fl-hero-subtext mt-4 mx-auto max-w-[560px] text-[16px] md:text-[17px] leading-[28px]">
+            <p className="fl-hero-subtext mt-4 mx-auto max-w-[560px] text-[16px] md:text-[17px] leading-[28px] text-left md:text-center">
               A care home website built for a family that needed trust before a decision. Clear room options, 24/7
               medical care highlighted upfront, and a structure designed to turn a first visit into a scheduled tour.
             </p>
