@@ -164,7 +164,7 @@ const VienaTourPage = () => {
             <h1 className="fl-hero-title pb-[2px] font-semibold tracking-[-0.025em] text-[32px] leading-[1.15] md:text-[44px]">
               Viena Tour
             </h1>
-            <p className="fl-hero-subtext mt-4 mx-auto max-w-[580px] text-[16px] md:text-[17px] leading-[28px]">
+            <p className="fl-hero-subtext mt-4 mx-auto max-w-[580px] text-[16px] md:text-[17px] leading-[28px] text-left md:text-center">
               Viena Tour expanded their fleet to 10 brand-new minibuses and needed a website that matched the scale of
               the service. A full redesign built around the rent-a-bus offer, multilingual across Serbian, English and
               German, with a responsive schedule table covering every route and a contact form as the single path to an
@@ -337,7 +337,7 @@ const VienaTourPage = () => {
             Built around the fleet and every destination it serves.
           </h2>
           <p
-            className="mx-auto mt-4 max-w-[560px] text-center text-[16px] md:text-[17px] leading-[28px]"
+            className="mx-auto mt-4 max-w-[560px] text-left md:text-center text-[16px] md:text-[17px] leading-[28px]"
             style={{ color: "var(--wiz-muted)" }}
           >
             Two core views that carry the rent-a-bus service, the schedule and the path to an enquiry.
@@ -422,7 +422,7 @@ const VienaTourPage = () => {
               >
                 Let's build something that works for your business.
               </h2>
-              <p className="mt-4 text-[15px] leading-[26px]" style={{ color: ctaPColor }}>
+              <p className="mt-4 text-[15px] leading-[26px] text-left md:text-center" style={{ color: ctaPColor }}>
                 Start with an AI-generated plan, or reach out directly.
               </p>
               <button
