@@ -238,17 +238,17 @@ const AIToolsOffer = () => {
           <div className="mb-14 text-center md:mb-16">
             <span className="fl-wiz-kicker mb-3 block text-[14px] font-medium leading-[20px]">The Offer</span>
             <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
-              Your business deserves more than a contact form
+              A contact form qualifies nobody.
             </h2>
             <div aria-hidden="true" className="h-4 md:h-5" />
             <p
               className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px] text-left md:text-center"
               style={{ color: "var(--wiz-muted)" }}
             >
-              An AI Lead Generator is a custom-built interactive tool embedded directly in your website. It qualifies
-              visitors, guides them through a focused conversation, and captures real business inquiries automatically.
-              Not a chatbot template. Not a static form. A dedicated AI-powered lead generation experience built around
-              your specific audience and what they need before they decide to contact you.
+              An AI Lead Generator is a custom-built interactive tool that lives on your website. It guides visitors
+              through a focused conversation, qualifies them in real time, and captures genuine business inquiries —
+              automatically. Not a chatbot template. Not a static form. A dedicated experience built around your
+              specific audience and what they need before they decide to reach out.
             </p>
           </div>
 
