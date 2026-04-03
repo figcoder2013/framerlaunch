@@ -83,7 +83,7 @@ const CustomTools = () => {
               Creator of FigCoder
             </div>
             <h2
-              className="text-4xl md:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.1]"
+              className="text-left md:text-center text-4xl md:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.1]"
               style={h2Style}
             >
               From clear direction to a finished product
