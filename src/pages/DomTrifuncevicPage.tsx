@@ -450,7 +450,7 @@ const DomTrifuncevicPage = () => {
               >
                 Let's build something that works for your business.
               </h2>
-              <p className="mt-4 text-[15px] leading-[26px]" style={{ color: ctaPColor }}>
+              <p className="mt-4 text-[15px] leading-[26px] text-left md:text-center" style={{ color: ctaPColor }}>
                 Start with an AI-generated plan, or reach out directly.
               </p>
               <button
