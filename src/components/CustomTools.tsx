@@ -104,7 +104,7 @@ const CustomTools = () => {
                   >
                     {feature}
                   </span>
-                  {index < features.length - 1 && <span style={{ color: "hsl(var(--primary))", opacity: 0.7 }}>·</span>}
+                  {index < features.length - 1 && <span className="hidden md:inline" style={{ color: "hsl(var(--primary))", opacity: 0.7 }}>·</span>}
                 </div>
               ))}
             </div>
