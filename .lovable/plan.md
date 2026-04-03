@@ -1,31 +1,22 @@
 
 
-## "Built with" alati — vertikalni layout na tabletu
+## Poravnanje teksta lijevo samo na mobileu
 
 ### Problem
-Na tablet veličini (768px–1023px), Figma i Lovable.dev sa logom su u jednom redu horizontalno. Korisnik želi da budu jedno ispod drugog samo na tabletu — desktop i mobile ostaju nepromijenjeni.
+Linija 391 ima konfliktirajuće klase: `text-center` i `text-left` obje na base nivou. Treba očistiti i pravilno postaviti responsive klase.
 
 ### Promjena
 
-**Fajl: `src/pages/WeddiSnapPage.tsx` (linija 155)**
+**Fajl: `src/pages/WeddiSnapPage.tsx` (linija 391)**
 
 Zamijeniti:
-```tsx
-<div className="mt-1.5 flex items-center gap-2">
+```
+text-center text-[16px] md:text-[17px] leading-[28px] text-left md:text-center
 ```
 sa:
-```tsx
-<div className="mt-1.5 flex items-center gap-2 md:flex-col md:items-start md:gap-1.5 lg:flex-row lg:items-center lg:gap-2">
+```
+text-left md:text-center text-[16px] md:text-[17px] leading-[28px]
 ```
 
-I sakriti vertikalni separator na tabletu (linija 160):
-```tsx
-<span className="inline-block w-px h-3 flex-shrink-0 md:hidden lg:inline-block" style={{ background: "var(--wiz-divider)" }} />
-```
-
-- `md:flex-col` — na tabletu (≥768px) stavlja elemente vertikalno
-- `lg:flex-row` — na desktopu (≥1024px) vraća ih horizontalno
-- Separator se skriva na tabletu jer nema smisla između vertikalnih elemenata
-
-Jedna promjena, dva reda.
+Uklanja dupli `text-center` na base nivou. Rezultat: `text-left` na mobileu, `md:text-center` na tabletu i desktopu.
 
