@@ -241,7 +241,7 @@ const AIToolsOffer = () => {
             </h2>
             <div aria-hidden="true" className="h-4 md:h-5" />
             <p
-              className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px]"
+              className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px] text-left md:text-center"
               style={{ color: "var(--wiz-muted)" }}
             >
               A focused digital product that captures your client's audience and turns passive interest into real
