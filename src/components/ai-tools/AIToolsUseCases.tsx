@@ -48,7 +48,7 @@ const AIToolsUseCases = () => {
           <div aria-hidden="true" className="h-4 md:h-5" />
 
           <p
-            className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px]"
+            className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px] text-left md:text-center"
             style={{ color: "var(--wiz-muted)" }}
           >
             A concrete example of what this offer can create.
@@ -128,7 +128,10 @@ const AIToolsUseCases = () => {
               </h3>
 
               {/* Description */}
-              <p className="mt-2.5 text-[14px] leading-[22px]" style={{ color: "var(--wiz-muted)" }}>
+              <p
+                className="mt-2.5 text-[14px] leading-[22px] text-left md:text-center"
+                style={{ color: "var(--wiz-muted)" }}
+              >
                 A private video gallery app for celebrations. Guests scan a QR code and upload their own videos
                 directly. Built for a photography agency in Slovenia as a tool that brings in new clients through every
                 event it powers.
