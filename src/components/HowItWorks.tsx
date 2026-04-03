@@ -4,13 +4,15 @@ import { Check } from "lucide-react";
 const steps = [
   {
     title: "Start with what you know",
-    subtext: "Answer guided questions about your project. No technical knowledge required. The wizard walks you through every step.",
+    subtext:
+      "Answer guided questions about your project. No technical knowledge required. The wizard walks you through every step.",
     bullets: ["Choose your service type", "Share your project details", "Let AI do the heavy lifting"],
     image: "https://i.postimg.cc/YS3mXbJf/How-it-works-Home.jpg",
   },
   {
     title: "Verify once, unlock your plan",
-    subtext: "A quick email verification protects your plan and gives you full access. One click, and you're in.",
+    subtext:
+      "A quick email verification gives you full access to your complete plan. One step between you and the result.",
     bullets: ["Secure access to your output", "No spam, no gimmicks", "Instant unlock after verification"],
     image: "https://i.postimg.cc/s2cZnwtJ/How-it-works-Verifications-mail.jpg",
   },
@@ -22,7 +24,8 @@ const steps = [
   },
   {
     title: "Ready to build? Let's talk",
-    subtext: "Your plan is complete. If you want it built end-to-end, submit the contact form and I'll reach out within 24 hours.",
+    subtext:
+      "Your plan is complete. If you want it built end-to-end, submit the contact form and I'll reach out within 24 hours.",
     bullets: ["Plan-to-launch support", "Expert implementation", "Fast turnaround guaranteed"],
     image: "https://i.postimg.cc/fbK0HB6f/How-it-works-Contact.jpg",
   },
@@ -109,8 +112,8 @@ const HowItWorks = () => {
                 maxWidth: "620px",
               }}
             >
-              Watch the full process. See how FigCoder turns your answers into a clear, actionable website plan ready for
-              implementation.
+              Watch the full process. See how FigCoder turns your answers into a clear, actionable website plan ready
+              for implementation.
             </p>
 
             {/* CTA (Outline Button) */}
