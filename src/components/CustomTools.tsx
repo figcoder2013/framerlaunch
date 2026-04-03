@@ -95,7 +95,7 @@ const CustomTools = () => {
               project moves forward through direct collaboration, careful execution, and a focus on results that are
               ready to launch.
             </p>
-            <div className="mt-8 flex-nowrap gap-x-2 md:gap-x-4 text-left flex-col flex items-start justify-center">
+            <div className="mt-8 flex-nowrap gap-x-2 md:gap-x-4 text-left flex-col flex items-start justify-center self-start md:self-auto">
               {features.map((feature, index) => (
                 <div key={feature} className="flex items-center gap-2 md:gap-4">
                   <span
