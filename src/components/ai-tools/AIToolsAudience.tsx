@@ -17,7 +17,7 @@ const entries = [
   {
     title: "Teams that need a niche solution, not a bloated platform",
     description:
-      "You do not need a huge system. You need the right tool for a specific problem, built with clarity and realistic scope.",
+      "You do not need a large system. You need the right tool for a specific problem — built with a realistic scope and without features you will never use.",
   },
 ];
 
@@ -35,8 +35,8 @@ const AIToolsAudience = () => {
             className="mx-auto max-w-2xl text-[16px] leading-[26px] md:text-[17px] text-left md:text-center"
             style={{ color: "var(--wiz-muted)" }}
           >
-            This offer is for businesses and founders that need a specific digital solution, not another generic website
-            or a disconnected software stack.
+            This is for businesses and founders that need a specific digital solution — not another generic website or a
+            tool that does too much and solves too little.
           </p>
         </div>
 
