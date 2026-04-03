@@ -129,10 +129,9 @@ const CreatorBusinessModel = () => {
               className="mt-4 mx-auto text-left md:text-center text-[16px] md:text-[17px] leading-[28px] max-w-[620px]"
               style={{ color: pColor }}
             >
-              The AI generated plan gives you a structured starting point with clear direction and scope. From there,
-              the process continues through direct collaboration where your specific requirements shape the final
-              product. Interface preferences such as dark or light mode can also be defined, allowing the experience to
-              match the way your users prefer to interact.
+              The AI-generated plan gives you a structured starting point — direction, scope, and a clear sense of what
+              your project needs to achieve. What comes next is a direct conversation where your specific requirements
+              shape what actually gets built.
             </p>
 
             {/* Screenshot 16:9 */}
