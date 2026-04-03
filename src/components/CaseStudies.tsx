@@ -85,7 +85,7 @@ const caseStudies: CaseStudy[] = [
     aiPill: "AI Lead Generator",
     title: "WeddiSnap",
     description:
-      "A private video gallery app for celebrations. Guests scan a QR code and upload their own videos directly. Built for a photography agency in Slovenia as a tool that brings in new clients through every event it powers.",
+      "A private photo and video sharing app built for celebrations. Guests scan a QR code and upload directly. Built for a photography agency in Slovenia as a client acquisition tool that works through every event it powers.",
     tools: ["figma", "lovable"],
     href: "/use-cases/weddisnap",
   },
