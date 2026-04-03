@@ -34,8 +34,8 @@ const CreatorPerspective = () => {
               Realization
             </h3>
             <p className="mt-3 text-[15px] leading-[26px]" style={{ color: "var(--wiz-muted)" }}>
-              Every service listed on FigCoder is something I personally build and deliver. New websites, UI/UX design,
-              combined projects, and AI custom tools. Once the plan is ready, I take it from there.
+              Everything listed on FigCoder is something I personally build and deliver. Once the plan is ready, I take
+              it from there.
             </p>
           </div>
         </div>
