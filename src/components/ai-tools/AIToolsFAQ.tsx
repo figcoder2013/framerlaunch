@@ -47,7 +47,7 @@ const AIToolsFAQ = () => {
           <h2 className="fl-section-title pb-1 text-3xl md:text-4xl font-semibold tracking-[-0.02em]">FAQ</h2>
           <div aria-hidden="true" className="h-4 md:h-5" />
           <p
-            className="text-[16px] md:text-[17px] leading-[26px] max-w-xl mx-auto"
+            className="text-[16px] md:text-[17px] leading-[26px] max-w-xl mx-auto text-left md:text-center"
             style={{ color: "var(--wiz-muted)" }}
           >
             Everything you need to know before reaching out.
