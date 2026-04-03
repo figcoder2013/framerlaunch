@@ -1,19 +1,26 @@
 
+## CustomTools feature lista — mobile promjene
 
-## Primijeni kickerStyle na feature tekst (svi ekrani)
+### Promjene (samo mobile, desktop/tablet ostaju isti)
 
-### Promjena
+**Fajl: `src/components/CustomTools.tsx`**
 
-**Fajl: `src/components/CustomTools.tsx` (linija 103)**
+**1. Poravnanje div-a sa tekstom iznad (linija 98)**
 
-Zamijeniti:
+Dodati `self-start md:self-auto` na container div — na mobileu se poravnava lijevo sa tekstom, na md+ ostaje kao sad.
+
+**2. Sakriti tačke-separatore na mobileu (linija 107)**
+
+Dodati `hidden md:inline` na separator span sa `·` — tačke se vide samo na tabletu i desktopu.
+
+### Kod
+
+Linija 98:
 ```tsx
-style={{ color: featureColor }}
+<div className="mt-8 flex-nowrap gap-x-2 md:gap-x-4 text-left flex-col flex items-start justify-center self-start md:self-auto">
 ```
-sa:
+
+Linija 107:
 ```tsx
-style={kickerStyle}
+{index < features.length - 1 && <span className="hidden md:inline" style={{ color: "hsl(var(--primary))", opacity: 0.7 }}>·</span>}
 ```
-
-Feature tekst će koristiti isti gradient stil kao kicker "Creator of FigCoder" na svim veličinama ekrana.
-
