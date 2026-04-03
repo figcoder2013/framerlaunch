@@ -83,19 +83,19 @@ const CustomTools = () => {
               Creator of FigCoder
             </div>
             <h2
-              className="text-4xl md:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.1]"
+              className="text-4xl md:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.1] text-left"
               style={h2Style}
             >
               From clear direction to a finished product
             </h2>
-            <p className="mt-6 text-[16px] md:text-[17px] leading-[28px] max-w-[580px]" style={{ color: pColor }}>
+            <p className="mt-6 text-[16px] md:text-[17px] leading-[28px] max-w-[580px] text-left" style={{ color: pColor }}>
               FigCoder was created to remove confusion at the beginning of a project. The platform uses AI to structure
               ideas and generate a clear direction before any work begins. Once that direction is defined, I personally
               take over the process and turn the plan into a polished website, UI UX design, or custom product. Every
               project moves forward through direct collaboration, careful execution, and a focus on results that are
               ready to launch.
             </p>
-            <div className="mt-8 flex flex-nowrap items-center justify-center gap-x-2 md:gap-x-4">
+            <div className="mt-8 flex-nowrap gap-x-2 md:gap-x-4 text-left flex-col flex items-start justify-center">
               {features.map((feature, index) => (
                 <div key={feature} className="flex items-center gap-2 md:gap-4">
                   <span
