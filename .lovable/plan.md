@@ -1,19 +1,16 @@
 
 
-## Poravnanje H2 teksta lijevo samo na mobileu
+## Brisanje 3 bullet-a iz Services kartica
 
 ### Promjena
 
-**Fajl: `src/components/CustomTools.tsx` (linija 85)**
+**Fajl: `src/components/Services.tsx`**
 
-Dodati `text-left md:text-center` na `<h2>` element:
+Ukloniti sljedeće bullet-e iz `primaryServices` niza:
 
-```tsx
-<h2
-  className="text-left md:text-center text-4xl md:text-5xl lg:text-[56px] font-semibold tracking-[-0.03em] leading-[1.1]"
-  style={h2Style}
->
-```
+1. **"New Website"** kartica — ukloniti: `"A stronger foundation for trust, credibility, and leads"`
+2. **"UI/UX Design"** kartica — ukloniti: `"A cleaner experience shaped around how real users think"`
+3. **"Website & Design"** kartica — ukloniti: `"Less friction across planning, design, and implementation"`
 
-Trenutno H2 nema eksplicitnu text-align klasu, ali je centriran jer je roditelj `flex flex-col items-center`. Dodavanje `text-left` na mobileu će poravnati tekst lijevo unutar svog bloka, dok `md:text-center` zadržava centriranje na tabletu i desktopu.
+Svaka kartica će imati 4 umjesto 5 bullet-a nakon ove promjene.
 
