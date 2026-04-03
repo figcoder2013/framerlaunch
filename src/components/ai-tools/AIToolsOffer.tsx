@@ -1,3 +1,4 @@
+// AIToolsOffer.tsx — FigCoder
 import { useEffect, useRef, useState } from "react";
 
 const zone1 = [
@@ -233,7 +234,7 @@ const AIToolsOffer = () => {
 
       <section className="py-20 md:py-32 bg-[#F6F9FF] dark:bg-[#050117]">
         <div className="container mx-auto max-w-[1100px] px-4">
-          {/* Section header */}
+          {/* ── Section header ───────────────────────────────────────────── */}
           <div className="mb-14 text-center md:mb-16">
             <span className="fl-wiz-kicker mb-3 block text-[14px] font-medium leading-[20px]">The Offer</span>
             <h2 className="fl-section-title pb-1 text-3xl font-semibold tracking-[-0.02em] md:text-4xl">
@@ -244,14 +245,14 @@ const AIToolsOffer = () => {
               className="mx-auto max-w-xl text-[16px] leading-[26px] md:text-[17px] text-left md:text-center"
               style={{ color: "var(--wiz-muted)" }}
             >
-              An AI Lead Generator is a custom-built interactive tool that works inside your website. It qualifies
-              visitors, starts conversations, and captures real inquiries. Not a chatbot. Not a form. A focused AI
-              experience built around your specific audience and what they actually need before they decide to reach
-              out.
+              An AI Lead Generator is a custom-built interactive tool embedded directly in your website. It qualifies
+              visitors, guides them through a focused conversation, and captures real business inquiries automatically.
+              Not a chatbot template. Not a static form. A dedicated AI-powered lead generation experience built around
+              your specific audience and what they need before they decide to contact you.
             </p>
           </div>
 
-          {/* Island */}
+          {/* ── Island ───────────────────────────────────────────────────── */}
           <div
             ref={islandRef}
             className="relative mx-auto overflow-hidden rounded-[28px] px-4 md:px-[40px] pt-[48px] pb-[44px]"
@@ -288,7 +289,7 @@ const AIToolsOffer = () => {
               className="relative z-[2] mx-auto mb-[18px] max-w-[480px] text-center text-[13px] leading-[20px]"
               style={{ color: iSubColor }}
             >
-              They have a business and an audience that isn't being fully reached.
+              People actively searching for what you offer — but not yet ready to fill out a form.
             </p>
             <div className="relative z-[2] flex flex-wrap justify-center gap-[7px]">
               {zone1.map((label) => (
@@ -386,7 +387,7 @@ const AIToolsOffer = () => {
               className="relative z-[2] mx-auto mb-[6px] mt-[18px] max-w-[480px] text-center text-[13px] leading-[20px]"
               style={{ color: iSubColor }}
             >
-              Their potential clients find it, engage, and convert.
+              They interact, qualify themselves, and convert into a real inquiry.
             </p>
             <span
               className="relative z-[2] block text-center text-[11px] font-semibold uppercase tracking-[0.09em]"
