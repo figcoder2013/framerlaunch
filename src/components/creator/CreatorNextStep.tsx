@@ -23,9 +23,9 @@ const CreatorNextStep = () => {
             className="mt-5 text-[16px] md:text-[17px] leading-[28px] max-w-[580px] mx-auto text-left md:text-center"
             style={{ color: "var(--wiz-muted)" }}
           >
-            Get started with FigCoder to generate your AI plan or contact me directly. Describe your project in your own
-            words — what is important, what you want to achieve, and what you are unsure about. I will come up with
-            concrete suggestions tailored to your specific goals.
+            Generate your AI plan on FigCoder, or reach out directly. Describe your project in your own words — what
+            matters, what you want to achieve, and what you are still unsure about. I will come back with concrete
+            suggestions shaped around your goals.
           </p>
           <a
             href="https://calendly.com/zeljko-djurdjevic/30min"
