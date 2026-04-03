@@ -22,8 +22,8 @@ const CreatorPerspective = () => {
               FigCoder
             </h3>
             <p className="mt-3 text-[15px] leading-[26px]" style={{ color: "var(--wiz-muted)" }}>
-              FigCoder is an AI-powered planning platform. Free, no commitment, ready in minutes. It guides you through
-              a structured discovery process and generates a detailed website plan before any conversation begins.
+              FigCoder handles the discovery. It guides you through a structured process and generates a detailed
+              website plan — before any conversation about scope, timeline, or budget begins.
             </p>
           </div>
           <div
