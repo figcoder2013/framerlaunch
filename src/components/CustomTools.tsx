@@ -100,7 +100,7 @@ const CustomTools = () => {
                 <div key={feature} className="flex items-center gap-2 md:gap-4">
                   <span
                     className="text-[13px] md:text-[15px] leading-[24px] font-medium whitespace-nowrap"
-                    style={{ color: featureColor }}
+                    style={kickerStyle}
                   >
                     {feature}
                   </span>
