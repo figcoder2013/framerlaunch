@@ -128,10 +128,7 @@ const AIToolsUseCases = () => {
               </h3>
 
               {/* Description */}
-              <p
-                className="mt-2.5 text-[14px] leading-[22px] text-left md:text-center"
-                style={{ color: "var(--wiz-muted)" }}
-              >
+              <p className="mt-2.5 text-[14px] leading-[22px]" style={{ color: "var(--wiz-muted)" }}>
                 A private video gallery app for celebrations. Guests scan a QR code and upload their own videos
                 directly. Built for a photography agency in Slovenia as a tool that brings in new clients through every
                 event it powers.
