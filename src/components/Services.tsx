@@ -28,7 +28,7 @@ const primaryServices = [
       "Stronger layout, spacing, and visual hierarchy throughout",
       "Smarter decisions made before development begins",
       "A cleaner experience shaped around how real users think",
-      "A design direction that feels premium, deliberate, and built to last",
+      "A design direction that feels premium, and built to last",
     ],
     cta: "Contact Us",
     recommended: true,
