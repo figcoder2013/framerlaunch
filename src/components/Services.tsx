@@ -12,7 +12,6 @@ const primaryServices = [
       "Strategy and structure shaped around your goals",
       "Page layout and flow designed for a clear outcome",
       "Visual direction and content with real intent",
-      "A stronger foundation for trust, credibility, and leads",
       "A launch-ready result that represents your business properly",
     ],
     cta: "Contact Us",
