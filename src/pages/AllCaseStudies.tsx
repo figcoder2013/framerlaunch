@@ -167,7 +167,7 @@ const AllCaseStudies = () => {
             <h1 className="fl-hero-title mt-4 text-[32px] font-semibold tracking-[-0.025em] leading-[1.15] md:text-[44px]">
               Real projects, built around real business needs.
             </h1>
-            <p className="fl-hero-subtext mt-4 max-w-[560px] text-[16px] md:text-[17px] leading-[28px]">
+            <p className="fl-hero-subtext mt-4 max-w-[560px] text-[16px] md:text-[17px] leading-[28px] text-left md:text-center">
               From custom AI tools and lead systems to websites and interface design, each project here solves one
               specific problem for one specific client.
             </p>
