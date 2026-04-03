@@ -32,7 +32,7 @@ const AIToolsAudience = () => {
           </h2>
           <div aria-hidden="true" className="h-4 md:h-5" />
           <p
-            className="mx-auto max-w-2xl text-[16px] leading-[26px] md:text-[17px]"
+            className="mx-auto max-w-2xl text-[16px] leading-[26px] md:text-[17px] text-left md:text-center"
             style={{ color: "var(--wiz-muted)" }}
           >
             This offer is for businesses and founders that need a specific digital solution, not another generic website
