@@ -31,6 +31,7 @@ const AIToolsHero = () => {
               mx-auto mt-5
               max-w-[560px]
               text-[15px] leading-[26px]
+              text-left md:text-center
               sm:text-[16px]
               md:text-[17px] md:leading-[28px]
               font-normal
