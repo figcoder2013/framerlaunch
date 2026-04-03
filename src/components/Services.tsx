@@ -40,7 +40,6 @@ const primaryServices = [
       "Design and development shaped as one connected system",
       "A more consistent result from first concept to final launch",
       "Stronger alignment between visual intent and built output",
-      "Less friction across planning, design, and implementation",
       "A complete solution for businesses needing both",
     ],
     cta: "Contact Us",
