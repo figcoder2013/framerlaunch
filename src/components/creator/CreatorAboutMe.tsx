@@ -23,8 +23,8 @@ const CreatorAboutMe = () => {
         <div className="mt-8 mx-auto max-w-[720px] text-left md:text-center">
           <p className="text-[16px] md:text-[17px] leading-[28px] mb-5" style={{ color: "var(--wiz-muted)" }}>
             I'm a designer and builder with 7+ years of experience working across websites, interfaces, and digital
-            products. My work spans UI/UX design, frontend development, and product thinking and it is all done
-            remotely, for clients in the Balkan region and international markets.
+            products. My work spans UI/UX design, frontend development, and product thinking — done remotely for clients
+            in the Balkan region and international markets.
           </p>
           <p className="text-[16px] md:text-[17px] leading-[28px]" style={{ color: "var(--wiz-muted)" }}>
             FigCoder started as a personal tool for structuring client discovery. It grew into a platform because the
