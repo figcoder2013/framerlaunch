@@ -13,7 +13,11 @@ const steps = [
     title: "Verify once, unlock your plan",
     subtext:
       "A quick email verification gives you full access to your complete plan. One step between you and the result.",
-    bullets: ["Secure access to your output", "No spam, no gimmicks", "Instant unlock after verification"],
+    bullets: [
+      "Your plan is secured to your email",
+      "No account, no subscription required",
+      "One verification, instant access",
+    ],
     image: "https://i.postimg.cc/s2cZnwtJ/How-it-works-Verifications-mail.jpg",
   },
   {
@@ -24,9 +28,8 @@ const steps = [
   },
   {
     title: "Ready to build? Let's talk",
-    subtext:
-      "Your plan is complete. If you want it built end-to-end, submit the contact form and I'll reach out within 24 hours.",
-    bullets: ["Plan-to-launch support", "Expert implementation", "Fast turnaround guaranteed"],
+    subtext: "Your plan is complete. If you want it built, submit the contact form and we'll take it from there.",
+    bullets: ["From plan to implementation", "Direct collaboration from day one", "Clear scope before any work begins"],
     image: "https://i.postimg.cc/fbK0HB6f/How-it-works-Contact.jpg",
   },
 ];
