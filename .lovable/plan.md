@@ -1,19 +1,16 @@
 
 
-## Dodavanje email linka u Contact sekcije
+## Brisanje 3 bullet-a iz Services kartica
 
-### Promjene u 2 fajla
+### Promjena
 
-**1. `src/components/ContactSection.tsx`**
-- Ispod `<ul>` sa 3 info pointa dodati `mailto:` link:
-```tsx
-<a href="mailto:hello@figcoder.com" className="mt-4 inline-block text-[15px] leading-[24px] font-medium underline" style={{ color: "hsl(var(--primary))" }}>
-  hello@figcoder.com
-</a>
-```
+**Fajl: `src/components/Services.tsx`**
 
-**2. `src/components/ai-tools/AIToolsContact.tsx`**
-- Isti link na istom mjestu (ispod `<ul>` sa info pointima).
+Ukloniti sljedeće bullet-e iz `primaryServices` niza:
 
-`mailto:` link automatski otvara default email klijent korisnika sa popunjenim "To" poljem (hello@figcoder.com).
+1. **"New Website"** kartica — ukloniti: `"A stronger foundation for trust, credibility, and leads"`
+2. **"UI/UX Design"** kartica — ukloniti: `"A cleaner experience shaped around how real users think"`
+3. **"Website & Design"** kartica — ukloniti: `"Less friction across planning, design, and implementation"`
+
+Svaka kartica će imati 4 umjesto 5 bullet-a nakon ove promjene.
 
