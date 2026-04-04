@@ -140,24 +140,26 @@ const ContactSection = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[30fr_70fr] gap-10 lg:gap-14 items-start">
-          <ul className="flex flex-col gap-4 pt-2">
-            {infoPoints.map((point, i) => (
-              <li key={i} className="flex items-start gap-3">
-                <span
-                  className="text-[15px] leading-[24px] mt-[1px] flex-shrink-0"
-                  style={{ color: "hsl(var(--primary))" }}
-                >
-                  ✦
-                </span>
-                <span className="text-[15px] leading-[24px]" style={{ color: "var(--wiz-muted)" }}>
-                  {point}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div>
+            <ul className="flex flex-col gap-4 pt-2">
+              {infoPoints.map((point, i) => (
+                <li key={i} className="flex items-start gap-3">
+                  <span
+                    className="text-[15px] leading-[24px] mt-[1px] flex-shrink-0"
+                    style={{ color: "hsl(var(--primary))" }}
+                  >
+                    ✦
+                  </span>
+                  <span className="text-[15px] leading-[24px]" style={{ color: "var(--wiz-muted)" }}>
+                    {point}
+                  </span>
+                </li>
+              ))}
+            </ul>
             <a href="mailto:hello@figcoder.com" className="mt-4 inline-block text-[15px] leading-[24px] font-medium underline" style={{ color: "hsl(var(--primary))" }}>
               hello@figcoder.com
             </a>
+          </div>
 
           <form
             onSubmit={handleSubmit}
