@@ -92,8 +92,8 @@ const CustomTools = () => {
               className="mt-6 text-left md:text-center text-[16px] md:text-[17px] leading-[28px] max-w-[580px]"
               style={{ color: pColor }}
             >
-              FigCoder handles the discovery. Once the plan is ready, I take it from there — and turn it into a website,
-              a design, or a custom product.
+              FigCoder handles the discovery. Once the plan is ready, I take it from there and turn it into a website, a
+              design, or a custom product.
             </p>
             <div className="mt-8 flex flex-col items-start gap-y-1 md:flex-row md:flex-nowrap md:items-center md:justify-center md:gap-x-4 w-full md:w-auto">
               {features.map((feature, index) => (
