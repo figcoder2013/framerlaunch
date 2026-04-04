@@ -117,6 +117,13 @@ const Footer = () => {
                   </a>
                 ))}
               </div>
+              <a
+                href="mailto:hello@figcoder.com"
+                className="mt-4 inline-block text-[14px] font-medium"
+                style={{ color: "hsl(var(--primary))" }}
+              >
+                hello@figcoder.com
+              </a>
             </div>
 
             <div className="flex flex-col items-start md:items-center">
