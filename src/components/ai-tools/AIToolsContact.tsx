@@ -150,6 +150,14 @@ const AIToolsContact = () => {
             ))}
           </ul>
 
+          <a
+            href="mailto:hello@figcoder.com"
+            className="mt-4 inline-block text-[15px] leading-[24px] font-medium underline"
+            style={{ color: "hsl(var(--primary))" }}
+          >
+            hello@figcoder.com
+          </a>
+
           {/* Right — Form card */}
           <form
             onSubmit={handleSubmit}

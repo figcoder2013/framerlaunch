@@ -156,6 +156,14 @@ const ContactSection = () => {
             ))}
           </ul>
 
+          <a
+            href="mailto:hello@figcoder.com"
+            className="mt-4 inline-block text-[15px] leading-[24px] font-medium underline"
+            style={{ color: "hsl(var(--primary))" }}
+          >
+            hello@figcoder.com
+          </a>
+
           <form
             onSubmit={handleSubmit}
             className="rounded-[20px] overflow-hidden"
